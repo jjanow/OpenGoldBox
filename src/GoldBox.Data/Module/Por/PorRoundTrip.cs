@@ -143,7 +143,7 @@ public static partial class PorRoundTrip
             Compare("ITEM0 block 1", doc is null ? null : PorModuleCodec.Block(doc), templates, "ITEM0");
             List("ITEM0 block 1", doc, itemCodec);
         }
-        if ((por || game.Game == GameProfiles.Cotab || game.Game == GameProfiles.Sotsb || pod || cok || dkk) && game.Find("ITEMS") is { } items)
+        if ((por || game.Game.CurseProgram || game.Game == GameProfiles.Sotsb || pod || cok || dkk) && game.Find("ITEMS") is { } items)
         {
             var original = File.ReadAllBytes(items);
             var doc = module.ItemTypesDocument();

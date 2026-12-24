@@ -12,6 +12,9 @@ public sealed partial class EffectHandlers
     /// <summary>Curse: run the Curse effect lists and handlers (<see cref="CotabClasses"/>, <see cref="CotabHandler"/>).</summary>
     public bool Cotab { get; init; }
 
+    /// <summary>Gateway to the Savage Frontier: Curse's routines (its flag is set too) with Gateway's differences.</summary>
+    public bool Gtsf { get; init; }
+
     /// <summary>
     /// Curse's class table DS:3EBB (8 bytes, by class; <see cref="CotabAbilities.ClassLevelsDs"/>): the level from which
     /// a class gains no more Constitution hit points, read by <c>tpov_00e3:18d9</c>'s Constitution branch. On a CoK

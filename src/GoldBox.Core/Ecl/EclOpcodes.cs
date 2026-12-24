@@ -99,6 +99,12 @@ public static class EclOpcodes
     public static EclOpcodeTable Cotab { get; } = BuildCotabTable();
 
     /// <summary>
+    /// The Gateway to the Savage Frontier table (v1.2, docs/re/survey-gtsf.md section 3.2; <see cref="EclProfiles.Gtsf12"/>): Curse's rows and
+    /// IF-skip, except that 32 and 40 take four operands (the skip still takes one) and 41 is handled (the skip takes none).
+    /// </summary>
+    public static EclOpcodeTable Gtsf { get; } = BuildGtsfTable();
+
+    /// <summary>
     /// The Pools of Darkness table (v1.00 and v1.10, docs/re/survey-pod.md section 3.5; <see cref="EclProfiles.Pod110"/>):
     /// dispatcher GAME.OVR 0x28CB covers 0x00–0x41, 0x1F included; eleven rows change count or meaning (0C, 1D, 1F, 21,
     /// 22, 23, 27, 29, 2C, 31, 37). The IF-skip counts are the chain at OVR 0x7A4F, given here as the program has them.
@@ -177,7 +183,20 @@ public static class EclOpcodes
         return new EclOpcodeTable(t, skip, new Dictionary<byte, string> { [Undefined1F] = "UNDEF1F", [Protect] = "PROTECT" });
     }
 
-    private static EclOpcodeTable BuildCotabTable()
+    private static EclOpcodeTable BuildGtsfTable()
+    {
+        var rows = CotabRows();
+        // Handlers tpov_0040:29bd, :361f and :3767: the item type (0 = any) and three values for the item's name parts.
+        rows[FindItem] = rows[FindItem]! with { Operands = ["item_type", "name1", "name2", "name3"] };
+        rows[DestroyItems] = rows[DestroyItems]! with { Operands = ["item_type", "name1", "name2", "name3"] };
+        rows[AddEp] = new EclOpcodeInfo(AddEp, "ADDEP", ["who", "amount"], EclVariadic.None, 0, EclEffectSource.Program);
+        return new EclOpcodeTable(rows, CotabSkip(), new Dictionary<byte, string> { [Undefined1F] = "UNDEF1F" });
+    }
+
+    private static EclOpcodeTable BuildCotabTable() =>
+        new(CotabRows(), CotabSkip(), new Dictionary<byte, string> { [Undefined1F] = "UNDEF1F" });
+
+    private static EclOpcodeInfo?[] CotabRows()
     {
         const EclEffectSource P = EclEffectSource.Program;
         var t = Build();
@@ -194,7 +213,11 @@ public static class EclOpcodes
         t[FindSpecial] = new EclOpcodeInfo(FindSpecial, "FINDSPECIAL", ["effect"], EclVariadic.None, 1, P);
         // DESTROY ITEMS (OVR 0x3C02): every member's items whose byte +0x2E equals the operand go (tpov_00ed:159c).
         t[DestroyItems] = new EclOpcodeInfo(DestroyItems, "DESTROYITEMS", ["item_type"], EclVariadic.None, 1, P);
+        return t;
+    }
 
+    private static int[] CotabSkip()
+    {
         // IF-skip, OVR 0xA0AA (compare chain, the loader tpov_004c:0032 with the count; anything else: PC + 1).
         var skip = new int[256];
         void Skip(int n, params byte[] ops) { foreach (var op in ops) skip[op] = n; }
@@ -206,7 +229,7 @@ public static class EclOpcodes
         Skip(6, 0x1E, 0x2C);
         Skip(8, 0x27);
         Skip(14, 0x29);
-        return new EclOpcodeTable(t, skip, new Dictionary<byte, string> { [Undefined1F] = "UNDEF1F" });
+        return skip;
     }
 
     private static EclOpcodeTable BuildPodTable()

@@ -360,6 +360,31 @@ public static class EclProfiles
 
     public const string Cok12Name = "ecl-cok-1.2";
 
+    public const string Gtsf12Name = "ecl-gtsf-1.2";
+
+    /// <summary>
+    /// Gateway to the Savage Frontier DOS v1.2 (docs/re/survey-gtsf.md section 3): Curse's program with its own opcode table (32 and 40
+    /// with four operands, 41) and what <see cref="IsGtsf"/> gates in the handlers. It runs Curse's handler set, so every
+    /// <see cref="EclHandlerSet.Cotab"/> test holds for it.
+    /// </summary>
+    public static EclProfile Gtsf12 { get; } = Cotab13 with
+    {
+        Name = Gtsf12Name,
+        Opcodes = EclOpcodes.Gtsf,
+        AreaLoop = Cotab13.AreaLoop with
+        {
+            StitchedScripts = new Dictionary<int, bool>(), // Curse's own scripts
+            StitchedLevels = new Dictionary<int, StitchedLevelCell>(),
+        },
+    };
+
+    /// <summary>Curse of the Azure Bonds or Gateway to the Savage Frontier: the same program for most host rules (Gateway's own
+    /// differences are tested first, <see cref="IsGtsf"/>).</summary>
+    public static bool IsCurse(EclProfile profile) => profile.Handlers == EclHandlerSet.Cotab;
+
+    /// <summary>Gateway to the Savage Frontier: Curse's program with its own differences.</summary>
+    public static bool IsGtsf(EclProfile profile) => profile.Name == Gtsf12Name;
+
     /// <summary>Champions of Krynn or Death Knights of Krynn: the same program for most host rules (Death Knights' own
     /// differences are tested first).</summary>
     public static bool IsKrynn(EclProfile profile) => profile.Handlers is EclHandlerSet.Cok or EclHandlerSet.Dkk;
@@ -668,6 +693,7 @@ public static class EclProfiles
         [Por13.Name] = Por13,
         [Sotsb13.Name] = Sotsb13,
         [Cotab13.Name] = Cotab13,
+        [Gtsf12.Name] = Gtsf12,
         [Cok12.Name] = Cok12,
         [Dkk110.Name] = Dkk110,
         [Pod110.Name] = Pod110,

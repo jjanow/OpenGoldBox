@@ -13,6 +13,9 @@ public sealed partial class CombatMap
     /// <summary>SotSB's map rules (see the type's summary).</summary>
     public bool Sotsb { get; init; }
 
+    /// <summary>Gateway to the Savage Frontier: Curse's routines (its flag is set too) with Gateway's differences.</summary>
+    public bool Gtsf { get; init; }
+
     /// <summary>SotSB's body types (<c>tpov_018b:0deb</c>): 0x1C for a petrified creature (status 7), else 0x1E.</summary>
     public const byte SotsbBodyPetrified = 0x1C, SotsbBody = 0x1E;
 

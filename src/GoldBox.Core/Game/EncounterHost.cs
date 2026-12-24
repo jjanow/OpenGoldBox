@@ -91,8 +91,7 @@ public sealed class EncounterHost : IEclHost
             Sound.OverlayLoad();
     }
 
-    private bool CotabSound => Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name
-        or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name || IsCok;
+    private bool CotabSound => (GoldBox.Core.Ecl.Profiles.EclProfiles.IsCurse(Memory.Profile) || Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name) || IsCok;
 
     /// <summary>Walls of the current map, for the view distance. Null = no walls.</summary>
     public IWallMap? Map { get; set; }
@@ -431,7 +430,7 @@ public sealed class EncounterHost : IEclHost
                 int d = Get(Distance);
                 var kind = EncounterRules.MenuKind(d, Outdoors);
                 // Curse tpov_003c:220c–:2240: the animate and clear flags also test $4BE6 and DS:72A4
-                var look = Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name
+                var look = GoldBox.Core.Ecl.Profiles.EclProfiles.IsCurse(Memory.Profile)
                     ? EncounterRules.CotabMenuLook(Outdoors, Memory.LoadedPicture)
                     : Explore.SotsbPictures.IsCok(Memory)
                     ? EncounterRules.CokMenuLook(Outdoors, Memory.LoadedPicture) // tpov_003e:254e-:2553: PIC 9, not 80
@@ -528,7 +527,7 @@ public sealed class EncounterHost : IEclHost
                 CombatRunner.Fight(State);
             // Curse: the fight's top level tpov_0057:0100 sets DS:4FE2 = 1 again after its clean-up (OVR :01b3); SotSB's
             // tpov_0089:011d the same (DS:67F8 = 1 at :0216), and CoK's tpov_0058:0172 (DS:4B59 = 1 at its end)
-            if (IsCok || Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name)
+            if (IsCok || (GoldBox.Core.Ecl.Profiles.EclProfiles.IsCurse(Memory.Profile) || Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name))
                 Memory.TypesText = true;
             if (CotabSound)
                 Sound.OverlayLoadBegin(); // tpov_003c:17e4: the bracket encloses tpov_0045:17a2
@@ -539,7 +538,7 @@ public sealed class EncounterHost : IEclHost
             // Curse tpov_003c:17e4: outdoors ($4BE6 = 0) the overland's big picture 121 is drawn after every fight
             // (tpov_0110:080c(0x79), no DS:72A4 test as in LOADFILES); PoR reloads its art there, not followed.
             // CoK's COMBAT tpov_003e:191c the same: outdoors the big-picture load tpov_0105:07ed(0x79) after the fight.
-            if ((Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name || IsCok) && Outdoors)
+            if ((GoldBox.Core.Ecl.Profiles.EclProfiles.IsCurse(Memory.Profile) || IsCok) && Outdoors)
             {
                 Explore.CotabPictures.Load(Memory, Explore.SotsbPictures.OverlandId(Memory)); // load only: the redraw below draws it
                 Inner.LoadOutdoorPicture();
@@ -624,8 +623,7 @@ public sealed class EncounterHost : IEclHost
         // Curse: DS:4FE2 (its typing flag, PoR's DS:4A00) = 0, the start's first store (tpov_005d:1c41): the fight's
         // texts print whole, with no wait after each character (root:50ae, docs/re/cotab-fight.md)
         // SotSB: DS:67F8 = 0, the first store of tpov_0097:1564 (the same flag: root:5838 waits per character while set)
-        bool laterGame = Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name
-            or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
+        bool laterGame = (GoldBox.Core.Ecl.Profiles.EclProfiles.IsCurse(Memory.Profile) || Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name)
             // CoK: DS:4B59 = 0, the first store of tpov_005e:1c58 (read by the text printer root:563e); no clamp there
             // either (s219 lane B, docs/re/cok-combat.md)
             || GoldBox.Core.Ecl.Profiles.EclProfiles.IsKrynn(Memory.Profile);
@@ -669,7 +667,7 @@ public sealed class EncounterHost : IEclHost
     {
         // CoK's tpov_0047:1968 is Curse's tpov_0045:17a2 in shape (docs/re/cok-combat.md section 8): its share
         // tpov_0047:0037 (AfterCombat.ShareCok), not PoR's (which reads a money field the CoK record does not have).
-        if (Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
+        if ((GoldBox.Core.Ecl.Profiles.EclProfiles.IsCurse(Memory.Profile) || Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name)
             || IsCok)
         {
             AfterCombatStepCotab(); // SotSB's tpov_0072:17b8: Curse's in shape (docs/re/sotsb-town.md section 3)
@@ -1019,7 +1017,7 @@ public sealed class EncounterHost : IEclHost
             // The type variable ([bp-0x65] of the handler, GAME.OVR 0x26F7) is written only by the type roll, so a
             // second roll of 48/49 keeps the previous item's type; for the first item of a TREASURE it holds whatever
             // an earlier routine left in that stack cell (path-dependent). FirstItemTypeResidue stands in for it.
-            if (Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name)
+            if (Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name)
             {
                 // SotSB (tpov_0050:1e3d): its own type roll and maker tpov_013c:10f2 (SotsbTreasureMaker, read s160).
                 SotsbItemMaker ??= new SotsbTreasureMaker(Data?.RandomItemTable);
@@ -1035,7 +1033,7 @@ public sealed class EncounterHost : IEclHost
             }
             byte type = FirstItemTypeResidue;
             // Curse (tpov_003c:1b9d) rolls its own types and calls its own maker (tpov_00ba:1007).
-            bool cotab = Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name;
+            bool cotab = GoldBox.Core.Ecl.Profiles.EclProfiles.IsCurse(Memory.Profile);
             ItemMaker ??= new TreasureMaker(Data?.RandomItemTable, cotab);
             for (int k = 1; k <= id - 128; k++)
             {

@@ -16,22 +16,23 @@ public class SotsbClientRoutingTests
     public void Each_game_has_its_shell_facts()
     {
         Assert.Equal(GameProfiles.Por, ModuleShell.Of((GameProfile?)null).Game);
-        foreach (var g in new[] { GameProfiles.Por, GameProfiles.Cotab, GameProfiles.Sotsb, GameProfiles.Pod, GameProfiles.Cok, GameProfiles.Dkk })
+        foreach (var g in new[] { GameProfiles.Por, GameProfiles.Cotab, GameProfiles.Sotsb, GameProfiles.Pod, GameProfiles.Cok, GameProfiles.Dkk, GameProfiles.Gtsf })
             Assert.Equal(g, ModuleShell.Of(g).Game);
         Assert.Equal(GameProfiles.Sotsb, ModuleShell.Of(new EclMemory(profile: EclProfiles.Sotsb13)).Game);
         Assert.Equal(GameProfiles.Cotab, ModuleShell.Of(new EclMemory(profile: EclProfiles.Cotab13)).Game);
+        Assert.Equal(GameProfiles.Gtsf, ModuleShell.Of(new EclMemory(profile: EclProfiles.Gtsf12)).Game);
         Assert.Equal(GameProfiles.Pod, ModuleShell.Of(new EclMemory(profile: EclProfiles.Pod110)).Game);
         Assert.Equal(GameProfiles.Cok, ModuleShell.Of(new EclMemory(profile: EclProfiles.Cok12)).Game);
         Assert.Equal(GameProfiles.Dkk, ModuleShell.Of(new EclMemory(profile: EclProfiles.Dkk110)).Game);
         Assert.Equal(GameProfiles.Por, ModuleShell.Of(new EclMemory()).Game);
-        Assert.Equal([GameProfiles.Cotab, GameProfiles.Sotsb, GameProfiles.Cok, GameProfiles.Dkk], ModuleShell.All.Where(x => x.CurseFlows).Select(x => x.Game));
+        Assert.Equal([GameProfiles.Cotab, GameProfiles.Gtsf, GameProfiles.Sotsb, GameProfiles.Cok, GameProfiles.Dkk], ModuleShell.All.Where(x => x.CurseFlows).Select(x => x.Game));
     }
 
     [Fact]
     public void Each_game_saves_in_a_folder_of_its_own()
     {
         string root = Path.Combine("x", "saves");
-        Assert.Equal([root, Path.Combine(root, "cotab"), Path.Combine(root, "sotsb"), Path.Combine(root, "pod"), Path.Combine(root, "cok"),
+        Assert.Equal([root, Path.Combine(root, "cotab"), Path.Combine(root, "gtsf"), Path.Combine(root, "sotsb"), Path.Combine(root, "pod"), Path.Combine(root, "cok"),
             Path.Combine(root, "dkk"), Path.Combine(root, "dqk")],
             ModuleShell.All.Select(x => x.SavesFolder(root)));
     }

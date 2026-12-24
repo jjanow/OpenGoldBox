@@ -34,16 +34,16 @@ public static class CotabFight
     /// and the item types, or null when one of those files is missing or names another profile.
     /// </summary>
     /// <exception cref="RulesTablesException">Two files give a byte different values, or a file does not encode.</exception>
-    public static FightKit? Kit(PorRulesSet rules, BaseItemTable items)
+    public static FightKit? Kit(PorRulesSet rules, BaseItemTable items, bool gtsf = false)
     {
-        var profile = PorRulesProfiles.Cotab13;
+        var profile = gtsf ? PorRulesProfiles.Gtsf12 : PorRulesProfiles.Cotab13;
         if (rules.Spells is not { } spells || rules.AiSteps is not { } ai || rules.TurnUndead is not { } turn
             || rules.CombatMap is not { } map)
             return null;
         IRulesDocument[] docs = [spells, ai, turn, map];
         if (docs.Any(d => d.Profile != profile.Name))
             return null;
-        var ds = DataSegment(rules);
+        var ds = DataSegment(rules, profile);
         if (PorDsTables.Spells(ds, spells.DsOffset, profile.SpellCount) is not { } table
             || PorDsTables.TurnUndead(ds, turn.DsOffset) is not { } turnUndead)
             return null;
@@ -55,6 +55,7 @@ public static class CotabFight
             AiSteps = PorDsTables.Bytes(ds, ai.DsOffset, 40),
             TurnUndead = turnUndead,
             Program = FightProgram.Cotab,
+            Gtsf = gtsf,
             // Restoration's rows DS:4293: the experience file's longints with the slot gains in the rows' tails, as
             // the program's bytes lie (rules/levelStats.json's slotGains; without them the tails read 0).
             CotabExperienceRows = rules.Experience is { } xp && xp.Profile == profile.Name
@@ -74,13 +75,13 @@ public static class CotabFight
     /// <c>cotab-1.3</c> encoded at its own offsets into an empty segment (cells no file owns read 0).
     /// </summary>
     /// <exception cref="RulesTablesException">Two files give a byte different values, or a file does not encode.</exception>
-    public static byte[] DataSegment(PorRulesSet rules)
+    public static byte[] DataSegment(PorRulesSet rules, PorRulesProfile? profile = null)
     {
         var ds = new byte[DsSize];
         var owner = new Dictionary<int, IRulesDocument>();
         foreach (var (_, doc) in rules.Present())
         {
-            if (doc.Profile != PorRulesProfiles.Cotab13.Name)
+            if (doc.Profile != (profile ?? PorRulesProfiles.Cotab13).Name)
                 continue;
             foreach (var (off, b) in PorRulesTables.Encode(doc))
             {

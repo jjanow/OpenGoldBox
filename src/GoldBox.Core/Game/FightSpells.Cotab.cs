@@ -13,6 +13,9 @@ public sealed partial class FightSpells
     /// <summary>Curse's spells (<see cref="FightProgram.Cotab"/>): the casting level, list, cast and routines above.</summary>
     public bool Cotab { get; init; }
 
+    /// <summary>Gateway to the Savage Frontier: Curse's routines (its flag is set too) with Gateway's differences.</summary>
+    public bool Gtsf { get; init; }
+
     /// <summary>The effect whose carrier may miscast (tpov_00c2:12e1: effect 0x4A, then 1d2 = 1).</summary>
     public const byte CotabMiscastEffect = 0x4A;
 

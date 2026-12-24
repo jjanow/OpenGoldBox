@@ -39,6 +39,9 @@ public sealed partial class FightKit
     /// <summary>SotSB's fight (<see cref="Fight.Sotsb"/>): Curse's routines (<see cref="Program"/> =
     /// <see cref="FightProgram.Cotab"/>) with SotSB's parts read so far.</summary>
     public bool Sotsb { get; init; }
+
+    /// <summary>Gateway to the Savage Frontier: Curse's routines (its flag is set too) with Gateway's differences.</summary>
+    public bool Gtsf { get; init; }
     /// <summary>SotSB's spell table bytes (DS:449D + 16·id) for the effect handlers' casting and spell levels
     /// (<see cref="EffectHandlers.SotsbSpellTable"/>); null = not carried.</summary>
     public byte[]? SotsbSpellBytes { get; init; }
@@ -129,8 +132,8 @@ public sealed partial class FightKit
         IFightMenuChooser? chooser = null, IFightItemScreens? screens = null, CampState? time = null,
         bool deferStartEffects = false)
     {
-        var map = new CombatMap(Tables) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, Pod = Pod, Cok = Cok, Dkk = Dkk, PodIconCells = Pod ? PodIconCells : null }; // PoD DS:3FC6
-        var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, PodRolls = Pod, Dqk = Dqk, Cok = Cok, Dkk = Dkk, CotabClassLevels = CotabClassLevels, SotsbClassLevels = SotsbClassLevels };
+        var map = new CombatMap(Tables) { Cotab = Program == FightProgram.Cotab, Gtsf = Gtsf, Sotsb = Sotsb, Pod = Pod, Cok = Cok, Dkk = Dkk, PodIconCells = Pod ? PodIconCells : null }; // PoD DS:3FC6
+        var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, Gtsf = Gtsf, Sotsb = Sotsb, PodRolls = Pod, Dqk = Dqk, Cok = Cok, Dkk = Dkk, CotabClassLevels = CotabClassLevels, SotsbClassLevels = SotsbClassLevels };
         if (Pod)
             effects.UsePodEngine(); // PoD's handler unit tpov_007c (EffectHandlers.Pod.cs)
         effects.SotsbSpellTable = SotsbSpellBytes;
@@ -171,6 +174,7 @@ public sealed partial class FightKit
             Moves = new FightMoves(map),
             Program = Program,
             Sotsb = Sotsb,
+            Gtsf = Gtsf,
             Pod = Pod,
             Dqk = Dqk,
             Cok = Cok,
@@ -188,7 +192,7 @@ public sealed partial class FightKit
         effects.Recalculate = fight.Recalculate;
         fight.Spells = new FightSpells(Spells, effects, random)
         {
-            Globals = memory.SpellGlobals, Cotab = Program == FightProgram.Cotab, CotabExperienceRows = CotabExperienceRows,
+            Globals = memory.SpellGlobals, Cotab = Program == FightProgram.Cotab, Gtsf = Gtsf, CotabExperienceRows = CotabExperienceRows,
             Pod = Pod, // PoD's spell unit tpov_00bb (FightSpells.Pod*.cs)
             Dqk = Dqk, // her spell numbers (FightSpells.Dqk.cs)
             Cok = Cok,

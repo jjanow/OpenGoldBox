@@ -109,6 +109,10 @@ public static class PorRulesProfiles
         ThiefLastLevel = 12, CombatMap = CombatMapOffsets.Cotab13,
     };
 
+    /// <summary>Gateway to the Savage Frontier DOS v1.2: Curse's shapes (docs/re/survey-gtsf.md section 5); the combat map's places are not
+    /// located yet.</summary>
+    public static PorRulesProfile Gtsf12 { get; } = Cotab13 with { Name = "gtsf-1.2" };
+
     /// <summary>
     /// Secret of the Silver Blades DOS v1.3: the tables located so far (docs/re/sotsb-program-tables.md): 117 spell ids,
     /// classes 0..6, levels to 18 (experience rows of 0xBB bytes, THAC0 19 bytes per class, saves 0x5A, slot gains 7
@@ -210,7 +214,7 @@ public static class PorRulesProfiles
         TurnUndeadFirstColumn = 0, TurnUndeadColumns = 11, AiStride = 6, AiFirstAttempt = 0, AiFirstRow = 1,
     };
 
-    public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13, Sotsb13, Pod110, Cok12, Dkk110, Dqk11];
+    public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13, Gtsf12, Sotsb13, Pod110, Cok12, Dkk110, Dqk11];
 
     /// <summary>The profile <paramref name="name"/> names; null = <c>por-1.3</c> (as a module with no <c>vm</c>; whether module format 1.0 requires the name is backlog step 11).</summary>
     /// <exception cref="UnknownRulesProfileException">No such profile.</exception>

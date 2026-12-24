@@ -258,7 +258,7 @@ compared block by block with DOS.
 - **G8, Amiga**: the library readers exist; records and save to compare.
 - **G9, gate**.
 
-## Test-data recipe (note only; `test_data.sh` unchanged)
+## Test-data recipe (built by `test_data.sh` as `gtsf` and `gtsf-amiga`)
 
 `mcopy -s` the v1.2 image into a scratch folder, then `7z x DISK1.ARJ` and `7z x SAVE.ARJ` into one folder. Amiga: `xdftool <copy of each ADF> unpack DIR`.
 

@@ -50,6 +50,9 @@ public sealed record GameProfile
     /// <summary>True when <c>goldbox-import</c> can turn a folder of this game into a module.</summary>
     public required bool Importable { get; init; }
 
+    /// <summary>Curse's program (Curse, Gateway): its kits, records and flows, the game's own differences aside.</summary>
+    public bool CurseProgram => RecordSize == 0x1A6;
+
     /// <summary>The VM profile itself.</summary>
     public EclProfile VmProfile => EclProfiles.ForVm(Vm) ?? throw new InvalidOperationException($"no VM profile {Vm}");
 }
@@ -96,6 +99,30 @@ public static class GameProfiles
             ["42fcefd6785679568b00bc1fb5b1d81ac2773416be4a35e0363920ddf6b78acd"] = "1.3",
         },
         Importable = true,
+    };
+
+    /// <summary>
+    /// Gateway to the Savage Frontier (DOS v1.2; docs/re/survey-gtsf.md): Curse's program, records and rules tables with 32-colour pictures, a vault
+    /// and difficulty levels. The program is GAME.EXE (no START.EXE); v1.00 differs in program, scripts and monsters and is named only.
+    /// </summary>
+    public static GameProfile Gtsf { get; } = new()
+    {
+        Id = "gtsf",
+        Title = "Gateway to the Savage Frontier",
+        Vm = EclProfiles.Gtsf12Name,
+        Rules = "gtsf-1.2",
+        Disks = 6,                 // ECL2-6, GEO2-6; no digit 1 (survey-gtsf.md section 1)
+        ConfigFile = "GAME.CFG",   // START1.EXE writes it
+        MarkerFiles = ["START1.EXE", "TANSLTL.EXE"],
+        RecordSize = 0x1A6,
+        SaveSize = 12820,          // [?] before the names (survey-gtsf.md section 6)
+        ReleaseFile = "GAME.EXE",
+        NewGameStart = (1, 2),
+        KnownReleases = new Dictionary<string, string>
+        {
+            ["97fdc658a0939a24c63fb0c5786625e3c26924a3550068c70859fcd790470c08"] = "1.2",
+        },
+        Importable = false,
     };
 
     /// <summary>Secret of the Silver Blades (DOS v1.3; docs/re/survey-sotsb.md): importable (<see cref="Module.Sotsb.SotsbImporter"/>); its rules id is not set yet.</summary>
@@ -220,7 +247,7 @@ public static class GameProfiles
         Importable = true,
     };
 
-    public static IReadOnlyList<GameProfile> All { get; } = [Por, Cotab, Sotsb, Pod, Cok, Dkk, Dqk];
+    public static IReadOnlyList<GameProfile> All { get; } = [Por, Cotab, Sotsb, Pod, Cok, Dkk, Dqk, Gtsf];
 
     /// <summary>The profile with this id, or null; a module without <c>game</c> is PoR's (written before s84).</summary>
     public static GameProfile? ById(string? id) =>

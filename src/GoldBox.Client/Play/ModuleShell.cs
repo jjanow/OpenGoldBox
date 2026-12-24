@@ -17,6 +17,7 @@ public sealed record ModuleShell(GameProfile Game, string? Folder, bool CurseFlo
     [
         new(GameProfiles.Por, null, false),
         new(GameProfiles.Cotab, "cotab", true),
+        new(GameProfiles.Gtsf, "gtsf", true), // Curse's program
         new(GameProfiles.Sotsb, "sotsb", true),
         new(GameProfiles.Pod, "pod", false),
         new(GameProfiles.Cok, "cok", true), // Curse's engine family: no PoR cell written on its memory
@@ -31,6 +32,7 @@ public sealed record ModuleShell(GameProfile Game, string? Folder, bool CurseFlo
     public static ModuleShell Of(EclMemory memory) => Of(memory.Profile.Name switch
     {
         EclProfiles.Cotab13Name => GameProfiles.Cotab,
+        EclProfiles.Gtsf12Name => GameProfiles.Gtsf,
         EclProfiles.Sotsb13Name => GameProfiles.Sotsb,
         EclProfiles.Pod110Name => GameProfiles.Pod,
         EclProfiles.Cok12Name => GameProfiles.Cok,

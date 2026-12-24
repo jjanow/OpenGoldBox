@@ -24,6 +24,8 @@ public static class PorFight
     {
         if (content.ItemTypes() is not { } items)
             return null;
+        if (content.Game == GameProfiles.Gtsf) // Curse's kit with Gateway's tables and flag
+            return content.RulesTables() is { } gtsfRules ? Cotab.CotabFight.Kit(gtsfRules, items, gtsf: true) : null;
         if (content.Game == GameProfiles.Cotab)
         {
             if (content.RulesTables() is not { } rules || Cotab.CotabFight.Kit(rules, items) is not { } kit)
@@ -89,7 +91,7 @@ public static class PorFight
     /// <remarks>SotSB (<c>tpov_0097:094b</c>): the same test on the area word 0x1CC; its outdoor builder
     /// <c>tpov_0097:0939</c> is empty (docs/re/sotsb-party.md §4b), so an outdoor SotSB fight would build no arena: (b) unreachable, SotSB has no outdoor fight (sotsb-party.md section 4c).</remarks>
     public static bool DungeonArena(EclMemory memory) =>
-        memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
+        GoldBox.Core.Ecl.Profiles.EclProfiles.IsCurse(memory.Profile) || memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
             or GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name // CoK tpov_005e:1029: the area word 0x1CC ($4BE6) as Curse
             or GoldBox.Core.Ecl.Profiles.EclProfiles.Dkk110Name // DKoK tpov_0051: the same cell, a byte (area byte 0xE6)
             ? memory.Read(memory.Profile.Cells.ViewFlag) != 0
@@ -99,7 +101,7 @@ public static class PorFight
         int sides = 0)
     {
         var p = memory.Position;
-        bool cotab = memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name;
+        bool cotab = GoldBox.Core.Ecl.Profiles.EclProfiles.IsCurse(memory.Profile);
         bool flagArena = cotab || memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
             or GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Dkk110Name;
         return new FightStartArea

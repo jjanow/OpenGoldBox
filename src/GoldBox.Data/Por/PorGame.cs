@@ -110,6 +110,7 @@ public sealed partial class PorGame
             ExperienceTable = kit?.Experience,
             // SotSB's kit (Sotsb) runs Curse's routines in its fights only; outside them SotSB's own engine (Sotsb) serves it.
             Cotab = kit is { Program: FightProgram.Cotab, Sotsb: false },
+            Gtsf = kit is { Gtsf: true },
             // CoK's kit runs Curse's engine with CoK's handler table DS:6B94 (EffectHandlers.CokTable) outside fights too.
             Cok = kit is { Cok: true },
             Dkk = kit is { Dkk: true }, // DKoK's handler table DS:BE7E (EffectHandlers.DkkTable)
@@ -229,7 +230,7 @@ public sealed partial class PorGame
             };
         Loop.MapLoaded += m => Encounter.Map = new MapPlanes(m.PlanesArray);
         front.Target = Encounter;
-        if (content.Game == GameProfiles.Cotab)
+        if (content.Game.CurseProgram)
             WireCotab();
         if (content.Game == GameProfiles.Cok || content.Game == GameProfiles.Dkk || kit is { Cok: true })
             WireCok(kit); // the level word, CoK's recalculations and item handler (PorGame.Cok.cs)

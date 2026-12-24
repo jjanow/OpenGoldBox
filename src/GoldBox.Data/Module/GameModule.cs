@@ -90,6 +90,7 @@ public sealed class GameModule : IGameContent
     /// docs/re/dqk-g9-gate.md, docs/re/dqk-routine-ledger.md; the Client hosts her through <c>DqkModule</c>; PLAN step 6).
     /// </summary>
     public static bool Playable(EclProfile profile) =>
+        !EclProfiles.IsGtsf(profile) && // not yet: step 7
         profile.Handlers is EclHandlerSet.Por13 or EclHandlerSet.Cotab or EclHandlerSet.Sotsb or EclHandlerSet.Pod
             or EclHandlerSet.Cok or EclHandlerSet.Dkk or EclHandlerSet.Dqk;
 
@@ -276,7 +277,7 @@ public sealed class GameModule : IGameContent
     /// its own (<see cref="Cok.CokFight.Kit(GameModule)"/>), so every other caller gates on Curse or SotSB.
     /// </summary>
     public PorRulesSet? RulesTables() =>
-        Game == GameProfiles.Cotab || Game == GameProfiles.Sotsb || Game == GameProfiles.Cok || Game == GameProfiles.Dkk
+        Game.CurseProgram || Game == GameProfiles.Sotsb || Game == GameProfiles.Cok || Game == GameProfiles.Dkk
             ? _rules ??= PorRulesTables.Read(Modules) : null;
 
     /// <summary><c>rules/program.json</c> with <c>text/en.json</c>, or null when the module has no program rules.</summary>

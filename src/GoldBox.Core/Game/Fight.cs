@@ -63,6 +63,9 @@ public sealed partial class Fight
     /// </summary>
     public bool Sotsb { get; init; }
 
+    /// <summary>Gateway to the Savage Frontier: Curse's routines (its flag is set too) with Gateway's differences.</summary>
+    public bool Gtsf { get; init; }
+
     /// <summary>The VM cell of the party's movement modifier: PoR's $6E72 (<see cref="FightRules.PartyMoveCell"/>), Curse's
     /// $7F72 (<see cref="FightRules.CotabPartyMoveCell"/>).</summary>
     public ushort PartyMoveCell => Cotab ? FightRules.CotabPartyMoveCell : FightRules.PartyMoveCell;

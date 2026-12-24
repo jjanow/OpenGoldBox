@@ -27,7 +27,7 @@ public sealed partial class AfterCombat
     /// <summary>Curse's step, and SotSB's: <c>tpov_0072:17b8</c> is Curse's <c>tpov_0045:17a2</c> in shape (survey-sotsb.md
     /// section 11e) with its own list of ended effects (<see cref="SotsbEndedEffects"/>); run whole under
     /// <c>tools/scripts/sotsb_after_oracle.py</c> (s157, sotsb-town.md section 3).</summary>
-    private bool IsCotab => _memory.Profile.Name is EclProfiles.Cotab13Name or EclProfiles.Sotsb13Name || IsCok;
+    private bool IsCotab => EclProfiles.IsCurse(_memory.Profile) || _memory.Profile.Name == EclProfiles.Sotsb13Name || IsCok;
 
     private byte[] EndedEffects => IsDkk ? DkkEndedEffects : IsCok ? CokEndedEffects
         : _memory.Profile.Name == EclProfiles.Sotsb13Name ? SotsbEndedEffects : CotabEndedEffects;

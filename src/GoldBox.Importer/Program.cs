@@ -10,6 +10,7 @@ const string usage = """
            goldbox-import cok GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import dkk GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import dqk GAMEDIR OUTDIR [--no-verify]
+           goldbox-import gtsf GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import detect GAMEDIR   (names the Gold Box game a folder holds)
            goldbox-import schemas DIR   (writes the module JSON schemas, src/GoldBox.Data/Module/Schemas/)
            goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; any of the seven games)
@@ -203,6 +204,41 @@ if (args.Length >= 3 && args[0] == "cotab")
     if (cotabAmiga is not null)
         cotabCheck.Add(GoldBox.Data.Module.Cotab.CotabAmigaArtImport.Check(cotabAmiga, GameModule.OpenContent(args[2])));
     return PrintRoundTrip(cotabCheck);
+}
+
+if (args.Length >= 3 && args[0] == "gtsf")
+{
+    bool gtsfVerify = true, gtsfBad = false;
+    string? gtsfAmiga = null;
+    for (int i = 3; i < args.Length && !gtsfBad; i++)
+    {
+        if (args[i] == "--no-verify")
+            gtsfVerify = false;
+        else if (args[i] == "--amiga" && i + 1 < args.Length)
+            gtsfAmiga = args[++i];
+        else
+            gtsfBad = true;
+    }
+    if (gtsfBad)
+    {
+        Console.Error.WriteLine(usage);
+        return 2;
+    }
+    PorImportReport gtsf;
+    try
+    {
+        gtsf = GoldBox.Data.Module.Gtsf.GtsfImporter.Import(args[1], args[2], gtsfAmiga);
+    }
+    catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException or GoldBox.Data.Dax.DaxFormatException)
+    {
+        Console.Error.WriteLine($"import failed: {e.Message}");
+        return 1;
+    }
+    PrintReport(gtsf, args[2]);
+    if (!gtsfVerify)
+        return 0;
+    var gtsfCheck = PorRoundTrip.Check(new GoldBox.Data.Games.GtsfGameDirectory(args[1]), GameModule.OpenContent(args[2]));
+    return PrintRoundTrip(gtsfCheck);
 }
 if (args.Length >= 3 && args[0] == "sotsb")
 {

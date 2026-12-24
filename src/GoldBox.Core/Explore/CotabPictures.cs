@@ -33,7 +33,7 @@ public static class CotabPictures
     public const byte FirstBig = 0x78;
 
     /// <summary>True for Curse's memory (the profile these routines belong to).</summary>
-    public static bool Applies(EclMemory m) => m.Profile.Name == Ecl.Profiles.EclProfiles.Cotab13Name;
+    public static bool Applies(EclMemory m) => Ecl.Profiles.EclProfiles.IsCurse(m.Profile);
 
     /// <summary>
     /// The PIC loader <c>tpov_0110:0103</c>'s id store: a load of <paramref name="id"/> (not 0xFF, which loads nothing)

@@ -833,7 +833,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // step DS:25C2 (tune 9); script 33's walk calls it twice per square.
         // SotSB's CALL $B203 (tpov_0050:3489 / :3499 / :34a4, read s154; sound.md section 9.4): the same pick on $03DE (DS:A4B0):
         // 10 → DS:19DC (tune 10), any other value → the step DS:19DA (tune 9).
-        if ((routine == CallCotabSound && memory().Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name)
+        if ((routine == CallCotabSound && GoldBox.Core.Ecl.Profiles.EclProfiles.IsCurse(memory().Profile))
             || (routine == CallSotsbSound && (IsCok() // CoK's $B203 (tpov_003e:329b): DS:8834 = 10 → DS:1E5E, else DS:1E5C
                 || memory().Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
                     or GoldBox.Core.Ecl.Profiles.EclProfiles.Dkk110Name))) // tpov_002f:22cc, DS:DB5A
@@ -2055,6 +2055,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Session = game?.Memory, // the session's rest re-memorising (EclMemory.KeepCastSpells)
             KeepCastDefault = ShellStandards.KeepCast(Features), // the shell's standard where the session sets none
             // Curse: its handlers, effect add and ability recalculation (docs/re/cotab-spells.md)
+            Gtsf = kit is { Gtsf: true },
             Cotab = kit is { Program: FightProgram.Cotab, Sotsb: false }, // SotSB's camp handlers are its own (Sotsb), not Curse's
             SotsbSpellTable = game?.SotsbSpellKit?.SotsbSpellBytes, // SotSB's casting level (docs/re/sotsb-spells.md)
             SotsbClassLevels = game?.SotsbSpellKit?.SotsbClassLevels, // tpov_0145:16c0's table (Raise Dead, Remove Curse)

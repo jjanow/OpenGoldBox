@@ -217,7 +217,7 @@ public sealed partial class CombatArt
     /// COMSPR and ICON may take, has 13 → 0): every colour is kept. DOSBox-X s130: the demo's Grendel (CPIC1 block 90)
     /// shows his 42 pixels of colour 13 as light magenta, where PoR's 13 → 8 drew them black.
     /// </summary>
-    private bool CotabColours => _dir?.Game == GoldBox.Data.Games.GameProfiles.Cotab;
+    private bool CotabColours => _dir?.Game.CurseProgram == true;
 
     /// <summary>
     /// SotSB's icon load <c>tpov_0195:01cf</c> (read s156, lane Z): a CPIC picture's two poses are recoloured after the
