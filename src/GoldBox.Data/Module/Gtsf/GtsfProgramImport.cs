@@ -49,6 +49,7 @@ public static class GtsfProgramImport
                     report.Notes.Add($"{path}: does not rebuild the program's bytes");
             }
             report.RulesTables = set.Present().Count();
+            ModuleJson.Write(im.Out(Sotsb.StartMenuCellsDocument.RelativePath), GtsfStartMenu.From(ds));
         }
 
         if (game.Find(ItemsFile) is not { } items)

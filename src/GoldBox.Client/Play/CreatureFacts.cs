@@ -618,7 +618,7 @@ public readonly record struct NextLevel(int? Needed, int Class, int Level, int? 
                 continue;
             if (firstClass < 0)
                 firstClass = cls;
-            if (RaceLimitCheat.Stops(GoldBox.Characters.CotabTraining.AtRaceLimit(r, cls, l)))
+            if (GoldBox.Characters.CotabTraining.AtLimit(r, ds, cls, l))
                 continue;
             long next = GoldBox.Characters.CotabTraining.XpFor(ds, cls, l + 1);
             if (next <= 0)
@@ -635,7 +635,7 @@ public readonly record struct NextLevel(int? Needed, int Class, int Level, int? 
         int level = (sbyte)c[CreatureFacts.Levels + shown];
         int? limit = null;
         for (int l = Math.Max(1, level); l <= 20 && limit is null; l++)
-            if (RaceLimitCheat.Stops(GoldBox.Characters.CotabTraining.AtRaceLimit(r, shown, l)))
+            if (GoldBox.Characters.CotabTraining.AtLimit(r, ds, shown, l))
                 limit = l;
         return new(best is { } b ? (int)Math.Clamp(b, int.MinValue, int.MaxValue) : null, shown, level, limit);
     }

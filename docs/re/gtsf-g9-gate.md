@@ -1,0 +1,47 @@
+# Gateway to the Savage Frontier G9 gate: the open unknowns, sorted (s244)
+
+Backlog step 7: nothing that changes play may stay unread. Every `[?]` of `gtsf-*.md`, `survey-gtsf.md`, the Gateway lines of `original-bugs.md`, `sound.md` and
+`community-issues.md`, sorted as **play** (read, fixed or compared), **presentation or not play**, and **stale**. Model: `dqk-g9-gate.md`.
+
+Result: **no known point that changes play is left open, and the game is Playable (s244).**
+
+How far the proof goes, and it is less than the Dark Queen's: the program is Curse's grown further. Of its 1,077 routines
+(`gtsf-routine-ledger.md`: 808 W, 269 N) 812 have a Curse partner and were laid beside it, 300 by script and 512 by eye; 265 have none: in units with rules they were read, the rest is sorted by its unit. The differences are ported and tested on the player's files; what is the same rests
+on Curse's own proof. **The program's code was not run beside the port** (no oracle), and nobody has played the game from start to end.
+The net under the late game: every instruction and every entry of all 26 scripts runs without a fault, with no CALL or PROGRAM unknown (`GtsfScriptSweepTests`).
+
+## Play
+
+| Point | Answer | Evidence |
+|---|---|---|
+| The random items of TREASURE | Curse's | read (`tpov_00cb:12c2`) |
+| $4BE6, the overland | scripts write 0 there; encounters and ENCMENU test it as Curse. The first note said they did not: **corrected** | read, script 21, the overland walked in the Client |
+| $4CF6 | the passage ahead; a script cancels the step with 0 | read (`tpov_0123:0000`) |
+| Disease and Strength (GSF-B1) | an original bug, Curse's too: **fixed** | read, `GtsfSpellTests` |
+| Loudwater's bridge (GSF-B2) | six guard posts beaten ask for -1 captains: **fixed** by a script patch | script 15, `GtsfScriptPatchTests` without and with it |
+| Blank reward items (GSF-B4) | none of 492 item and loot records is blank | scan |
+| Item kind 0x0E, another race's item | no item of the game has it: not carried over | read (`tpov_00c0:18d2`), scan |
+| Effect 0x73 tests for 1, Curse for bit 0 | the item types have only 0, 1 and 128 there | read (`tpov_006a:2925`), scan |
+| Knock on a door | the spell waits for the next rest; ours lost it: **fixed** | read (`tpov_00a3:071a`), `AreaLoopTests` |
+| A member out of play at rest | finishes no spell: **fixed** | read (`tpov_00c7:08c7`, `:09b1`), `GtsfTownTests` |
+| The constrictor, the endless special fight, the temple's poison cure | original bugs, **fixed** | `original-bugs.md` |
+| Curse's $4CFF (the picture drawn again in a menu) and CALL $B200 | the program has both; no Gateway script uses either | read (`tpov_0116:1206`), all scripts |
+
+## Seen in the Client
+
+- Keyboard: title, song, the six characters, start menu, streets, overland, boat, shop, hall, temple, vault, camp (magic, alter, rest, mission), tavern fight with summary and
+  loot, a fight in the maze, the ending from its script and back into play, saving and loading.
+- Pad: creation with the name and the icon, walking, map, search, view, camp, a save, a fight. Mouse: camp, commands, walking, choosing a member, a fight's questions.
+- Read or tested only: leaving a maze fight over the map's edge (`GtsfFightTests`), the bridge at Loudwater, most towns after the first.
+
+## Presentation or not play
+
+- DS:A1CE and DS:A1D0, the debug menu's switches.
+- Bytes 15 to 23 of the item types: no reader found in the program. Row 0 of the random items: the rolls start at 1.
+- GSF-B5 (the invisible are attacked): the search for a target is Curse's; the player's case is not reproduced.
+- The Amiga's art and sounds are not imported (`gtsf-art.md` section 3, `sound.md` section 17).
+- v1.00 is named, not imported: its program, scripts and monsters differ.
+
+## Stale (markers removed)
+
+- Wall sets "at double size": one set of 210 tiles. The main save's names: `gtsf-save.md`. The overland's picture after a fight: tiles, no picture.

@@ -89,7 +89,8 @@ public static partial class VenueScreens
     /// <summary>
     /// The vault (<c>tpov_0032:000e</c>, DS:8C4E = 7): View Take Pool Money Items Exit. The pool is the vault's money, so Pool
     /// puts the whole party's in; Money and Items are the current member's (<c>tpov_0092:26d0</c>, <c>:0ffa</c>), whose Drop is
-    /// Deposit here (<see cref="Venue.Vault"/>).
+    /// Deposit here (<see cref="Venue.Vault"/>). Gateway's (<c>tpov_0044:0076</c>, mode 7: Deposit, Withdraw, Vault, Pool,
+    /// Share, Exit) is the same vault on this line.
     /// </summary>
     public static void DkkVault(TradeContext t) => ShellVault.Run(t.Dialog, new VaultVenue
     {

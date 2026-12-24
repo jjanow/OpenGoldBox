@@ -33,7 +33,7 @@ public static class GtsfImporter
         }
         im.Records(PorRecordFields.CotabCreature);
         Program(game, im);
-        Art(game, im);
+        im.Art();
         Sound(game, im);
         Amiga(amigaDir, outDir, im);
         im.Inputs();
@@ -64,22 +64,25 @@ public static class GtsfImporter
     /// <summary>The item table ITEMS.1, the program's rules tables, texts and view tables.</summary>
     private static void Program(GtsfGameDirectory game, DaxImport im) => GtsfProgramImport.Run(game, im);
 
-    /// <summary>The DOS art (five-plane and EGA blocks).</summary>
-    private static void Art(GtsfGameDirectory game, DaxImport im) => im.Report.Notes.Add("the art is not imported yet");
+    // The DOS art: 16-colour and five-plane blocks (docs/re/gtsf-art.md).
 
     /// <summary>The sound driver's data, ZOUNDS and MUSIC.</summary>
-    private static void Sound(GtsfGameDirectory game, DaxImport im) => im.Report.Notes.Add("the sound is not imported yet");
+    private static void Sound(GtsfGameDirectory game, DaxImport im)
+    {
+        var ds = Data.Gtsf.GtsfProgram.Open(game)?.Program.Ds.ToArray() ?? [];
+        GtsfSound.Write(im, at => at + 2 <= ds.Length ? ds[at..(at + 2)] : []);
+    }
 
     /// <summary>The Amiga art and sound from <paramref name="amigaDir"/> (null: none).</summary>
     private static void Amiga(string? amigaDir, string outDir, DaxImport im)
     {
         if (amigaDir is not null)
-            im.Report.Notes.Add("the Amiga files are not imported yet");
+            im.Report.Notes.Add("the Amiga files are not read: this game plays with its DOS art and sound");
     }
 
     /// <summary>The shipped characters (.GUY, .SWG, .FX), after the manifest.</summary>
     private static void Characters(GtsfGameDirectory game, DaxImport im, string outDir) =>
-        im.Report.Notes.Add("the shipped characters are not imported yet");
+        im.Report.Notes.Add("the six shipped characters (.GUY) stay in the game folder: a player's first run copies them into the roster");
 
     /// <summary><c>areas/&lt;id&gt;.json</c>, as Curse's (<c>CotabImporter</c>).</summary>
     private static AreaDocument Area(int id, byte[] block, int disk, Dictionary<int, int> mapDisk)
@@ -89,10 +92,8 @@ public static class GtsfImporter
         var views = new List<string>();
         if (maps.Count > 0 || computed)
             views.Add("3d");
-        bool picture = an.Instructions.Values.Any(i => i.Op == EclOpcodes.LoadFiles && i.Operands.Count > 2
-                                                        && !i.Operands[2].IsMemory && (i.Operands[2].Word ?? i.Operands[2].Lo) != 255);
-        if (picture && EclValueSets.ImmediateWrites(an, Vm.Cells.ViewFlag).Contains(0))
-            views.Add("overland-picture");
+        if (EclValueSets.ImmediateWrites(an, Vm.Cells.ViewFlag).Contains(0))
+            views.Add("overland-tiles"); // the map drawn as tiles (docs/re/gtsf-art.md)
         var notes = new List<string>();
         if (unresolved.Count > 0)
             notes.Add("LOADFILES with a computed map operand not fixed by the code before it (" +

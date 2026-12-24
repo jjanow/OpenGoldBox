@@ -867,7 +867,7 @@ public class ClientResourcesTests
         var d = PorData.Dir!;
         var dir = new PorGameDirectory(d);
         var r = ClientResources.Load(dir);
-        Assert.Equal(Enum.GetValues<Msg>().Length - GameText.CotabOnly.Count - GameText.SotsbOnly.Count - GameText.CokOnly.Count, r.Texts.FromGame);
+        Assert.Equal(Enum.GetValues<Msg>().Length - GameText.CotabOnly.Count - GameText.SotsbOnly.Count - GameText.CokOnly.Count - GameText.GtsfOnly.Count, r.Texts.FromGame);
         Assert.Equal(10, r.TempleNames?.Count);
         Assert.NotNull(r.PagePrompt);
         // The camp's DS strings (v1.3 offsets, trusted because DS:0508 holds the camp line).

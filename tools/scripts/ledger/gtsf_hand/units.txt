@@ -1,0 +1,44 @@
+# unit|what it is|note that holds the reading|status of a row without a line in rows.txt (N: no rule; W: ported)
+root|start-up, Turbo Pascal's library, overlay stubs|gtsf-art.md|N
+tpov_0037|program start|gtsf-scripts.md|N
+tpov_003a|error exit|gtsf-scripts.md|N
+tpov_003d|title|gtsf-art.md|N
+tpov_0040|script opcodes|gtsf-scripts.md|W
+tpov_0044|shop, vault|gtsf-town.md|W
+tpov_0047|code wheel|gtsf-scripts.md|N
+tpov_004a|temple|gtsf-town.md|W
+tpov_004d|after the fight|gtsf-fight.md|W
+tpov_0050|hall|gtsf-town.md|W
+tpov_0053|script memory, encounters|gtsf-scripts.md|W
+tpov_005e|the fight's rounds and menus|gtsf-fight.md|W
+tpov_0061|the computer's turn|gtsf-fight.md|W
+tpov_0064|start of the fight|gtsf-fight.md|W
+tpov_0067|game set-up|gtsf-scripts.md|N
+tpov_006a|effect handlers|gtsf-fight.md|W
+tpov_0097|moves, attacks, holds|gtsf-fight.md|W
+tpov_00a3|area loop, doors|gtsf-scripts.md|W
+tpov_00a6|debug menu|gtsf-scripts.md|N
+tpov_00a9|map editor|gtsf-scripts.md|N
+tpov_00ac|camp|gtsf-party.md|W
+tpov_00b0|saves and character files|gtsf-save.md|W
+tpov_00b6|start menu, creation, training|gtsf-party.md|W
+tpov_00ba|joystick set-up|gtsf-party.md|N
+tpov_00bd|ending|gtsf-scripts.md|N
+tpov_00c0|character view, items|gtsf-town.md|W
+tpov_00c7|rest|gtsf-party.md|W
+tpov_00cb|money, treasure|gtsf-town.md|W
+tpov_00d3|spells|gtsf-fight.md|W
+tpov_00f4|attack, damage, effects|gtsf-fight.md|W
+tpov_00fe|character, party panel|gtsf-party.md|W
+tpov_010f|levels, classes|gtsf-party.md|W
+tpov_0116|text and menus|gtsf-scripts.md|N
+tpov_011b|view refresh|gtsf-art.md|N
+tpov_011e|pictures|gtsf-art.md|N
+tpov_0123|map, 3D view|gtsf-art.md|W
+tpov_012a|search for near creatures, line of sight|gtsf-fight.md|W
+tpov_012f|fight's map view|gtsf-fight.md|W
+tpov_0138|icons|gtsf-art.md|N
+tpov_0140|frames and screens||N
+tpov_0146|wall pieces|gtsf-art.md|N
+tpov_0168|files||N
+tpov_016d|keyboard||N

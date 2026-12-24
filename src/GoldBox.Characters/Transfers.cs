@@ -39,7 +39,9 @@ public static class Transfers
         NoneToDkk = "Death Knights of Krynn takes only Champions of Krynn characters",
         NoneFromDkk = "only The Dark Queen of Krynn takes Death Knights of Krynn characters",
         NoneToDqk = "The Dark Queen of Krynn takes only Death Knights of Krynn characters",
-        NoneFromDqk = "no game takes The Dark Queen of Krynn's characters";
+        NoneFromDqk = "no game takes The Dark Queen of Krynn's characters",
+        NoneToGtsf = "Gateway to the Savage Frontier takes no characters from other games",
+        NoneFromGtsf = "only Treasures of the Savage Frontier takes Gateway to the Savage Frontier characters";
 
     /// <summary>
     /// Why no transfer exists between two games, or null. Champions of Krynn's Add (GAME.OVR <c>tpov_00a4:37a2</c>) asks for
@@ -47,13 +49,15 @@ public static class Transfers
     /// so nothing goes in; its characters go on to Death Knights of Krynn only. Death Knights' Add asks "load from where?" and
     /// knows itself and Champions (DS:3337), and The Dark Queen of Krynn takes from it
     /// (its set-up file names the Death Knights save path), and from no other.
+    /// Gateway's Add (<c>tpov_00b6:39bf</c>) lists its own roster and asks for no source either.
     /// </summary>
     public static string? NoneBetween(string? from, string to) =>
         from == to || (from, to) is (CokCharacterCodec.FormatId, DkkCharacterCodec.FormatId)
             or (DkkCharacterCodec.FormatId, DqkCharacterCodec.FormatId) ? null
         : to == CokCharacterCodec.FormatId ? NoneToCok : to == DkkCharacterCodec.FormatId ? NoneToDkk
         : from == CokCharacterCodec.FormatId ? NoneFromCok : from == DkkCharacterCodec.FormatId ? NoneFromDkk
-        : to == DqkCharacterCodec.FormatId ? NoneToDqk : from == DqkCharacterCodec.FormatId ? NoneFromDqk : null;
+        : to == DqkCharacterCodec.FormatId ? NoneToDqk : from == DqkCharacterCodec.FormatId ? NoneFromDqk
+        : to == GtsfCharacterCodec.FormatId ? NoneToGtsf : from == GtsfCharacterCodec.FormatId ? NoneFromGtsf : null;
 
     /// <summary>
     /// PoR DOS → PoR Amiga (no original program moves characters between the two): the same fields, moved to the

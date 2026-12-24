@@ -10,11 +10,11 @@ const string usage = """
            goldbox-import cok GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import dkk GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import dqk GAMEDIR OUTDIR [--no-verify]
-           goldbox-import gtsf GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
+           goldbox-import gtsf GAMEDIR OUTDIR [--no-verify]
            goldbox-import detect GAMEDIR   (names the Gold Box game a folder holds)
            goldbox-import schemas DIR   (writes the module JSON schemas, src/GoldBox.Data/Module/Schemas/)
-           goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; any of the seven games)
-           goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json   (original save + its CHRDAT files → engine save; any of the seven games, by size and MODULEDIR)
+           goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; any of the eight games)
+           goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json   (original save + its CHRDAT files → engine save; any of the eight games, by size and MODULEDIR)
       por    Pool of Radiance (DOS): GAMEDIR is the player's game folder (ECL1.DAX …); OUTDIR must not exist or be
              empty. Writes the module (docs/module-format.md), then checks that every imported block rebuilds
              byte for byte from the module (skipped with --no-verify). AMIGADIR holds the unpacked Amiga v1.0
@@ -42,6 +42,8 @@ const string usage = """
       dqk    The Dark Queen of Krynn (DOS v1.1, v1.0 and German read too): scripts, maps, areas, monsters with their items and
              effects, the item templates and types, INV's names, the art, the shipped save, the program's tables
              and texts and the sound data. Playable.
+      gtsf   Gateway to the Savage Frontier (DOS v1.2): scripts, maps, areas, monsters, item / effect / treasure
+             lists, the item table, the VGA art, the program's tables and texts and the sound data. Playable.
              Each importer refuses another game's folder and names it.
     """;
 
@@ -144,11 +146,11 @@ if (args is ["save-import", var savgam, var moduleDir, var outJson])
         bool cotabSave = bytes.Length == GoldBox.Data.Module.Cotab.CotabSaveGame.Size;
         // Opened as content: a Curse save goes into whichever module the caller names, checked by profile below.
         var target = cotabSave ? GameModule.OpenContent(moduleDir) : GameModule.Open(moduleDir);
-        if (cotabSave && target.VmProfile != GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13)
-            throw new FormatException($"{savgam} is a Curse save; the module runs {target.VmProfile.Name}");
+        if (cotabSave && !GoldBox.Core.Ecl.Profiles.EclProfiles.IsCurse(target.VmProfile))
+            throw new FormatException($"{savgam} is a Curse or Gateway save; the module runs {target.VmProfile.Name}");
         var folder = Path.GetDirectoryName(Path.GetFullPath(savgam))!;
         var save = cotabSave
-            ? GoldBox.Data.Module.Cotab.CotabEngineSave.FromFolders(bytes, savgam, PorEngineSave.Identity(target.Modules), target.LoadBlock, folder)
+            ? GoldBox.Data.Module.Cotab.CotabEngineSave.FromFolders(target.VmProfile, bytes, savgam, PorEngineSave.Identity(target.Modules), target.LoadBlock, folder)
             : PorEngineSave.FromFolders(bytes, savgam, PorEngineSave.Identity(target.Modules), target.LoadBlock, folder);
         if (File.Exists(outJson))
             throw new IOException($"{outJson} exists");

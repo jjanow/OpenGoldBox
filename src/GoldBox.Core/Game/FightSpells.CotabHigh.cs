@@ -240,14 +240,23 @@ public sealed partial class FightSpells
             return;
         if (t[CreatureField.Status] is not (6 or 1) || t[CreatureField.AbilitiesPermanent + 4] == 0 || t[CreatureField.Race] == 2)
             return;
-        Effects.Cells.Lock = 1;
-        Effects.RemoveEffect(t, 0x20);
-        Effects.RemoveEffect(t, 0x37);
-        Effects.Cells.Lock = 0;
+        bool poisoned = Gtsf && EffectHandlers.FindEffect(t, 0x37) is not null;
+        if (Gtsf)
+            GtsfTakeOff(t, 0x20, 0x37, 0x16, 0x0F); // tpov_00d3:4988
+        else
+        {
+            Effects.Cells.Lock = 1;
+            Effects.RemoveEffect(t, 0x20);
+            Effects.RemoveEffect(t, 0x37);
+            Effects.Cells.Lock = 0;
+        }
         t[CreatureField.Status] = 0;
         t[CreatureField.InPlay] = 1;
-        t[CreatureField.AbilitiesPermanent + 4]--;
-        Effects.CotabRecalculate(4, t);
+        if (!poisoned) // Gateway: who died of poison keeps the point of Constitution
+        {
+            t[CreatureField.AbilitiesPermanent + 4]--;
+            Effects.CotabRecalculate(4, t);
+        }
         t.Hp = 1;
         Event?.Invoke(t, spell, EffectEvent.Revived);
     }

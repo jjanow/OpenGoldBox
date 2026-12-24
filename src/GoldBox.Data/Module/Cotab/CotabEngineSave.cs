@@ -14,8 +14,8 @@ public static class CotabEngineSave
 {
     public const string ItemExtension = ".SWG", EffectExtension = ".FX";
 
-    /// <summary>True when a save belongs to Curse's VM profile.</summary>
-    public static bool IsCotab(EngineSaveDocument save) => save.Vm == EclProfiles.Cotab13Name;
+    /// <summary>True when a save has Curse's layout: Curse's own, or Gateway to the Savage Frontier's (docs/re/gtsf-save.md).</summary>
+    public static bool IsCotab(EngineSaveDocument save) => save.Vm is EclProfiles.Cotab13Name or EclProfiles.Gtsf12Name;
 
     /// <summary>
     /// Converts an original save: <paramref name="savgam"/> (13,149 bytes) and the party's files, read by
@@ -24,10 +24,10 @@ public static class CotabEngineSave
     /// script equals the module's copy; a new game ($4BF2 = 0) stores none and gets no note.
     /// </summary>
     public static EngineSaveDocument FromOriginal(byte[] savgam, Func<string, byte[]?>? readFile, SaveModuleRef module,
-        Func<int, int, byte[]?>? scriptBlock = null, SourceRef? source = null)
+        Func<int, int, byte[]?>? scriptBlock = null, SourceRef? source = null, EclProfile? vm = null)
     {
         var sg = new CotabSaveGame(savgam);
-        var profile = EclProfiles.Cotab13;
+        var profile = vm ?? EclProfiles.Cotab13;
         List<SavedCharacter>? party = null;
         if (readFile is not null)
         {
@@ -84,6 +84,8 @@ public static class CotabEngineSave
                 WallSets = [.. sg.WallSets.Select(w => new CotabWallSetSlot { Id = w.Id, Slot = w.Slot })],
                 PartySize = sg.PartySize,
                 NameSlots = sg.NameSlots,
+                Vault = EclProfiles.IsGtsf(profile) && slot is { } sl && readFile?.Invoke(Gtsf.GtsfVault.FileName(sl[0])) is { } vault
+                    ? Gtsf.GtsfVault.ToDocument(vault) : null,
             },
             Source = source,
         };
@@ -91,6 +93,11 @@ public static class CotabEngineSave
 
     /// <summary>Converts the save the files in <paramref name="folders"/> hold (party files: first folder that has them, any case).</summary>
     public static EngineSaveDocument FromFolders(byte[] savgam, string? fileName, SaveModuleRef module,
+        Func<int, int, byte[]?>? scriptBlock, params string[] folders) =>
+        FromFolders(EclProfiles.Cotab13, savgam, fileName, module, scriptBlock, folders);
+
+    /// <summary>The same for a save of <paramref name="vm"/> (Curse's or Gateway's: the files do not say which).</summary>
+    public static EngineSaveDocument FromFolders(EclProfile vm, byte[] savgam, string? fileName, SaveModuleRef module,
         Func<int, int, byte[]?>? scriptBlock, params string[] folders)
     {
         var maps = folders.Where(Directory.Exists)
@@ -102,7 +109,7 @@ public static class CotabEngineSave
             maps.Select(m => m.TryGetValue(name.ToUpperInvariant(), out var path) ? path : null).FirstOrDefault(path => path is not null)
                 is { } path ? File.ReadAllBytes(path) : null;
         return FromOriginal(savgam, Read, module, scriptBlock,
-            fileName is null ? null : new SourceRef { Container = Path.GetFileName(fileName).ToUpperInvariant() });
+            fileName is null ? null : new SourceRef { Container = Path.GetFileName(fileName).ToUpperInvariant() }, vm);
     }
 
     /// <summary>The <c>SAVGAMx.DAT</c> bytes of a save (the name slots as stored, unless <paramref name="letter"/> renames the set).</summary>
@@ -177,12 +184,14 @@ public static class CotabEngineSave
             if (m.Effects is { } effects)
                 files.Add((stem + EffectExtension, [.. effects.SelectMany(r => r.Raw), .. m.EffectsTrailing ?? []]));
         }
+        if (c.Vault is { } vault)
+            files.Add((Gtsf.GtsfVault.FileName(slot), Gtsf.GtsfVault.FromDocument(vault)));
         return files;
     }
 
     private static CotabSaveLayout Layout(EngineSaveDocument save) =>
         IsCotab(save) ? save.Cotab ?? throw new FormatException("engine save has no Curse layout block (cotab)")
-                      : throw new FormatException($"engine save is for VM profile {save.Vm}, not {EclProfiles.Cotab13Name}");
+                      : throw new FormatException($"engine save is for VM profile {save.Vm}, not {EclProfiles.Cotab13Name} or {EclProfiles.Gtsf12Name}");
 
     private static bool Renames(CotabSaveLayout c, char? letter) =>
         letter is { } l && !string.Equals(c.Slot, char.ToUpperInvariant(l).ToString(), StringComparison.Ordinal);

@@ -36,6 +36,6 @@ public sealed class GtsfGameDirectory(string root) : DaxGameDirectory(root, Game
             ? new(Module.Por.PorModuleCodec.ItemTable(Module.Por.PorModuleCodec.ItemTypes(File.ReadAllBytes(path), entrySize: Gtsf.GtsfProgram.ItemTypeSize)))
             : null;
 
-    /// <summary>No script has the off-map set (<c>[?]</c>, taken from Curse).</summary>
+    /// <summary>No script has the off-map set (<c>tpov_0123:0966</c> tests for script 0, which does not exist).</summary>
     public override bool NoWrapOffMap(int script) => false;
 }

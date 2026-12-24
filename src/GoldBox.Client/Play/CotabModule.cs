@@ -16,7 +16,7 @@ namespace GoldBox.Client.Play;
 /// (<see cref="PorGame.FromCotabSave"/>), an <c>--area</c> jump (<see cref="PorGame.EnterCotab"/>), its introduction
 /// tpov_0039:0632 and the start menu again after the area loop.
 /// </summary>
-public sealed class CotabModule : PorFamilyModule
+public class CotabModule : PorFamilyModule
 {
     private readonly string? _cotabDirectory;
     private readonly Func<CotabProgram?> _programOf;
@@ -35,10 +35,18 @@ public sealed class CotabModule : PorFamilyModule
     public CotabModule(IGameContent content, string? cotabDirectory, Func<CotabProgram?> programOf) : base(content)
     {
         _cotabDirectory = cotabDirectory;
+        if (Gateway)
+            _title = null;
         _programOf = programOf;
         _program = new Lazy<CotabProgram?>(programOf);
         _recalc = new Lazy<CotabProgram?>(() => _program.Value ?? GoldBox.Characters.CotabProgram.FromContent(content));
     }
+
+    /// <summary>The game is Gateway to the Savage Frontier, the same program with its own rules here and there.</summary>
+    protected virtual bool Gateway => false;
+
+    /// <summary>The next new game's start.</summary>
+    protected void NextStart(CotabStartState start) => _next = start;
 
     public override void UseEffectLabels() =>
         EffectLabels.UseCotab(Content.RulesTables()?.Spells?.Spells, Content.ModuleSpellNames()); // the info panels' names
@@ -80,6 +88,7 @@ public sealed class CotabModule : PorFamilyModule
             Start = start,
             Program = _program.Value,
             TitleTimeOut = _title,
+            Gtsf = Gateway,
         };
         MakeFlow = () => new PartyMenuFlow(w.Runner.Ask, texts, null, null, w.Roster, w.Seed)
         {

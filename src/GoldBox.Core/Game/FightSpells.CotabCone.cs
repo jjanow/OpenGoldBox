@@ -454,7 +454,7 @@ public sealed partial class FightSpells
             if (t is null)
                 continue;
             bool saved = Effects.SavingThrow(t, 4, 0);
-            if (saved)
+            if (saved || (Gtsf && EffectHandlers.FindEffect(t, 0x85) is not null)) // tpov_00d3:500e: 0x85 fears nothing
             {
                 Event?.Invoke(t, spell, EffectEvent.Unaffected);
                 continue;
@@ -467,6 +467,8 @@ public sealed partial class FightSpells
             if (t[CreatureField.Npc] < 0x80)
                 t[CreatureField.Npc] = 0xB3;
             rec.Other = null;
+            if (Gtsf)
+                Effects.GtsfRelease(t); // tpov_00f4:1971: nobody is held by who runs
         }
     }
 

@@ -18,11 +18,11 @@ public static class PodMusic
     [
         // PoD CS:0105 entry: mov ax,cs; add ax,DSPARA; mov ds,ax
         ("data segment", [0x8C, 0xC8, 0x05, X, X, 0x8E, 0xD8], [3]),
-        // PoD CS:2668 (the Tandy's note, CS:2569 case 1): cmp word [bp+4],3; jge; mov ax,[bp+6]; mov bx,12; cwd;
+        // PoD CS:266E (the Tandy's note, CS:2569 case 1, after its cmp of the voice with 3: Gateway's build has it in di): mov ax,[bp+6]; mov bx,12; cwd;
         // idiv bx; shl dx,1; mov bx,dx; mov si,[bx+TANDY]; jmp; ... mov si,[bx+SPEAKER]
-        ("pitches", [0x83, 0x7E, 0x04, 0x03, 0x7D, 0x13, 0x8B, 0x46, 0x06, 0xBB, 0x0C, 0x00, 0x99, 0xF7, 0xFB, 0xD1, 0xE2,
+        ("pitches", [0x8B, 0x46, 0x06, 0xBB, 0x0C, 0x00, 0x99, 0xF7, 0xFB, 0xD1, 0xE2,
             0x8B, 0xDA, 0x8B, 0xB7, X, X, 0xEB, 0x11, 0x8B, 0x46, 0x06, 0xBB, 0x0C, 0x00, 0x99, 0xF7, 0xFB, 0xD1, 0xE2,
-            0x8B, 0xDA, 0x8B, 0xB7, X, X], [21, 40]),
+            0x8B, 0xDA, 0x8B, 0xB7, X, X], [15, 34]),
         // PoD CS:065D (duration): mov si,WHOLE; mov cl,[bp+4]; and cl,7; shr si,cl
         ("whole note", [0xBE, X, X, 0x8A, 0x4E, 0x04, 0x80, 0xE1, 0x07, 0xD3, 0xEE], [1]),
         // PoD CS:033F: push bp; mov bp,sp; mov ax,TICKS; jmp $+2; pop bp; ret
@@ -186,10 +186,16 @@ public static class PodMusic
     /// </summary>
     public static PodEffect? EffectFromModule(string moduleDir, int effect)
     {
-        if (effect is < 2 or > 12 || Document(moduleDir)?.Effects.FirstOrDefault(f => f.Block == effect - 1) is not { } e)
+        return effect is < 2 or > 12 ? null : BlockFromModule(moduleDir, effect - 1)?.Effect;
+    }
+
+    /// <summary>ZOUNDS.DAX block <paramref name="block"/> from an imported module, with the rate stored for it; null when missing.</summary>
+    public static (PodEffect Effect, int? Rate)? BlockFromModule(string moduleDir, int block)
+    {
+        if (Document(moduleDir)?.Effects.FirstOrDefault(f => f.Block == block) is not { } e)
             return null;
         var path = PathOf(moduleDir, e.File);
-        return File.Exists(path) ? PodEffect.From(PodSound.Restore(e, File.ReadAllBytes(path))) : null;
+        return File.Exists(path) ? (PodEffect.From(PodSound.Restore(e, File.ReadAllBytes(path))), e.Rate) : null;
     }
 
     private static PodSoundDocument? Document(string moduleDir)

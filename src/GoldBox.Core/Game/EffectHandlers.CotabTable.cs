@@ -493,6 +493,8 @@ public sealed partial class EffectHandlers
                 c[Npc] = 0xB3;
             rec.Other = null;
             AddEffectWithMessage(c, 0x8E, 10, 0, true, 1, false, EffectEvent.EffectGained, EffectTexts.CotabRunsAway);
+            if (Gtsf)
+                GtsfRelease(c); // tpov_006a:0b48
         }
         else if (r is >= 11 and <= 60)
         {

@@ -82,6 +82,8 @@ public sealed partial class PorGame
         if (problem is not null)
             g.Vm.Diagnostics.Add(problem);
         var load = g.CotabLoad = sg.ApplyTo(g.Vm, read);
+        if (content.Game == GameProfiles.Gtsf)
+            g.GtsfVaultFile = VaultLetter(sg, savePath) is { } letter ? read(Module.Gtsf.GtsfVault.FileName(letter)) : null;
         content.RepairSavedScript(g.Vm.CurrentScript, g.Memory.ScriptArea);
         RestoreWideHp(g, savePath);
         g.CotabPictures = load.Ds4FD7;
@@ -130,7 +132,7 @@ public sealed partial class PorGame
         m.Write(CotabStartMenu.ScriptCell, 0); // + 0x1e4
         m.Position.X = 7;
         m.Position.Y = 13;
-        m.Position.Facing = start.Facing;
+        m.Position.Facing = content.Game == GameProfiles.Gtsf ? (byte)2 : start.Facing; // tpov_0067:0a24 sets 2 every time
         m.GameSpeed = start.Demo ? (byte)9 : (byte)4;
         m.Disk = start.Demo ? (byte)1 : (byte)2;
         m.GameMode = 4;
@@ -142,6 +144,8 @@ public sealed partial class PorGame
         g.Vm.NewGameAlternate = start.Demo;
         if (content.Game == GameProfiles.Cok)
             CokStartCells(m);
+        if (content.Game == GameProfiles.Gtsf)
+            m.Write(GtsfDifficultyCell, 2); // tpov_0067:010f
         g.SetCotabParty(party);
         return g;
     }
@@ -230,7 +234,8 @@ public sealed partial class PorGame
             Memory.GameMode = g;
         try
         {
-            return CotabSaveGame.Build(Memory, Memory.Party ?? new EclParty(), letter, CotabPictures, CotabAnimation, Art.WallCache.Slots);
+            var files = CotabSaveGame.Build(Memory, Memory.Party ?? new EclParty(), letter, CotabPictures, CotabAnimation, Art.WallCache.Slots);
+            return GtsfVaultFile is { } vault ? files with { Files = [.. files.Files, (Module.Gtsf.GtsfVault.FileName(letter), vault)] } : files;
         }
         finally
         {
@@ -238,14 +243,27 @@ public sealed partial class PorGame
         }
     }
 
+    /// <summary>Gateway's difficulty cell $4CF4, 0 to 4.</summary>
+    public const ushort GtsfDifficultyCell = 0x4CF4;
+
+    /// <summary>Gateway's vault now (<see cref="Module.Gtsf.GtsfVault"/>'s file), or null while the party has none. A load brings its
+    /// slot's, <see cref="SaveCotab"/> writes it with the save, a new game has none.</summary>
+    public byte[]? GtsfVaultFile { get; set; }
+
+    /// <summary>The slot letter of a save: the members' stems, else the file's own name.</summary>
+    private static char? VaultLetter(CotabSaveGame sg, string savePath) =>
+        sg.PartyFileStems.FirstOrDefault() is { Length: >= 7 } s && s.StartsWith("CHRDAT", StringComparison.OrdinalIgnoreCase) ? s[6]
+        : Path.GetFileNameWithoutExtension(savePath) is { Length: 7 } n && n.StartsWith("SAVGAM", StringComparison.OrdinalIgnoreCase) ? n[6]
+        : null;
+
     /// <summary>The save's <c>SAVGAMx.DAT</c> bytes and a reader of its member files (name → bytes, any case).</summary>
     private static (byte[] Savgam, Func<string, byte[]?> Read, string? Problem) ReadCotabSave(IGameContent content, string savePath)
     {
         if (Module.Por.PorEngineSave.IsEngineSave(savePath))
         {
             var doc = Module.Por.PorEngineSave.Read(savePath);
-            if (!CotabEngineSave.IsCotab(doc))
-                throw new FormatException($"{Path.GetFileName(savePath)} is a save for {doc.Vm}, not Curse of the Azure Bonds");
+            if (!CotabEngineSave.IsCotab(doc) || doc.Vm != content.Game.Vm)
+                throw new FormatException($"{Path.GetFileName(savePath)} is a save for {doc.Vm}, not {content.Game.Title}");
             var problem = doc.Module?.Id is { } id && id != Module.Por.PorEngineSave.Identity(content).Id
                 ? $"save made with module {id}, playing {Module.Por.PorEngineSave.Identity(content).Id}" : null;
             // The stored stems are kept, so the loader finds the members by the names the save names.
@@ -256,7 +274,7 @@ public sealed partial class PorGame
         }
         var bytes = File.ReadAllBytes(savePath);
         if (bytes.Length != CotabSaveGame.Size)
-            throw new FormatException($"{Path.GetFileName(savePath)} is {bytes.Length} bytes, not a Curse save ({CotabSaveGame.Size})");
+            throw new FormatException($"{Path.GetFileName(savePath)} is {bytes.Length} bytes, not a {content.Game.Title} save ({CotabSaveGame.Size})");
         string dir = Path.GetDirectoryName(Path.GetFullPath(savePath))!;
         var folders = new[] { dir, content.SaveFolder }.OfType<string>().Where(Directory.Exists)
             .Select(d => Directory.EnumerateFiles(d).GroupBy(f => Path.GetFileName(f).ToUpperInvariant())

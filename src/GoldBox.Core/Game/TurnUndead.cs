@@ -72,6 +72,23 @@ public static class TurnUndead
         return level is >= 9 and <= 13 ? 9 : 10;
     }
 
+    /// <summary><c>tpov_0097:13d9</c>: the level in a class, the old one added once the second class has passed the first.</summary>
+    public static sbyte LevelGtsf(EclCharacter c, int cls) =>
+        (sbyte)(c[ClericLevel + cls] + c[CreatureField.LevelsOld + cls] * EclMemory.CotabSecondClassActive(c));
+
+    /// <summary>Gateway's menu offers Turn to a cleric and to a paladin above level 2 (<c>tpov_005e:0813</c>).</summary>
+    public static bool TurnsGtsf(EclCharacter c) => LevelGtsf(c, 0) > 0 || LevelGtsf(c, 3) > 2;
+
+    /// <summary>Gateway's column (<c>tpov_0097:145f</c>): the cleric level, or the paladin level less 2 when that is higher;
+    /// 0 turns nothing (null).</summary>
+    public static int? ColumnGtsf(EclCharacter c)
+    {
+        int level = LevelGtsf(c, 0);
+        if (level + 2 < LevelGtsf(c, 3))
+            level = LevelGtsf(c, 3) - 2;
+        return level switch { 0 => null, >= 1 and <= 8 => level, >= 9 and <= 13 => 9, _ => 10 };
+    }
+
     /// <summary>
     /// 0x13B4C: among the cleric's enemies at any range (START 0x2FD3 range 0xFF), in the search's order, the first with
     /// combat record +0x10 (turned) = 0 and row 0x76 &gt; 0 with the lowest row (strictly lower than the best so far,
@@ -107,14 +124,15 @@ public static class TurnUndead
         Action<FightNotice, EclCharacter?>? notice = null, Func<EclCharacter, int>? column = null)
     {
         notice?.Invoke(FightNotice.TurnsUndead, cleric);
-        bool affected = false, stop = false;
+        int? gtsf = fight.Gtsf ? ColumnGtsf(cleric) : 0;
+        bool affected = false, stop = gtsf is null;
         fight.Record(cleric)[CombatRecord.TriedTurning] = 1;
         byte left = 6;
         byte count = FightRules.Dice(fight.Random, 1, 12);
         byte roll = FightRules.Dice(fight.Random, 1, 20);
         byte dice = count;
         int col = column?.Invoke(cleric)
-            ?? (fight.Program == FightProgram.Cotab ? ColumnCotab(cleric) : Column((sbyte)cleric[ClericLevel]));
+            ?? (fight.Gtsf ? gtsf ?? 0 : fight.Program == FightProgram.Cotab ? ColumnCotab(cleric) : Column((sbyte)cleric[ClericLevel]));
         var turned = new List<EclCharacter>();
         var destroyed = new List<EclCharacter>();
         while (NextTarget(fight, cleric) is { } t && count > 0 && !stop)
@@ -133,6 +151,8 @@ public static class TurnUndead
                 fight.Record(t)[CombatRecord.Turned] = 1;
                 turned.Add(t);
                 notice?.Invoke(FightNotice.Turned, t);
+                if (fight.Gtsf) // tpov_00f4:17f3 with status 8: Gateway's turned undead are gone from the fight
+                    fight.OwnMoves?.PutOutOfPlay(fight, t, CreatureStatus.Gone);
             }
             else
             {

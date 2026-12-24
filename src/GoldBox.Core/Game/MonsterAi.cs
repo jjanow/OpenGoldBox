@@ -145,6 +145,11 @@ public sealed partial class MonsterAi : IFightController
     /// </summary>
     public void Turn(Fight f, EclCharacter c)
     {
+        if (f.Gtsf)
+        {
+            TurnGtsf(f, c);
+            return;
+        }
         var rec = f.Record(c);
         f.State.Current = c;
         Starting?.Invoke(c);
@@ -278,7 +283,7 @@ public sealed partial class MonsterAi : IFightController
         // SotSB (tpov_0090:12ac): its removal tpov_0145:144b is an empty routine; so is CoK's tpov_00db:14a2
         // (tpov_005b:1316, s219 lane B), which still removes 0x4A/0x4B on fleeing below.
         if (!f.Sotsb && !f.Cok)
-            foreach (var id in f.Program == FightProgram.Cotab ? MoraleEffectsCotab : MoraleEffects)
+            foreach (var id in f.Gtsf ? EffectHandlers.GtsfReleasedEffects : f.Program == FightProgram.Cotab ? MoraleEffectsCotab : MoraleEffects)
                 FightRules.RemoveFirstEffect(c, id, f.Effects);
         if (rec[ForcedFlee] != 0)
         {
@@ -744,9 +749,14 @@ public sealed partial class MonsterAi : IFightController
         if (f.Program == FightProgram.Cotab && !f.Sotsb && spell == FightMenu.CotabAimNoCreatureSpell
             && f.Spells is FightSpells { CotabAsProgram: false })
             return false; // original bug, fixed: no free square to aim at
-        if (spell != 3 && targeted == 0)
+        if (f.Gtsf)
+        {
+            if (DecideCastGtsf(f, c, spell, targeted) is { } fit)
+                return fit;
+        }
+        else if (spell != 3 && targeted == 0)
             return true;
-        if (spell == 3 && f.Spells.FindCureTarget(f, c))
+        if (!f.Gtsf && spell == 3 && f.Spells.FindCureTarget(f, c))
             return true;
         var list = EnemiesWithin(f, c, f.Spells.Range(f, c, spell));
         if (list.Count == 0)
@@ -844,8 +854,8 @@ public sealed partial class MonsterAi : IFightController
             // the computer never casts that spell. Original bug, mended here for every game (s239): ours begins at 0x1E.
             // SotSB (tpov_0090:0544) the same loop over its 75 slots, 0x1E + 1 .. 0x1E + 0x4A: the layout's count.
             // CoK (tpov_005b:0613) the same loop over its 58 slots, 0x1E + 1 .. 0x1E + 0x39 (s219 lane K seam).
-            int first = SpellListAsProgram && f.Program == FightProgram.Cotab ? 1 : 0,
-                end = f.Sotsb || f.Cok ? FightSpells.SlotCount(c) : f.Program == FightProgram.Cotab ? CotabSpellsEnd : SpellsCount;
+            int first = SpellListAsProgram && !f.Gtsf && f.Program == FightProgram.Cotab ? 1 : 0,
+                end = f.Sotsb || f.Cok ? FightSpells.SlotCount(c) : f.Gtsf ? GtsfSpellsEnd : f.Program == FightProgram.Cotab ? CotabSpellsEnd : SpellsCount;
             for (int i = first; i < end; i++)
                 if (c[SpellsFirst + i] is > 0 and < 0x80)
                     spells.Add(c[SpellsFirst + i]);
@@ -871,7 +881,7 @@ public sealed partial class MonsterAi : IFightController
             return TryTurnUndeadDkk(f, c); // tpov_004e:0251 (MonsterAi.Dkk.cs)
         if (f.Cok)
             return TryTurnUndeadCok(f, c); // tpov_005b:024b (MonsterAi.Cok.cs)
-        bool cleric = f.Program == FightProgram.Cotab ? IsClericCotab(c) : (sbyte)c[ClericLevel] > 0;
+        bool cleric = f.Gtsf ? TurnUndead.LevelGtsf(c, 0) > 0 : f.Program == FightProgram.Cotab ? IsClericCotab(c) : (sbyte)c[ClericLevel] > 0;
         if (f.Record(c)[NoTurning] != 0 || !cleric || TurnUndead.NextTarget(f, c) is null)
             return false;
         TurnUndead.Run(f, c, TurnUndeadTable);
@@ -982,7 +992,7 @@ public sealed partial class MonsterAi : IFightController
             if (f.Items[t, BaseItemTable.Slot] == 0 && usable)
             {
                 byte p = WeaponPriority(f, c, it);
-                if ((flags & 0x18) != 0 && p > rangedP)
+                if ((flags & 0x18) != 0 && p > rangedP && (!f.Gtsf || HasAmmoGtsf(f, it, eq)))
                 {
                     ranged = it;
                     rangedP = p;
@@ -1021,7 +1031,7 @@ public sealed partial class MonsterAi : IFightController
             }
             hasAmmo = ammo is not null || fl == 0x0A;
         }
-        var chosen = ranged is not null && rangedP > meleeP >> 1 && hasAmmo && (throwable || EnemiesWithin(f, c, 1).Count == 0)
+        var chosen = ranged is not null && rangedP > meleeP >> 1 && hasAmmo && !f.GtsfUnderWater && (throwable || EnemiesWithin(f, c, 1).Count == 0)
             ? ranged : melee;
         bool changed = false;
         var weapon = eq[FightRules.SlotWeapon];

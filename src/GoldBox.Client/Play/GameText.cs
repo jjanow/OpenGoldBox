@@ -27,7 +27,8 @@ public enum Msg
     // SotSB's character page tpov_0100:0041 / :078e labels (CS strings of tpov_0100)
     SotsbSheetStatus, SotsbSheetYears, SotsbSheetLevel, SotsbSheetExperience, SotsbSheetStr, SotsbSheetInt, SotsbSheetWis, SotsbSheetDex, SotsbSheetCon, SotsbSheetCha, SotsbSheetHitPoints, SotsbSheetArmorClass, SotsbSheetEncumbrance, SotsbSheetThac0, SotsbSheetMovement, SotsbSheetDamage,
     // After combat (0x5DBB–0x6A8B)
-    LostDuel, WonDuel, PartyWon, PartyFled, FoundTreasure, DkkNoTreasure, DuelistReceives, EachReceives, ExperiencePoints, PressEnter,
+    LostDuel, WonDuel, PartyWon, PartyFled, FoundTreasure, DkkNoTreasure, GtsfNoTreasure, GtsfMissionDone, GtsfMissionItems, GtsfRing,
+    GtsfStatuetteEast, GtsfStatuetteWest, GtsfStatuetteNorth, GtsfStatuetteSouth, DuelistReceives, EachReceives, ExperiencePoints, PressEnter,
     LootTitle, ItemsHeader, TakePrompt, TreasureLeft, ClaimTreasure, TakesShare, ShareContinue, EndTitle, MonstersRejoice,
     PressAnyKey,
     // Curse's NPC share line (tpov_0045:150e): name, the verb, his / her by the record's sex, the end
@@ -101,6 +102,10 @@ public sealed class GameText
     /// <summary>Keys only the Krynn programs have (CokTextCatalog, DkkTextCatalog): PoR, Curse and SotSB find none.</summary>
     public static readonly IReadOnlySet<Msg> CokOnly =
         Enum.GetValues<Msg>().Where(m => m.ToString() is var n && (n.StartsWith("Cok", StringComparison.Ordinal) || n.StartsWith("Dkk", StringComparison.Ordinal))).ToHashSet();
+
+    /// <summary>Keys only Gateway's program has (GtsfTextCatalog).</summary>
+    public static readonly IReadOnlySet<Msg> GtsfOnly =
+        Enum.GetValues<Msg>().Where(m => m.ToString().StartsWith("Gtsf", StringComparison.Ordinal)).ToHashSet();
 
     private static readonly Dictionary<Msg, string> Table = new()
     {
@@ -191,6 +196,14 @@ public sealed class GameText
         [Msg.PartyFled] = "THE PARTY RAN.",
         [Msg.FoundTreasure] = "THERE IS TREASURE.",
         [Msg.DkkNoTreasure] = "THERE IS NO TREASURE.",
+        [Msg.GtsfNoTreasure] = "NO TREASURE.",
+        [Msg.GtsfMissionDone] = "THE MISSION IS DONE.",
+        [Msg.GtsfMissionItems] = "THE PARTY HOLDS:",
+        [Msg.GtsfRing] = "THE RING",
+        [Msg.GtsfStatuetteEast] = "THE EAST STATUETTE",
+        [Msg.GtsfStatuetteWest] = "THE WEST STATUETTE",
+        [Msg.GtsfStatuetteNorth] = "THE NORTH STATUETTE",
+        [Msg.GtsfStatuetteSouth] = "THE SOUTH STATUETTE",
         [Msg.DuelistReceives] = "THE DUELIST GETS",
         [Msg.EachReceives] = "EACH ONE GETS",
         [Msg.ExperiencePoints] = "XP.",

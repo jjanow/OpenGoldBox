@@ -91,7 +91,7 @@ public sealed partial class FightSpells
         var info = Table[spell];
         if (info.Offensive == 0)
         {
-            var t = spell == 3 ? CureTarget(fight, caster) : caster;
+            var t = (Gtsf ? GtsfHeals(spell) : spell == 3) ? CureTarget(fight, caster) : caster;
             if (t is null)
                 return false;
             target = t;
@@ -180,6 +180,11 @@ public sealed partial class FightSpells
             Targets.Add(caster);
             return true;
         }
+        if (Gtsf && mode == 3)
+        {
+            Targets.AddRange(fight.List.Where(c => c[FightRules.Hostile] == caster[FightRules.Hostile])); // tpov_0097:24af
+            return true;
+        }
         if (mode == 0x0F)
         {
             if (!AimAuto(fight, caster, spell, out _))
@@ -236,7 +241,7 @@ public sealed partial class FightSpells
     /// <summary>0x14C0F with ai = 1 (the AI's cast 0xB105): as <see cref="Cast"/>, the target pick being
     /// <see cref="PickAuto"/> when the spell is cast now.</summary>
     public bool CastAuto(Fight fight, EclCharacter caster, int spell) =>
-        Begin(fight, caster, spell, () => PickAuto(fight, caster, spell));
+        Gtsf ? CastAutoGtsf(fight, caster, spell) : Begin(fight, caster, spell, () => PickAuto(fight, caster, spell));
 
     /// <summary>0xACEE: the AI's turn of a creature that began casting: 0x27C38(spell, ai = 1) picks with
     /// <see cref="PickAuto"/>; the actions end (START 0x31D7).</summary>
@@ -247,7 +252,10 @@ public sealed partial class FightSpells
         int spell = rec[CombatRecord.SpellCast];
         if (spell == 0)
             return false;
-        CastNow(fight, caster, spell, () => PickAuto(fight, caster, spell));
+        if (Gtsf)
+            CastNowGtsf(fight, caster, spell);
+        else
+            CastNow(fight, caster, spell, () => PickAuto(fight, caster, spell));
         FightRules.EndActions(rec);
         return true;
     }

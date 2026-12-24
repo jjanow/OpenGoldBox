@@ -29,7 +29,7 @@ public sealed partial class AfterCombat
     /// <c>tools/scripts/sotsb_after_oracle.py</c> (s157, sotsb-town.md section 3).</summary>
     private bool IsCotab => EclProfiles.IsCurse(_memory.Profile) || _memory.Profile.Name == EclProfiles.Sotsb13Name || IsCok;
 
-    private byte[] EndedEffects => IsDkk ? DkkEndedEffects : IsCok ? CokEndedEffects
+    private byte[] EndedEffects => IsGtsf ? GtsfEndedEffects : IsDkk ? DkkEndedEffects : IsCok ? CokEndedEffects
         : _memory.Profile.Name == EclProfiles.Sotsb13Name ? SotsbEndedEffects : CotabEndedEffects;
 
     /// <summary>Curse DS:4FD5, the demo flag: the step then only removes the monsters (<c>:17a2</c>).</summary>
@@ -79,6 +79,8 @@ public sealed partial class AfterCombat
                 Recalculate?.Invoke(c);
             if ((!defeated || _state.Duel) && fled)
                 _state.TreasureItems.Clear(); // 17a2: DS:6FA6 freed while DS:4805 is set
+            if (IsGtsf && (!defeated || _state.Duel))
+                GtsfBeforeLoot();
         }
         Flags = new CotabFlags(_hostileFound, fled, notInPlay, won, defeated);
         return new AfterCombatOutcome(defeated, fled, won, _hostileFound, _state.CotabLastShare, removed);
@@ -94,6 +96,7 @@ public sealed partial class AfterCombat
         foreach (var c in list.TakeWhile(c => !NotParty(c)))
             if (StatusOf(c) == CreatureStatus.Fled)
                 fled = true;
+        bool enemyStands = !IsGtsf || list.Any(c => c[CombatRules.Hostile] == 1 && StatusOf(c) == CreatureStatus.Okay);
         bool standing = list.Any(c => c[CombatRules.InPlay] != 0
             || StatusOf(c) is CreatureStatus.Unconscious or CreatureStatus.Fled or CreatureStatus.Dying);
         bool nonLethal = Get(MirrorDuel) != 0; // $7EE6
@@ -120,7 +123,8 @@ public sealed partial class AfterCombat
                 if (c[CombatRules.InPlay] == 0 || s == CreatureStatus.Animated)
                     notInPlay++;
                 foreach (var id in EndedEffects)
-                    RemoveEndedEffect(c, id);
+                    for (int n = IsGtsf ? c.Effects.Count(e => e[0] == id) : 1; n > 0; n--)
+                        RemoveEndedEffect(c, id);
             }
             if (won)
             {
@@ -136,6 +140,11 @@ public sealed partial class AfterCombat
                 for (int i = 0; i < list.Count && !NotParty(list[i]);)
                 {
                     var c = list[i];
+                    if (IsGtsf && c[CombatRules.Hostile] == 1)
+                    {
+                        RemoveCotab(i, decrementPartySize: true); // a member still charmed stays with the enemy
+                        continue;
+                    }
                     if (!fled)
                     {
                         switch (StatusOf(c))
@@ -160,12 +169,15 @@ public sealed partial class AfterCombat
                     }
                     else
                     {
-                        Set(CombatResult, ResultFled);
+                        if (enemyStands) // Gateway: only while some enemy is unhurt by status
+                            Set(CombatResult, ResultFled);
                         if (StatusOf(c) == CreatureStatus.Fled)
                         {
                             SetOkay(c);
                             i++;
                         }
+                        else if (IsGtsf && GtsfCell(Fight.GtsfSpecialCell) != 0)
+                            i++; // a special fight leaves nobody behind (the program stays on this member for ever: original bug, fixed)
                         else
                         {
                             RemoveCotab(i, decrementPartySize: true); // tpov_00a7:3a25(1, 0)
@@ -260,6 +272,8 @@ public sealed partial class AfterCombat
                 continue;
             foreach (var item in c.Items)
             {
+                if (IsGtsf && GtsfNotTreasure.Contains(item[0x2E]))
+                    continue;
                 var copy = (byte[])item.Clone();
                 copy[CombatRules.ItemEquipped] = 0;
                 _state.TreasureItems.Insert(0, copy); // each copy becomes the new head (DS:6FA6)
@@ -334,7 +348,7 @@ public sealed partial class AfterCombat
         {
             var c = list[i];
             bool notParty = NotParty(c);
-            if (notParty || c[CombatRules.Hostile] == 1)
+            if (notParty || (!IsGtsf && c[CombatRules.Hostile] == 1))
             {
                 _hostileFound = true;
                 if (c[CombatRules.InPlay] != 1)

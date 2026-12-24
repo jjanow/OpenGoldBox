@@ -1326,6 +1326,8 @@ public sealed class CombatScreen
             _art.DrawPodMap(f, _view); // PoD's VGA map (CombatArt.Pod)
         else
             DrawMap(f);
+        if (_view.Fight?.GtsfUnderWater == true)
+            BlueGround(f);
         DrawPanel(f);
         DrawSpellAim(f);
         DrawLines(f, input);
@@ -1377,6 +1379,13 @@ public sealed class CombatScreen
         var p = f.Pixels;
         for (int i = 0; i < p.Length; i++)
             p[i] = p[i] switch { 0 => 8, 8 => 0, var v => v };
+    }
+
+    /// <summary>Gateway's fights under water ($4CF7 not 0): palette entry 8, the arena's ground, is blue (<c>tpov_012f:0180</c>).</summary>
+    private static void BlueGround(IndexedFrame f)
+    {
+        for (int y = MapY; y < MapY + Squares * Square; y++)
+            f.Pixels.AsSpan(y * f.Width + MapX, Squares * Square).Replace((byte)8, (byte)1);
     }
 
     private static void DrawFrame(IndexedFrame f)

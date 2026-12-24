@@ -50,7 +50,8 @@ There is no disk-digit 1 for ECL, GEO or MON.
 ## 2. Maps (GEO)
 
 30 maps of 1,026 bytes, the common block. The overland is script block 21 with the maps 21–26 of `GEO6`; scripts 27 and 28 use maps
-27–30. When the cells $4BE7 and $4BE8 are both nonzero the wall sets are loaded at double size (`tpov_0123:133f`) `[?]`.
+27–30. When the cells $4BE7 and $4BE8 are both nonzero one set of 210 tiles is loaded in place of three of 70
+(`gtsf-art.md` section 4).
 
 ## 3. ECL
 
@@ -166,9 +167,9 @@ Written by `tpov_00b0:3e11`, slots A–J, `savgam` + letter + `.dat`, in this or
 | 1, 1 | DS:5D8B, DS:5D8A |
 | 3 × (2 + 2) | the three wall sets |
 
-12,820 bytes up to here. The party follows as `CHRDAT` + letter + number files (character writer `:0b14`, 422 / n × 63 / n × 9); whether the main file also lists the names is `[?]`. Last,
-the vault is copied from `vault.dat` to `vault.` + letter. The files must be checked against a real save in G4 (none ships).
-The rule book has no import from Curse `[?]`; characters go on to TotSF.
+12,820 bytes up to here. The party follows as `CHRDAT` + letter + number files (character writer `:0b14`, 422 / n × 63 / n × 9); the main file lists the names (`gtsf-save.md` section 1). Last,
+the vault is copied from `vault.dat` to `vault.` + letter. No save ships with the game.
+Its Add reads Pool of Radiance and Hillsfar characters too (`gtsf-save.md` section 1); they go on to TotSF.
 
 ## 7. The program and the Ghidra project
 

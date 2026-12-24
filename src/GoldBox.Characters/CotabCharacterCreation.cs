@@ -111,7 +111,7 @@ public sealed class CotabCharacterCreation
     public void PickClass(int code)
     {
         var r = Record;
-        SetXp(25000);
+        SetXp(StartingXp(1));
         r[0x75] = (byte)code;
         r[0xE5] = 1;
         switch (code)
@@ -130,40 +130,40 @@ public sealed class CotabCharacterCreation
                 break;
             case 8:
                 Levels(0, 2);
-                SetXp(12500);
+                SetXp(StartingXp(2));
                 break;
             case 9:
                 Levels(0, 2, 5);
-                SetXp(8333);
+                SetXp(StartingXp(3));
                 break;
             case 10:
                 Levels(0, 4);
                 AddEffect(0x86);
-                SetXp(12500);
+                SetXp(StartingXp(2));
                 break;
             case 11:
                 Levels(0, 5);
-                SetXp(12500);
+                SetXp(StartingXp(2));
                 break;
             case 12:
                 Levels(0, 6);
-                SetXp(12500);
+                SetXp(StartingXp(2));
                 break;
             case 13:
                 Levels(2, 5);
-                SetXp(12500);
+                SetXp(StartingXp(2));
                 break;
             case 14:
                 Levels(2, 6);
-                SetXp(12500);
+                SetXp(StartingXp(2));
                 break;
             case 15:
                 Levels(2, 5, 6);
-                SetXp(8333);
+                SetXp(StartingXp(3));
                 break;
             case 16:
                 Levels(5, 6);
-                SetXp(8333);
+                SetXp(StartingXp(_ds.IsGateway ? 2 : 3)); // Curse gives this pair a third
                 break;
         }
         if (S8(r[0x10F]) > 0)
@@ -182,6 +182,9 @@ public sealed class CotabCharacterCreation
         }
         CotabPorImport.RecalcSaves(r, _ds, []);
     }
+
+    /// <summary>The experience a new character gets in each of <paramref name="classes"/> classes: Curse 25000 in all, Gateway 3000.</summary>
+    private int StartingXp(int classes) => (_ds.IsGateway ? 3000 : 25000) / classes;
 
     private void Levels(params int[] classes)
     {
@@ -365,8 +368,9 @@ public sealed class CotabCharacterCreation
             }
             classes++;
         }
-        r[0x103] = 0x2C;
-        r[0x104] = 0x01;
+        int platinum = _ds.IsGateway ? 35 : 300;
+        r[0x103] = (byte)platinum;
+        r[0x104] = (byte)(platinum >> 8);
         int rolled = CotabTraining.HitDice(r, _ds, 0xFF, _random);
         r[0x12C] = (byte)rolled;
         r[0x78] = r[0x12C];

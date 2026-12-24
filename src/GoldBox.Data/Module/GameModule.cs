@@ -87,10 +87,10 @@ public sealed class GameModule : IGameContent
     /// docs/re/pod-routine-ledger.md; the Client hosts it through <c>PodModule</c>; PLAN step 3), and
     /// CoK's since its own closed (s227: docs/re/cok-routine-ledger.md; PLAN step 4), and Death Knights' since its own
     /// closed (s232: docs/re/dkk-routine-ledger.md; PLAN step 5), and the Dark Queen's (s239; her gate:
-    /// docs/re/dqk-g9-gate.md, docs/re/dqk-routine-ledger.md; the Client hosts her through <c>DqkModule</c>; PLAN step 6).
+    /// docs/re/dqk-g9-gate.md, docs/re/dqk-routine-ledger.md; the Client hosts her through <c>DqkModule</c>; PLAN step 6),
+    /// and Gateway's (s244; docs/re/gtsf-g9-gate.md, docs/re/gtsf-routine-ledger.md; the Client hosts it through <c>GtsfModule</c>; step 7).
     /// </summary>
     public static bool Playable(EclProfile profile) =>
-        !EclProfiles.IsGtsf(profile) && // not yet: step 7
         profile.Handlers is EclHandlerSet.Por13 or EclHandlerSet.Cotab or EclHandlerSet.Sotsb or EclHandlerSet.Pod
             or EclHandlerSet.Cok or EclHandlerSet.Dkk or EclHandlerSet.Dqk;
 
@@ -599,7 +599,7 @@ public sealed class GameModule : IGameContent
         bool amiga = AmigaChosen(container, choice);
         if (amiga && (AmigaArt(container, bank, id) ?? (bank != 0 ? AmigaArt(container, 0, id) : null)) is { } a)
             return a;
-        return Picture(file, id) is { } f ? new PorArtImage("dos", f, IndexedPng.EgaPalette) : null;
+        return Picture(file, id) is { } f ? PorArtImage.Dos(f) : null;
     }
 
     /// <summary>

@@ -44,7 +44,7 @@ public sealed record AddRosters
     private static int? NpcByte(string format) => format switch
     {
         PorCharacterCodec.FormatId => PorNpc,
-        CotabCharacterCodec.FormatId => SotsbAddSources.NpcByte(SotsbAddSources.Mode.Curse),
+        CotabCharacterCodec.FormatId or GtsfCharacterCodec.FormatId => SotsbAddSources.NpcByte(SotsbAddSources.Mode.Curse),
         SotsbCharacterCodec.FormatId => SotsbAddSources.NpcByte(SotsbAddSources.Mode.Secret),
         PodCharacterCodec.FormatId => 0x147,
         CokCharacterCodec.FormatId => CokStartMenu.RosterNpcByte(),

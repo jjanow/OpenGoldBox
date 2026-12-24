@@ -90,8 +90,10 @@ public static class CotabSpellLists
     /// 0, signed) or is a dual-class whose level at the change (+0xE6) is below the old cleric level (+0x111), signed.
     /// PoR's 0x27466 has no dual-class test.
     /// </summary>
-    public static bool Identifies(EclCharacter c, int itemClass) =>
+    /// <param name="gtsf">Gateway (<c>tpov_00d3:08b2</c>): the cleric level, or the old one once it counts again.</param>
+    public static bool Identifies(EclCharacter c, int itemClass, bool gtsf = false) =>
         c.HasEffect(0x10)
-        || (((sbyte)c[CreatureField.Levels] > 0 || (sbyte)c[CreatureField.LevelAtChange] < (sbyte)c[CreatureField.LevelsOld])
+        || (gtsf && TurnUndead.LevelGtsf(c, 0) > 0 && itemClass == 12)
+        || (!gtsf && ((sbyte)c[CreatureField.Levels] > 0 || (sbyte)c[CreatureField.LevelAtChange] < (sbyte)c[CreatureField.LevelsOld])
             && itemClass == 12);
 }

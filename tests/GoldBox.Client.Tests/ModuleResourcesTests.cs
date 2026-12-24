@@ -45,13 +45,13 @@ public class ModuleResourcesTests
 
         var ga = a.Texts;
         var gb = b.Texts;
-        Assert.Equal(Enum.GetValues<Msg>().Length - GameText.CotabOnly.Count - GameText.SotsbOnly.Count - GameText.CokOnly.Count, gb.FromGame);
+        Assert.Equal(Enum.GetValues<Msg>().Length - GameText.CotabOnly.Count - GameText.SotsbOnly.Count - GameText.CokOnly.Count - GameText.GtsfOnly.Count, gb.FromGame);
         Assert.Equal(Enum.GetValues<Msg>().Select(m => ga.Original(m)), Enum.GetValues<Msg>().Select(m => gb.Original(m)));
         Assert.Equal(GoldBox.Core.Game.CampSpells.LabelledEffects.Select(ga.EffectLabel), GoldBox.Core.Game.CampSpells.LabelledEffects.Select(gb.EffectLabel));
 
         var ca = new CombatText(dir.Program());
         var cb = new CombatText(mod.Program());
-        Assert.Equal(Enum.GetValues<CombatMsg>().Length - CombatText.CotabOnly.Count - CombatText.SotsbOnly.Count - CombatText.CokOnly.Count, cb.FromGame);
+        Assert.Equal(Enum.GetValues<CombatMsg>().Length - CombatText.CotabOnly.Count - CombatText.SotsbOnly.Count - CombatText.CokOnly.Count - CombatText.GtsfOnly.Count, cb.FromGame);
         Assert.Equal(Enum.GetValues<CombatMsg>().Select(m => ca[m]), Enum.GetValues<CombatMsg>().Select(m => cb[m]));
         Assert.Equal(GoldBox.Core.Game.EffectTexts.All.Count, cb.EffectsFromGame);
         Assert.Equal(GoldBox.Core.Game.EffectTexts.All.Select(ca.Effect), GoldBox.Core.Game.EffectTexts.All.Select(cb.Effect));

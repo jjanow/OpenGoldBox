@@ -170,14 +170,17 @@ public class AreaLoopTests
         Assert.True(r.Game.Loop.DoorFlags.Pick);                                // reset by the step through
     }
 
-    [CaptureFact]
-    public void Knock_opens_both_faces_of_the_door_as_Bash_does()
+    [CaptureTheory]
+    [InlineData(null, 0)]
+    [InlineData(true, 0x9F)] // the session's rest re-memorising: the slot waits for the next rest, as after any other cast
+    public void Knock_opens_both_faces_of_the_door_as_Bash_does(bool? keepCast, int slot)
     {
         // The program's Knock (0x16D13 / 0x17438) steps through without setting a face, so the door stays locked;
         // fixed (user, s53): both faces are set passable as Bash and Pick do (0x167D4).
         var r = Start("door_bash");
         var c = r.Game.Memory.Party!.Members[0];
         c[DoorMember.SpellSlotsOffset + 2] = DoorRules.KnockSpell;
+        r.Game.Memory.KeepCastSpells = keepCast;
         var p = r.Game.Memory.Position;
         var (x, y, f) = (p.X, p.Y, p.Facing);
         Assert.Equal(DoorBarrier.Locked, r.Game.Loop.Map!.Passage(x, y, f));
@@ -185,7 +188,7 @@ public class AreaLoopTests
         r.Game.Loop.Execute(AreaCommand.Forward);
         Assert.Contains("Door Locked [Bash,Pick,Knock]", r.Ui.Calls);
         Assert.NotEqual((x, y), (p.X, p.Y));                                     // stepped through
-        Assert.Equal(0, c[DoorMember.SpellSlotsOffset + 2]);                   // the slot is used
+        Assert.Equal(slot, c[DoorMember.SpellSlotsOffset + 2]);                // the slot is used
         Assert.Equal(DoorBarrier.Passable, r.Game.Loop.Map.Passage(x, y, f));
         Assert.Equal(DoorBarrier.Passable, r.Game.Loop.Map.Passage(p.X, p.Y, (byte)((f + 4) & 7)));
     }

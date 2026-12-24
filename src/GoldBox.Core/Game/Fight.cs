@@ -41,7 +41,7 @@ public sealed partial class Fight
         Controller = controller;
         Geometry = geometry;
         Effects = effects ?? NoFightEffects.Instance;
-        State.KeepCastSpells = () => Memory.KeepCastSpells;
+        State.KeepCastSpells = () => Memory.KeepCastSpells ?? (Gtsf ? true : null); // Gateway tpov_00fe:19d3 keeps it with bit 7
     }
 
     public EclMemory Memory { get; }
@@ -239,7 +239,7 @@ public sealed partial class Fight
                 rec[CombatRecord.NotParty] = 1;
         }
         FightRules.CountTeams(List, State);
-        bool done = State.TeamCount[0] == 0 || State.TeamCount[1] == 0;
+        bool done = Gtsf ? GtsfSidesDone : State.TeamCount[0] == 0 || State.TeamCount[1] == 0;
         if (Pod)
             StartRoundsPod(); // PoD tpov_005f:010e: trigger 0x18 for every creature, after the teams are judged (Fight.Pod.cs)
         else if (Cok)
@@ -255,6 +255,8 @@ public sealed partial class Fight
             EndPod(); // Fight.PodEnd.cs: PoD tpov_005f:03e1 (ageing) and tpov_005f:0000 (clean-up)
         if (Dkk)
             EndDkk(); // Fight.Dkk.cs: tpov_004b:0264 (ageing) and tpov_004b:0000 (clean-up)
+        if (Gtsf)
+            GtsfEnd(); // Fight.Gtsf.cs: tpov_005e:0000
         return Rounds;
     }
 
@@ -283,9 +285,13 @@ public sealed partial class Fight
         }
         FightRules.CountTeams(List, State);
         foreach (var c in List)
+        {
             FightRules.BeginRound(c, Record(c), State, Items, Memory, Random, Effects, Cotab);
+            if (Gtsf)
+                GtsfBeginRound(c);
+        }
         EncounterHost.WriteCell(Memory, FightRules.SurpriseCell, 0); // Curse tpov_0057:0100: [DS:4FB6] + 0x596 := 0
-        while (NextCreature() is { } c)
+        while (NextCreature() is { } c && !GtsfOver) // Gateway tpov_005e:00cd: the pick is made, then DS:A247 tested
             Turn(c);
         EndOfRound(out done);
     }
@@ -380,11 +386,12 @@ public sealed partial class Fight
             dying();
         FightRules.CountTeams(List, State);
         RoundViewRedrawn?.Invoke();
-        done = State.TeamCount[0] == 0 || State.TeamCount[1] == 0;
+        done = Gtsf ? GtsfSidesDone || GtsfOver : State.TeamCount[0] == 0 || State.TeamCount[1] == 0;
         // Curse tpov_0057:09b3: the fight also ends once 15 rounds went by with no attack (DS:75A8 <= DS:75A7, bytes).
         if (Cotab && State.IdleRoundsOver)
             done = true;
-        if (State.TeamCount[0] > 0 && State.TeamCount[1] == 0 && !NoContinueQuestion && Controller.ContinueBattle())
+        if (State.TeamCount[0] > 0 && State.TeamCount[1] == 0 && !NoContinueQuestion
+            && !(Gtsf && (GtsfSpecial || GtsfOwnStanding == 0)) && Controller.ContinueBattle())
             done = false;
     }
 

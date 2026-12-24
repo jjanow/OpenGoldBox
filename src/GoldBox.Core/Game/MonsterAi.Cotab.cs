@@ -119,7 +119,8 @@ public sealed partial class MonsterAi
                 return true;
         }
         // SotSB (tpov_0090:08ce): not while the creature's second class is active (tpov_0164:0d6b).
-        return rec[Fleeing] == 0 && FightRules.Equipment(c, f.Items)[FightRules.SlotBodyArmour] is null && c[Class] == 5
+        // Gateway (tpov_0061:0a7e): the mage's own rule, MageStepGtsf.
+        return !f.Gtsf && rec[Fleeing] == 0 && FightRules.Equipment(c, f.Items)[FightRules.SlotBodyArmour] is null && c[Class] == 5
             && !(f.Sotsb && EclMemory.SotsbSecondClassActive(c) != 0);
     }
 
@@ -157,6 +158,15 @@ public sealed partial class MonsterAi
                 d = (byte)(d + 4);
             dir = d % 8;
         }
+        if (f.Gtsf && rec[Fleeing] == 0)
+        {
+            if (MageStepGtsf(f, c, dir) is not { } way)
+            {
+                FinishRound(f, c);
+                return;
+            }
+            dir = way;
+        }
         int attempt = 1;
         bool done = false;
         for (int g = 0; attempt < 6 && !done; g++)
@@ -165,6 +175,7 @@ public sealed partial class MonsterAi
                 break;
             if (rec[Fleeing] != 0 && edge)
             {
+                f.GtsfFleeDirection = dir;
                 f.Moves.Flee(f, c);
                 done = true;
             }

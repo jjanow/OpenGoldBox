@@ -44,6 +44,7 @@ public static class PorModuleCache
     private const string CokPrefix = "cok-";
     private const string DkkPrefix = "dkk-";
     private const string DqkPrefix = "dqk-";
+    private const string GtsfPrefix = "gtsf-";
     private const string TempPrefix = ".import-";
     private const string TombstonePrefix = ".old-";
 
@@ -99,6 +100,7 @@ public static class PorModuleCache
                 : dkk ? Dkk.DkkImporter.Import(gameDir, temp, amigaDir)
                 : cok ? Cok.CokImporter.Import(gameDir, temp, amigaDir)
                 : prefix == DqkPrefix ? Module.Dqk.DqkImporter.Import(gameDir, temp) // no Amiga part
+                : prefix == GtsfPrefix ? Module.Gtsf.GtsfImporter.Import(gameDir, temp) // its Amiga art is not read
                 : PorImporter.Import(gameDir, temp, amigaDir);
             foreach (var warning in report.Warnings)
             {
@@ -123,14 +125,15 @@ public static class PorModuleCache
     private static (bool Cotab, bool Sotsb, bool Cok, bool Dkk, string Source, string? Legacy, string Prefix, string Target) Target(
         string gameDir, string cacheRoot, string? amigaDir)
     {
-        bool cotab = IsCotab(gameDir), sotsb = !cotab && IsSotsb(gameDir), cok = !cotab && !sotsb && IsCok(gameDir), dkk = IsDkk(gameDir), dqk = IsDqk(gameDir);
+        bool cotab = IsCotab(gameDir), sotsb = !cotab && IsSotsb(gameDir), cok = !cotab && !sotsb && IsCok(gameDir), dkk = IsDkk(gameDir), dqk = IsDqk(gameDir), gtsf = IsGtsf(gameDir);
         var (source, legacy) = cotab ? (CotabSourceKey(gameDir, amigaDir), null)
             : sotsb ? (SotsbSourceKey(gameDir, amigaDir), null)
             : cok ? (CokSourceKey(gameDir, amigaDir), null)
             : dkk ? (DkkSourceKey(gameDir, amigaDir), null)
             : dqk ? (DqkSourceKey(gameDir), null)
+            : gtsf ? (FolderKey("gtsf", gameDir), null)
             : SourceKeys(gameDir, amigaDir);
-        var prefix = cotab ? CotabPrefix : sotsb ? SotsbPrefix : cok ? CokPrefix : dkk ? DkkPrefix : dqk ? DqkPrefix : Prefix;
+        var prefix = cotab ? CotabPrefix : sotsb ? SotsbPrefix : cok ? CokPrefix : dkk ? DkkPrefix : dqk ? DqkPrefix : gtsf ? GtsfPrefix : Prefix;
         return (cotab, sotsb, cok, dkk, source, legacy, prefix, Path.Combine(cacheRoot, prefix + source + "-" + BuildKey));
     }
 
@@ -169,6 +172,9 @@ public static class PorModuleCache
 
     /// <summary>True when <paramref name="gameDir"/> is The Dark Queen of Krynn's DOS folder (<see cref="Games.GameDetector"/>).</summary>
     public static bool IsDqk(string gameDir) => Games.GameDetector.Detect(gameDir).Game == Games.GameProfiles.Dqk;
+
+    /// <summary>True when <paramref name="gameDir"/> is Gateway to the Savage Frontier's DOS folder (<see cref="Games.GameDetector"/>).</summary>
+    public static bool IsGtsf(string gameDir) => Games.GameDetector.Detect(gameDir).Game == Games.GameProfiles.Gtsf;
 
     /// <summary>A Death Knights folder's source key (16 hex digits), made as <see cref="CokSourceKey"/>.</summary>
     public static string DkkSourceKey(string gameDir, string? amigaDir = null)
@@ -352,8 +358,8 @@ public static class PorModuleCache
     {
         if (!Hex16.IsMatch(sourceKey) || (legacyKey is not null && !Hex16.IsMatch(legacyKey)))
             throw new ArgumentException("source and legacy keys are 16 lower-case hex digits");
-        if (prefix is not (Prefix or CotabPrefix or SotsbPrefix or CokPrefix or DkkPrefix or DqkPrefix))
-            throw new ArgumentException("prefix is por-, cotab-, sotsb-, cok-, dkk- or dqk-");
+        if (prefix is not (Prefix or CotabPrefix or SotsbPrefix or CokPrefix or DkkPrefix or DqkPrefix or GtsfPrefix))
+            throw new ArgumentException("prefix is por-, cotab-, sotsb-, cok-, dkk-, dqk- or gtsf-");
         var otherBuild = new Regex($"^{prefix}{sourceKey}-[0-9a-f]{{12}}$");
         var legacyName = legacyKey is null ? null : prefix + legacyKey;
         var cutoff = nowUtc - keepFor;

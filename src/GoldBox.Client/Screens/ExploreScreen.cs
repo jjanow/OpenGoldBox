@@ -1595,6 +1595,13 @@ public sealed class ExploreScreen : IScreen
             return;
         }
         f.Clear(0);
+        if (_player.GtsfEnd is { } endPage)
+        {
+            GtsfEndView.Draw(f, font, _art.Pictures, endPage, k => _player.GtsfTexts?.GetValueOrDefault(k));
+            if (pending is KeyRequest endKey)
+                DrawKeyLine(f, font, endKey, input);
+            return;
+        }
         if (_player.Window is { } window)
         {
             _player.ReleaseRosterNames();

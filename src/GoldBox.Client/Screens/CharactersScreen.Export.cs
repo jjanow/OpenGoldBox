@@ -47,6 +47,7 @@ public sealed partial class CharactersScreen
                 if (!_cokAsked)
                     (_cokRules, _cokAsked) = (CokCheck?.Invoke(), true);
                 return _cokRules;
+            case GtsfCharacterCodec.FormatId: return Asked(format, GtsfCheck);
             case SotsbCharacterCodec.FormatId: return Asked(format, SotsbCheck);
             case PodCharacterCodec.FormatId: return Asked(format, PodCheck);
             case DkkCharacterCodec.FormatId: return Asked(format, DkkCheck);
@@ -102,6 +103,7 @@ public sealed partial class CharactersScreen
             {
                 CotabCharacterCodec.FormatId => "RULES NOT CHECKED: NO CURSE PROGRAM (START WITH --COTAB DIR).",
                 CokCharacterCodec.FormatId => "RULES NOT CHECKED: CHAMPIONS OF KRYNN IS NOT IN THE GAME LIBRARY.",
+                GtsfCharacterCodec.FormatId => "RULES NOT CHECKED: GATEWAY TO THE SAVAGE FRONTIER IS NOT IN THE GAME LIBRARY.",
                 SotsbCharacterCodec.FormatId => "RULES NOT CHECKED: SECRET OF THE SILVER BLADES IS NOT IN THE GAME LIBRARY.",
                 PodCharacterCodec.FormatId => "RULES NOT CHECKED: POOLS OF DARKNESS IS NOT IN THE GAME LIBRARY.",
                 DkkCharacterCodec.FormatId => "RULES NOT CHECKED: DEATH KNIGHTS OF KRYNN IS NOT IN THE GAME LIBRARY.",

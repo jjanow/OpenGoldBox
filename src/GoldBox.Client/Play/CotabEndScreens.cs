@@ -76,7 +76,7 @@ public static class CotabEndScreens
         player.ShowPicture(a.Pic, null);
         // The Amiga port's picture routine h0:2ca1c under the same flag (game state +0x99FE, set by the end game
         // h0:134d2 around block 0x4D): song 1 (word 16) once as the spirit shows, then word 18 waits for its end
-        // (docs/re/sound.md §8.1). Only on the Amiga device; the DOS recolour passes stay the picture's.
+        // (docs/re/sound.md section 8.1). Only on the Amiga device; the DOS recolour passes stay the picture's.
         if (a.AreaFlag)
             player.CotabAmigaCommand?.Invoke(16);
         var delays = player.PictureDelays(a.Pic);

@@ -151,9 +151,15 @@ public sealed class CotabSaveGame
         memory.Position.EventByte = p[4];
         memory.Disk = (byte)DiskCell;
         memory.GameSpeed = (byte)Cell(0x4BFC); // DS:4FC2, the game speed (Alter > Speed; the delays' factor)
-        memory.PreviousGameMode = Mode;
+        memory.PreviousGameMode = EngineMode(memory.Profile, Mode);
         memory.GameMode = 0;
     }
+
+    /// <summary>Gateway's exploring mode is 3 in the program and 4 in the engine (docs/re/gtsf-scripts.md section 5); Curse's bytes are
+    /// the engine's.</summary>
+    private static byte EngineMode(EclProfile profile, byte saved) => EclProfiles.IsGtsf(profile) && saved == 3 ? (byte)4 : saved;
+
+    private static byte SavedMode(EclProfile profile, byte mode) => EclProfiles.IsGtsf(profile) && mode == 4 ? (byte)3 : mode;
 
     /// <summary>
     /// The loader into the VM: memory as <see cref="ApplyTo(EclMemory)"/>, the party, the current script = $4BF2 on
@@ -188,7 +194,8 @@ public sealed class CotabSaveGame
         // tpov_00a1:0c90 per member: <DS:5C0A><roster stem>.GUY / .SWG / .FX erased when present (a file operation of the
         // host); then per member tpov_00a1:0a90(1) (0xF7 < 0x80) or tpov_012a:01d0(0x143, 0x126, "CPIC"): combat icons, display
         var erased = party.Members.SelectMany(c => (string[])[".GUY", ".SWG", ".FX"], (c, ext) => RosterStem(c.Name) + ext).ToList();
-        return Load(Cell(0x4BE6)) with
+        // Gateway (tpov_00b0:35f6) has no overland picture: it reloads whenever the saved mode is not 0, whatever $4BE6 holds.
+        return Load(EclProfiles.IsGtsf(vm.Profile) ? 1 : Cell(0x4BE6)) with
         {
             ErasedFiles = erased,
             Ds4FD7 = (byte)(Cell(0x4BFF) >> 1),
@@ -334,8 +341,8 @@ public sealed class CotabSaveGame
         d[OffPosition + 2] = p.Facing;
         d[OffPosition + 3] = p.WallAhead;
         d[OffPosition + 4] = p.EventByte;
-        d[OffPreviousMode] = m.PreviousGameMode;
-        d[OffMode] = m.GameMode;
+        d[OffPreviousMode] = SavedMode(m.Profile, m.PreviousGameMode);
+        d[OffMode] = SavedMode(m.Profile, m.GameMode);
         for (int k = 0; k < 3; k++)
         {
             BinaryPrimitives.WriteInt16LittleEndian(d.AsSpan(OffWallSets + 4 * k), wallSets[k].Id);

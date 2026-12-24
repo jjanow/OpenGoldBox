@@ -36,6 +36,7 @@
     <Compile Include="..\GoldBox.Core.Tests\Support\DkkData.cs" Link="Support\DkkData.cs" />
     <Compile Include="..\GoldBox.Core.Tests\Support\DkkAmigaData.cs" Link="Support\DkkAmigaData.cs" />
     <Compile Include="..\GoldBox.Core.Tests\Support\DqkData.cs" Link="Support\DqkData.cs" />
+    <Compile Include="..\GoldBox.Core.Tests\Support\GtsfData.cs" Link="Support\GtsfData.cs" />
   </ItemGroup>
 
   <ItemGroup>

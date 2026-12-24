@@ -12,7 +12,18 @@ public sealed class EclPartyPosition
     public byte Y { get; set; }
     /// <summary>8-way facing code (0 N, 2 E, 4 S, 6 W).</summary>
     public byte Facing { get; set; }
-    public byte WallAhead { get; set; }
+    public byte WallAhead
+    {
+        get;
+        set
+        {
+            field = value;
+            WallAheadRead?.Invoke();
+        }
+    }
+
+    /// <summary>Called when <see cref="WallAhead"/> was read again from the map (Gateway's routine stores the way ahead with it).</summary>
+    public Action? WallAheadRead { get; set; }
     public byte EventByte { get; set; }
 }
 

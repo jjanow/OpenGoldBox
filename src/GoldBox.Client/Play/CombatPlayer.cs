@@ -1315,6 +1315,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         // or above the centre it kept the pose until the attack's end).
         View.Scroll(View.ViewX + 3, View.ViewY + 3, 3);
         sound?.EndResident(); // 0x317D6: set auto-stop(10)
+        // Gateway's maze ($4D01 = 1, tpov_012f:12e7): the last enemy down, three lines on row 24, each with a key; the
+        // fight goes on until somebody walks off the map.
+        if (View.Fight is { GtsfFleesUnasked: true } maze && c[FightRules.Hostile] == 1 && maze.State.TeamCount[1] == 0)
+            foreach (var line in (CombatMsg[])[CombatMsg.GtsfMazeClear, CombatMsg.GtsfMazeGoOn, CombatMsg.GtsfMazeEdge])
+                ask(new KeyRequest(Text[line]));
     }
 
     /// <summary>0x30E54(creature, 1): it has an icon on the map and every footprint cell is in the view.</summary>
@@ -1368,7 +1373,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             HandlerMessage(c, Text.Effect(line) + (fx.EffectSuffix ?? ""), fx.EffectRow, fx.EffectPause);
             return;
         }
-        if (fight.Spells is FightSpells { Effects.EffectText: { } key })
+        string? key = (fight.Spells as FightSpells)?.Effects.EffectText;
+        if (key is not null && e is not (EffectEvent.AirClears or EffectEvent.PlainLine))
         {
             EffectTextMessage(c, key);
             return;
@@ -1550,7 +1556,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                         for (int i = 1; i <= 4; i++)
                             if (gone.Used[i] && CombatArena.InArena(gone.Cell(i).X, gone.Cell(i).Y))
                                 (View.HeldGround ??= []).TryAdd(gone.Cell(i), cmap.Arena[gone.Cell(i).X, gone.Cell(i).Y]);
-                PageSay(t[CombatMsg.HandlerAirClears]);
+                PageSay(key is not null ? t.Effect(key) : t[CombatMsg.HandlerAirClears]);
+                break;
+            case EffectEvent.PlainLine:
+                if (key is not null)
+                    PageSay(t.Effect(key)); // a line with nobody's name before it
                 break;
             case EffectEvent.BladesEnd:
                 PageSay(t[CombatMsg.HandlerBladesEnd]);

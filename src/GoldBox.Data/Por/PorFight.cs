@@ -48,7 +48,7 @@ public static class PorFight
         }
         // SotSB: Curse's kit shape from the rules files (Sotsb.SotsbFight.Kit). The host hands it SotSB's stat
         // recalculation tpov_0151:2141 (PorGame: the VM's SotsbStatRecalc), which the fight start's records call
-        // (tpov_0097:09bf; docs/re/sotsb-party.md §4c).
+        // (tpov_0097:09bf; docs/re/sotsb-party.md section 4c).
         if (content.Game == GameProfiles.Sotsb)
             return content.RulesTables() is { } sotsbRules ? Sotsb.SotsbFight.Kit(sotsbRules, items) : null;
         // CoK (s220 lane W): Curse's routines with CoK's variants (Cok.CokFight.Kit, FightKit.Cok): a game folder's
@@ -89,7 +89,7 @@ public static class PorFight
     /// the view flag) not 0, for both the tile file (DUNGCOM 0x19 tiles, else WILDCOM 0x21) and the builder.
     /// </summary>
     /// <remarks>SotSB (<c>tpov_0097:094b</c>): the same test on the area word 0x1CC; its outdoor builder
-    /// <c>tpov_0097:0939</c> is empty (docs/re/sotsb-party.md §4b), so an outdoor SotSB fight would build no arena: (b) unreachable, SotSB has no outdoor fight (sotsb-party.md section 4c).</remarks>
+    /// <c>tpov_0097:0939</c> is empty (docs/re/sotsb-party.md section 4b), so an outdoor SotSB fight would build no arena: (b) unreachable, SotSB has no outdoor fight (sotsb-party.md section 4c).</remarks>
     public static bool DungeonArena(EclMemory memory) =>
         GoldBox.Core.Ecl.Profiles.EclProfiles.IsCurse(memory.Profile) || memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
             or GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name // CoK tpov_005e:1029: the area word 0x1CC ($4BE6) as Curse
@@ -111,14 +111,19 @@ public static class PorFight
             PartyX = p.X,
             PartyY = p.Y,
             PartyFacing = p.Facing,
+            Centre = GoldBox.Core.Ecl.Profiles.EclProfiles.IsGtsf(memory.Profile) && memory.Read(Fight.GtsfSpecialCell) == 1
+                ? (memory.Read(Fight.GtsfCentreXCell) & 0xFF, memory.Read(Fight.GtsfCentreYCell) & 0xFF) : null,
             Map = planes is { Length: >= AreaMap.PlanesLength }
-                ? new AreaMap(planes.AsSpan(0, AreaMap.PlanesLength)) { Bounded = (noWrapOffMap ?? (s => s is 0 or 10))(eclBlock) } : null,
+                ? new AreaMap(planes.AsSpan(0, AreaMap.PlanesLength)) {
+                    Bounded = (noWrapOffMap ?? (s => s is 0 or 10))(eclBlock),
+                    TileFaces = GoldBox.Core.Explore.CotabPictures.TileMap(memory) ? () => true : null,
+                } : null,
             EclBlock = eclBlock,
             Duel = duel,
             PodSides = sides,
-            WildX = memory.Read(FightPlacement.WildXCell) & 0xFF,
-            WildY = memory.Read(FightPlacement.WildYCell) & 0xFF,
-            YarashDone = (memory.Read(FightPlacement.YarashCell) & 0xFF) == 0xFF,
+            WildX = cotab ? 0 : memory.Read(FightPlacement.WildXCell) & 0xFF,
+            WildY = cotab ? 0 : memory.Read(FightPlacement.WildYCell) & 0xFF,
+            YarashDone = !cotab && (memory.Read(FightPlacement.YarashCell) & 0xFF) == 0xFF,
         };
     }
 }

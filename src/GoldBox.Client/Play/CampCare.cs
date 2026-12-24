@@ -162,7 +162,7 @@ public static class CampCare
 
     /// <summary>
     /// This game's FIX rule: Secret of the Silver Blades' own (<see cref="SotsbCampFix"/>, <c>tpov_00e1:2f86</c>, with
-    /// its cure texts), Death Knights' (<see cref="DkkCampFix"/>, <c>tpov_0057:2fd4</c>), else Curse's (<see cref="CampFix"/>, <c>tpov_009d:2338</c>; Pool of Radiance's records give it
+    /// its cure texts), Death Knights' (<see cref="DkkCampFix"/>, <c>tpov_0057:2fd4</c>), Gateway's (<see cref="GtsfCampFix"/>), else Curse's (<see cref="CampFix"/>, <c>tpov_009d:2338</c>; Pool of Radiance's records give it
     /// Cure Light Wounds only). Null: the camp has none (a test's context).
     /// </summary>
     public static FixRules? FixRulesOf(CampContext c)
@@ -173,6 +173,12 @@ public static class CampCare
             return VenueScreens.DkkFixRules(c);
         if (c.Fix is not { } fix)
             return null;
+        if (c.GtsfFix is { } gtsf)
+            return new FixRules
+            {
+                Missing = () => gtsf.Needed() ? 1 : 0, // it also cures diseases and finishes spells
+                Run = _ => gtsf.Run(new CampScreens.RestUi(c), () => c.Trade.RosterDrawn()),
+            };
         return new FixRules
         {
             Missing = () => fix.Missing(),

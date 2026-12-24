@@ -153,7 +153,7 @@ public static partial class PorRoundTrip
                 Fields($"ITEMS type {t.Type}", PorRecordFields.ItemType, t.Fields, t.Raw[..Math.Min(t.Raw.Length, PorRecordFields.ItemType.RecordSize)]);
         }
         // ---- PoD's sound data: every MUSIC.DAX / ZOUNDS.DAX block from audio/dos (PodSound; sound.md section 11) ----
-        if (pod)
+        if (pod || game.Game == GameProfiles.Gtsf)
         {
             var sound = m.File(Pod.PodSoundDocument.RelativePath) is { } sp ? ModuleJson.Read<Pod.PodSoundDocument>(sp) : null;
             var files = sound is null ? [] : sound.Songs.Concat(sound.Effects).Concat(sound.Driver is { } d ? [d] : []).ToList();

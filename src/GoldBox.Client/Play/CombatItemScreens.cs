@@ -790,7 +790,7 @@ public sealed partial class CombatChooser
             ? CampSpells.SotsbScrollList(table, c, SotsbItemHandler.ScrollListKind(scroll), scroll, Resources().ItemSlot, inFight: true)
             : View.Fight?.Spells is FightSpells { Cok: true }
                 ? CokSpellLists.Scrolls(2, c, table, scroll, Resources().ItemSlot)
-                : CampSpells.ScrollList(table, c, scroll, Resources().ItemSlot(scroll), View.Fight?.Spells is FightSpells { Cotab: true });
+                : CampSpells.ScrollList(table, c, scroll, Resources().ItemSlot(scroll), View.Fight?.Spells is FightSpells { Cotab: true }, View.Fight?.Spells is FightSpells { Gtsf: true });
         if (list.Count == 0)
             return 0;
         var rows = new List<string>();

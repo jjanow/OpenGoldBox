@@ -173,6 +173,8 @@ public sealed class PorViewWindow : ViewWindow
     {
         if (big.Id != 0xFF)
             _art.Pictures.DrawBig(f, 8, 8, big.Id, DkkPictures.Applies(_game.Memory) ? DkkPictures.FileOfDisk(big.Disk) : big.Disk);
+        foreach (var (id, disk) in big.Placed ?? []) // Gateway's, each at its own place
+            _art.Pictures.DrawBig(f, 0, 0, id, disk, seeThrough: true, ownPlace: true);
         if (CokOverland.MarkerCell(_game.Memory, big.Id) is var (markerColumn, markerRow))
             _art.Pictures.DrawOverlandMarker(f, markerColumn * 8, markerRow * 8);
         if (big.PartyListOver)
@@ -184,7 +186,7 @@ public sealed class PorViewWindow : ViewWindow
                 Chrome.Clear(f, 17, row, 22);
             PartyList(f);
         }
-        if (big.ViewOver && _game.Loop.InView3D)
+        if (big.ViewOver && (_game.Loop.InView3D || _game.Loop.InTileMap))
         {
             // A 3D view redraw since (tpov_0116:0820): the view alone over the picture, no box; then the position line.
             _game.DrawView(f, X, Y, _game.Loop.ShowAreaMap);
@@ -313,7 +315,7 @@ public sealed class PorViewWindow : ViewWindow
             else if (!OverlandUi.Draw(f, _game, _art.Overland))
                 Chrome.Text(f, font, 3, 7, "NO OVERLAND", Chrome.Cyan);
         }
-        else if (!_game.Loop.InView3D)
+        else if (!_game.Loop.InView3D && !_game.Loop.InTileMap)
         {
             // No view is drawn: the box keeps what the layout left in it. Kept like a 3D view, so a switch to a 3D
             // script whose rule draws no view (Curse's tpov_003c:36d6 with DS:47FB = 0) does not bring the new
@@ -344,6 +346,8 @@ public sealed class PorViewWindow : ViewWindow
             if (!marker.Covered)
                 DrawOverlandMarker(f, marker.Draw);
         }
+        else if (CotabPictures.GtsfViewOff(_game.Memory))
+            KeepView(f); // the box stays as the layout left it, blank
         else
         {
             _game.DrawView(f, X, Y, _game.Loop.ShowAreaMap);

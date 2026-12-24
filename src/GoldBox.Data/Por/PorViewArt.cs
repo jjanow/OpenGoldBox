@@ -115,6 +115,8 @@ public sealed partial class PorViewArt
     public static byte[] Tiles(IGameContent dir, string file, int id, PorArtChoice choice, Func<byte[], int>? paletteBase)
     {
         var dos = Tiles(dir, file, id);
+        if (paletteBase is not null && dir.Art(file, id, choice) is { OwnRgb: { } own })
+            return PorArtImage.OnScreen(dos, paletteBase(own));
         if (choice == PorArtChoice.Dos || paletteBase is null
             || dir.Art(file, id, choice) is not { Variant: not "dos", Frames: [var p] } img
             || p.Width != 8 || p.Height != 8 || p.Items.Count * SymbolSet.TilePixels < dos.Length)
@@ -207,6 +209,15 @@ public sealed partial class PorViewArt
         }
         if (_dir.WallLayout(disk, id, LayoutChoice) is not { } record)
         {
+            // Gateway's overland (tpov_0123:133f with $4BE6 = 0): the tile block alone; no WALLDEF names it.
+            if (_dir.Game == Games.GameProfiles.Gtsf && _dir.Picture($"8X8D{disk}", id) is not null)
+            {
+                WallCache.Loaded(slot, id, 1);
+                _blockSource[slot] = ($"8X8D{disk}", id);
+                _wallSource[slot] = null;
+                Symbols.SetBlock(slot, Tiles(_dir, $"8X8D{disk}", id, Choice, _paletteBase));
+                return;
+            }
             // The program stops with a fatal error here, so in play the request never names a missing block: the
             // area expects the two-flag rule that skips slot 2 after a two-block set (Valjevo's LOADPIECES 24, 25, 1:
             // $49E7/$49E8 set by the castle entry's vector 4, ECL5 6 $9C5A/$9C60; view3d.md). Entered with fresh memory
@@ -214,7 +225,9 @@ public sealed partial class PorViewArt
             Diagnostics.Add($"WALLDEF{disk}.DAX has no block {id} for slot {slot}: slot left as it was");
             return;
         }
-        int blocks = Walls.Load(slot, id, record, Symbols);
+        // Gateway's 32-colour wall blocks hold 210 tiles (tpov_0123:133f tests the count, 0xD2).
+        bool wide = _dir.Picture($"8X8D{disk}", record.Length == WallBuffer.SlotSize ? id : (id == 0 ? 10 : id) * 10 + 1) is [{ Items.Count: >= SymbolSet.WideTiles }];
+        int blocks = Walls.Load(slot, id, record, Symbols, wide);
         WallCache.Loaded(slot, id, blocks);
         for (int f = 1; f <= blocks; f++)
         {

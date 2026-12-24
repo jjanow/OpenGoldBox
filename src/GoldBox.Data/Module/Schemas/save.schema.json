@@ -304,6 +304,36 @@
             "string",
             "null"
           ]
+        },
+        "vault": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "money": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/properties/party/items/properties/items/items"
+              }
+            },
+            "itemsTrailing": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "money",
+            "items"
+          ]
         }
       },
       "required": [
@@ -353,16 +383,10 @@
           ],
           "properties": {
             "money": {
-              "type": "array",
-              "items": {
-                "type": "integer"
-              }
+              "$ref": "#/properties/cotab/properties/vault/properties/money"
             },
             "items": {
-              "type": "array",
-              "items": {
-                "$ref": "#/properties/party/items/properties/items/items"
-              }
+              "$ref": "#/properties/cotab/properties/vault/properties/items"
             },
             "itemsTrailing": {
               "type": [

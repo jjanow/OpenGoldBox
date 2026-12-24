@@ -13,7 +13,10 @@ namespace GoldBox.Core.Explore;
 /// <param name="PartyListOver">The party list was drawn over it since (<c>tpov_00ed:0798</c> at the script switch's
 /// end <c>tpov_003c:3741</c>, in any mode but 3): the headings at row 2 and each member's row from row 4 with cells
 /// 17–38 cleared, one cleared row after the last (DOSBox-X s127: 1620 pixels of an empty big-picture frame).</param>
-public readonly record struct BigPictureDraw(byte Id, int Disk, bool ViewOver = false, bool PartyListOver = false);
+/// <param name="Placed">Gateway's pictures drawn since at their own places, over whatever was there
+/// (<see cref="CotabPictures.DrawPlaced"/>); null: none.</param>
+public readonly record struct BigPictureDraw(byte Id, int Disk, bool ViewOver = false, bool PartyListOver = false,
+    IReadOnlyList<(byte Id, int Disk)>? Placed = null);
 
 /// <summary>
 /// Curse's two picture stores and its big-picture routines (docs/re/cotab-ecl.md section 5b; <c>tpov_0110</c>, <c>tpov_010d</c>):
@@ -127,6 +130,46 @@ public static class CotabPictures
     public static void Draw(EclMemory m) =>
         m.BigPictureShown = new BigPictureDraw(m.BigPicture, m.BigPicture == 0xFF ? 0 : m.BigPictureDisk);
 
+    /// <summary>Gateway's cell that makes the next big picture one at its own place (1; cleared by it).</summary>
+    public const ushort GtsfPlacedCell = 0x4CF8;
+
+    /// <summary>Gateway's cell that keeps the 3D view undrawn while it is not 0 (the maze of scripts 27 and 28).</summary>
+    public const ushort GtsfNoViewCell = 0x4D01;
+
+    /// <summary>
+    /// True while Gateway's view is the overland's tiles (<c>tpov_0123:0ae6</c> with $4BE6 = 0): 11 x 11 squares of the map in
+    /// memory, each the tile its plane 0 byte names. The scripts of Curse's outdoors have a big picture there; Gateway has none, so
+    /// its redraws, layouts and game mode are the 3D view's.
+    /// </summary>
+    public static bool TileMap(EclMemory m) =>
+        Ecl.Profiles.EclProfiles.IsGtsf(m.Profile) && m.Read(m.Profile.Cells.ViewFlag) == 0;
+
+    /// <summary>
+    /// Gateway's cell with the passage of the face ahead (0 closed, 1 open, 2 and 3 doors), stored with every new read of the wall
+    /// ahead (<c>tpov_0123:0000</c>). Its overland script cancels a step while it is 0.
+    /// </summary>
+    public const ushort GtsfWayAheadCell = 0x4CF6;
+
+    /// <summary>True while Gateway's view refresh draws no 3D view (<c>tpov_011b:00be</c>).</summary>
+    public static bool GtsfViewOff(EclMemory m) =>
+        Ecl.Profiles.EclProfiles.IsGtsf(m.Profile) && m.Cells4900[GtsfNoViewCell - 0x4B00] != 0;
+
+    /// <summary>
+    /// Gateway's big picture <c>tpov_011e:08fb</c> with <see cref="GtsfPlacedCell"/> = 1: picture <paramref name="n"/> at the
+    /// place its header names, over whatever the screen holds and with no frame; the cell := 0. False: the cell is not 1, the
+    /// picture goes into the frame as Curse's.
+    /// </summary>
+    public static bool DrawPlaced(EclMemory m, byte n)
+    {
+        if (!Ecl.Profiles.EclProfiles.IsGtsf(m.Profile) || m.Cells4900[GtsfPlacedCell - 0x4B00] != 1)
+            return false;
+        Freed(m); // tpov_0040:096c frees the PIC set first
+        m.Cells4900[GtsfPlacedCell - 0x4B00] = 0;
+        var under = m.BigPictureShown ?? new BigPictureDraw(0xFF, 0);
+        m.BigPictureShown = under with { Placed = [.. under.Placed ?? [], (n, m.Disk)] };
+        return true;
+    }
+
     /// <summary>
     /// The party list draw <c>tpov_00ed:0798</c> at the script switch's end (<c>tpov_003c:3739</c>–<c>:3741</c>, on the
     /// restored current character): nothing in mode 3 (DS:4FD3), else the list over whatever the screen holds. Over
@@ -147,6 +190,7 @@ public static class CotabPictures
     /// <returns>True when something was drawn (the big picture or the 3D view).</returns>
     public static bool ViewRedraw(EclMemory m, bool outdoors, bool leftArea, Action? draw3D)
     {
+        outdoors &= !TileMap(m);
         if (m.LoadedPicture == KeepsScreen)
             m.BigPictureRedraw = false;
         bool drawn = false;
@@ -160,7 +204,7 @@ public static class CotabPictures
                     drawn = true;
                 }
             }
-            else
+            else if (!GtsfViewOff(m))
             {
                 // tpov_0116:0820 draws the view's 88 × 88 pixels and nothing else: a big picture stays around it.
                 if (m.BigPictureShown is { } big)

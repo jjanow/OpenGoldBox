@@ -28,6 +28,11 @@ HAND = {
     'Msg.Movement': 0x2E040, 'PartyMsg.OverwriteEnd': 0x2284F,
     # Curse's START.EXE strings that sit in Gateway's overlay
     'PartyMsg.CouldntFind': 0x53247, 'PartyMsg.CouldntFindEnd': 0x53256,
+    # Gateway's own lines the shell shows by name
+    'Msg.GtsfNoTreasure': 0x7720, 'Msg.GtsfMissionDone': 0x216BF, 'Msg.GtsfMissionItems': 0x216E0, 'Msg.GtsfRing': 0x216FE,
+    'Msg.GtsfStatuetteEast': 0x2170F, 'Msg.GtsfStatuetteWest': 0x21725, 'Msg.GtsfStatuetteNorth': 0x2173B,
+    'Msg.GtsfStatuetteSouth': 0x21752, 'CombatMsg.GtsfMazeClear': 0x4A536, 'CombatMsg.GtsfMazeGoOn': 0x4A554,
+    'CombatMsg.GtsfMazeEdge': 0x4A570,
 }
 
 

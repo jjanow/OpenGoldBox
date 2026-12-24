@@ -92,6 +92,8 @@ public sealed partial class EffectHandlers
     /// </summary>
     private bool CotabHandler(byte id, EclCharacter c, byte[]? node, bool removed)
     {
+        if (Gtsf && GtsfHandler(id, c, node, removed)) // EffectHandlers.Gtsf.cs
+            return true;
         if (CotabHighHandler(id, c, node, removed) || CotabTableHandler(id, c, node, removed))
             return true;
         switch (id)

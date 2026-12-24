@@ -24,7 +24,7 @@ public sealed partial class Fight
     /// (<c>tpov_00e3:010a</c> with no node), then the 0x4D / 0xB3 side change.</summary>
     public static void CotabDropEffects(EclCharacter c, IFightEffects effects)
     {
-        foreach (var id in CotabDroppedEffects)
+        foreach (var id in effects is EffectHandlers { Gtsf: true } ? EffectHandlers.GtsfDroppedEffects : CotabDroppedEffects)
             FightRules.RemoveFirstEffect(c, id, effects);
         if (c.HasEffect(CotabDropSideEffect) && c[CreatureField.Npc] == CotabDropSideNpc)
             c[FightRules.Hostile] = 0;
@@ -343,7 +343,7 @@ public sealed partial class Fight
             rec[CombatRecord.CastAllowed] = 0;
             if (rec[CombatRecord.SpellCast] != 0)
             {
-                FightSpells.RemoveSpell(def, rec[CombatRecord.SpellCast], Memory.KeepCastSpells); // tpov_00ed:1520 (84 slots)
+                FightSpells.RemoveSpell(def, rec[CombatRecord.SpellCast], State.KeepCastSpells()); // tpov_00ed:1520 (84 slots)
                 rec[CombatRecord.SpellCast] = 0;
                 if (Cok)
                     FightRules.EndActions(rec); // CoK tpov_0088:033e: tpov_00e6:2964(defender), its turn is lost too

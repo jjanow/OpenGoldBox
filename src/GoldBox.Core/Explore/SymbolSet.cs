@@ -56,6 +56,13 @@ public sealed class SymbolSet
         return new SymbolSet([1, b1, b1 + slotTiles, b1 + 2 * slotTiles, b1 + 3 * slotTiles], commonTiles);
     }
 
+    /// <summary>Tiles of one of Gateway's 32-colour wall blocks: three times a slot's 70, so that all of 46..255 are its own.</summary>
+    public const int WideTiles = 210;
+
+    /// <summary>A wide wall slot k's symbols are this + (k - 1) x 0x100 + 1..255: 1..45 the common block, the others its own tiles
+    /// (<c>tpov_0146:013e</c>).</summary>
+    public const int WideBase = 0x128;
+
     /// <summary>Tiles in block <paramref name="block"/> may number at most the gap to the next block (block 4: 31 by the data).</summary>
     public int Capacity(int block) => _limits is not null ? 256 : block < Blocks - 1 ? _bases[block + 1] - _bases[block] : 255;
 
@@ -65,7 +72,7 @@ public sealed class SymbolSet
         if (pixels is not null && pixels.Length % TilePixels != 0)
             throw new ArgumentException("tile data must be whole 8×8 tiles", nameof(pixels));
         int n = pixels is null ? 0 : pixels.Length / TilePixels;
-        if (n > Capacity(block))
+        if (n > Capacity(block) && (n != WideTiles || block is < 1 or > WallBuffer.Slots))
             throw new ArgumentException($"block {block} holds at most {Capacity(block)} tiles, got {n}", nameof(pixels));
         _tiles[block] = pixels;
         _counts[block] = n;
@@ -93,6 +100,13 @@ public sealed class SymbolSet
     /// </summary>
     public ReadOnlySpan<byte> Tile(int symbol)
     {
+        if (symbol > WideBase && _limits is null)
+        {
+            var (slot, v) = Math.DivRem(symbol - WideBase, 0x100);
+            int block = v <= RebaseThreshold ? 0 : slot + 1;
+            int at = v - (block == 0 ? 1 : _bases[1]);
+            return block < Blocks && at >= 0 && at < _counts[block] && _tiles[block] is { } w ? w.AsSpan(at * TilePixels, TilePixels) : [];
+        }
         int b = BlockOf(symbol);
         if (b < 0 || _tiles[b] is not { } t)
             return [];

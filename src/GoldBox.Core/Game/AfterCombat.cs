@@ -25,6 +25,9 @@ public sealed record AfterCombatOutcome(bool PartyDefeated, bool PartyFled, bool
     /// <summary>Death Knights' summary (<see cref="AfterCombat.DkkSummary"/>): row 10 says whether there is treasure.</summary>
     public bool TreasureLine { get; init; }
 
+    /// <summary>Gateway's summary (<see cref="AfterCombat.GtsfSummary"/>): row 9 says when there is no treasure, and then no loot menu.</summary>
+    public bool NothingFoundLine { get; init; }
+
     /// <summary>The experience lines (rows 5 and 7) are shown (SotSB: while $4CF5 = 0).</summary>
     public bool ExperienceShown { get; init; } = true;
 }

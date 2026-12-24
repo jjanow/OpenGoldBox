@@ -121,6 +121,11 @@ public static class CotabTraining
         }
     }
 
+    /// <summary>Whether class <paramref name="cls"/> may not rise from <paramref name="lvl"/>: Gateway's level limit of the class
+    /// (<see cref="CotabProgram.TrainingLimits"/>, for humans too) or the race's (<see cref="AtRaceLimit"/>, off under the race cheat).</summary>
+    public static bool AtLimit(byte[] r, CotabProgram ds, int cls, int lvl) =>
+        (ds.TrainingLimits is { } most && lvl >= most[cls]) || RaceLimitCheat.Stops(AtRaceLimit(r, cls, lvl));
+
     /// <summary>
     /// The class bits (DS:3EAA sum) of the classes that may train: held, not at their race limit, the XP reaching the
     /// next level's, and the next level's XP above 0.
@@ -132,7 +137,7 @@ public static class CotabTraining
         for (int i = 0; i <= 7; i++)
         {
             int lvl = S8(r[0x109 + i]);
-            if (lvl <= 0 || RaceLimitCheat.Stops(AtRaceLimit(r, i, r[0x109 + i])))
+            if (lvl <= 0 || AtLimit(r, ds, i, r[0x109 + i]))
                 continue;
             long next = XpFor(ds, i, lvl + 1);
             if (next <= xp && next > 0)
@@ -338,7 +343,7 @@ public static class CotabTraining
                 continue;
             all = (all + ds.At(ClassBits + i)) & 0xFF;
             last = r[0x109 + i];
-            if (RaceLimitCheat.Stops(AtRaceLimit(r, i, last)))
+            if (AtLimit(r, ds, i, last))
                 continue;
             long next = XpFor(ds, i, last + 1);
             if ((next > xp && !freeTraining) || next <= 0)

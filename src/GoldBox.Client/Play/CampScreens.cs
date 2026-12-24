@@ -99,6 +99,9 @@ public sealed class CampContext
     /// <see cref="SotsbRandom"/>'s (<see cref="CampCare.FixRulesOf"/>); null without one.</summary>
     public GoldBox.Core.Game.CampFix? Fix { get; init; }
 
+    /// <summary>Gateway's FIX (<c>tpov_00ac:28fd</c>); null: another game.</summary>
+    public GoldBox.Core.Game.GtsfCampFix? GtsfFix { get; init; }
+
     /// <summary>The game's Random(n) for SotSB's camp Fix (<see cref="GoldBox.Core.Game.SotsbCampFix"/>); null: no Fix.</summary>
     public Func<int, int>? SotsbRandom { get; init; }
 
@@ -190,7 +193,7 @@ public static class SpellLists
                 ? spells.SotsbScrollList(who, SotsbItemHandler.ScrollListKind(scroll), scroll, res.ItemSlot, inFight: false)
                 : spells.Cok
                     ? CokSpellLists.Scrolls(2, who, spells.Table, scroll, res.ItemSlot)
-                    : CampSpells.ScrollList(spells.Table, who, scroll, res.ItemSlot(scroll), spells.CotabCastable is not null)
+                    : CampSpells.ScrollList(spells.Table, who, scroll, res.ItemSlot(scroll), spells.CotabCastable is not null, spells.Gtsf)
             : spells.List(who, kind, it => res.ItemSlot(it));
         Msg suffix = scroll is not null
             ? spells.SotsbCastable is not null && SotsbItemHandler.ScrollListKind(scroll) == 7 ? Msg.SotsbInBundle : Msg.OnScroll
@@ -440,6 +443,31 @@ public static class CampScreens
     private static void Say(CampContext c, EclCharacter who, string text, bool pause = true, bool keepRow24 = false) =>
         PanelMessage(c, who, text.ToUpperInvariant(), pause, keepRow24);
 
+    /// <summary>Gateway's camp (<c>tpov_00ac:2b28</c>) tells in place of the camp line that the mission is done ($4D02), or
+    /// which of the ring ($4C21) and the four statuettes ($4C27) the party holds. False: neither, or another game.</summary>
+    internal static bool GtsfMissionItems(TextWindow window, GameText text, EclMemory memory)
+    {
+        if (!GoldBox.Core.Ecl.Profiles.EclProfiles.IsGtsf(memory.Profile))
+            return false;
+        int Cell(int cell) => memory.Cells4900[cell - 0x4B00];
+        if (Cell(0x4D02) != 0)
+        {
+            window.Put(17, 1, text[Msg.GtsfMissionDone], 10);
+            return true;
+        }
+        int ring = Cell(0x4C21), statuettes = Cell(0x4C27);
+        if (ring == 0 && statuettes == 0)
+            return false;
+        window.Put(17, 1, text[Msg.GtsfMissionItems], 10);
+        if (ring != 0)
+            window.Put(18, 11, text[Msg.GtsfRing], 15);
+        Msg[] names = [Msg.GtsfStatuetteEast, Msg.GtsfStatuetteWest, Msg.GtsfStatuetteNorth, Msg.GtsfStatuetteSouth];
+        for (int i = 0; i < names.Length; i++)
+            if ((statuettes >> i & 1) != 0)
+                window.Put(19 + i, 11, text[names[i]], 15);
+        return true;
+    }
+
     // ---- Camp (0x196A0) ------------------------------------------------------------------------------------------
 
     /// <summary>
@@ -457,7 +485,8 @@ public static class CampScreens
         c.Dialog.Text.Clear();
         c.Trade.FrameTextBox(false); // START 0x27D9 on entry (0x196C7)
         c.Trade.RosterDrawn(); // its case 2 draws the party list (00BA:286A; D s39: a held name shows cyan again)
-        c.Dialog.Text.Put(18, 1, c.Text[Msg.MakesCamp], 10);   // column 1, row 18 (0x196A0)
+        if (!GtsfMissionItems(c.Dialog.Text, c.Text, c.Memory))
+            c.Dialog.Text.Put(18, 1, c.Text[Msg.MakesCamp], 10);   // column 1, row 18 (0x196A0)
         CampCare.ResetParty(c); // PoD tpov_006b:0221 on every game (scrolls only; the rest re-memorises)
         bool interrupted = false;
         try

@@ -41,6 +41,18 @@
               "null"
             ]
           },
+          "planeFlag": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "planeMaps": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "part": {
             "type": [
               "integer",

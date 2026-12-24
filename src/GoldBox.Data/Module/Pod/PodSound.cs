@@ -27,6 +27,8 @@ public sealed record PodSoundFile
     public required string File { get; init; }
     public required string Format { get; init; }
     public required int Bytes { get; init; }
+    /// <summary>The rate the program plays the block at (Gateway's table); null: Pools' one rate.</summary>
+    public int? Rate { get; init; }
 }
 
 /// <summary>PoD DOS's music and effects data (raw blocks; docs/re/sound.md section 11).</summary>
@@ -46,7 +48,8 @@ public static class PodSound
     /// <summary>The DAX block's bytes from a module file's (<paramref name="f"/>'s format).</summary>
     public static byte[] Restore(PodSoundFile f, byte[] file) => f.Format is "8svx" or "pcm-s8" ? Unbias(file) : file;
 
-    internal static void Import(string gameDir, string moduleDir, PodProgramImportResult result, Func<string, string> output)
+    internal static void Import(string gameDir, string moduleDir, PodProgramImportResult result, Func<string, string> output,
+        Func<int, int?>? rate = null)
     {
         string? Find(string name) => Directory.Exists(gameDir)
             ? Directory.EnumerateFiles(gameDir).FirstOrDefault(f => Path.GetFileName(f).Equals(name, StringComparison.OrdinalIgnoreCase))
@@ -88,7 +91,7 @@ public static class PodSound
                 var rel = $"audio/dos/effects/effect{e.Id}.{(iff ? "8svx" : "raw")}";
                 File.WriteAllBytes(output(rel), b);
                 effects.Add(new PodSoundFile
-                    { Container = "ZOUNDS.DAX", Block = e.Id, File = rel, Format = iff ? "8svx" : "pcm-s8", Bytes = b.Length });
+                    { Container = "ZOUNDS.DAX", Block = e.Id, File = rel, Format = iff ? "8svx" : "pcm-s8", Bytes = b.Length, Rate = rate?.Invoke(e.Id) });
             }
         }
         else

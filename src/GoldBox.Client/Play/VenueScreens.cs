@@ -451,8 +451,8 @@ public static partial class VenueScreens
             t.ShowWindow(null);
         }
         Summary(t, outcome, duel);
-        // SotSB's step runs its loot menu tpov_0072:0fb0 (Death Knights' tpov_003b:0eed) only with money or items left (DS:59C2 / 59C3)
-        if (!(t.Sotsb || t.Dkk) || t.PoolHasMoney || t.Treasure.Count > 0)
+        // SotSB's step runs its loot menu tpov_0072:0fb0 (Death Knights' tpov_003b:0eed, Gateway's tpov_004d:122b) only with money or items left (DS:59C2 / 59C3)
+        if (!(t.Sotsb || t.Dkk || outcome.NothingFoundLine) || t.PoolHasMoney || t.Treasure.Count > 0)
             LootMenu(t);
     }
 
@@ -512,6 +512,8 @@ public static partial class VenueScreens
         }
         if (outcome.TreasureLine) // Death Knights' row 10, after the fled line emptied the pool
             lines.Add(new WindowLine(1, 10, t.Text[t.PoolHasMoney || t.Treasure.Count > 0 ? Msg.FoundTreasure : Msg.DkkNoTreasure]));
+        if (outcome.NothingFoundLine && !t.PoolHasMoney && t.Treasure.Count == 0)
+            lines.Add(new WindowLine(1, 9, t.Text[Msg.GtsfNoTreasure]));
         t.ShowWindow(lines);
         d.MenuKey(t.Text[Msg.PressEnter], t.Text.Original(Msg.PressEnter));
         t.ShowWindow(null);

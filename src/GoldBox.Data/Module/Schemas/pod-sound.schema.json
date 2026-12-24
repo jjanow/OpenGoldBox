@@ -23,6 +23,12 @@
         },
         "bytes": {
           "type": "integer"
+        },
+        "rate": {
+          "type": [
+            "integer",
+            "null"
+          ]
         }
       },
       "required": [
@@ -52,6 +58,12 @@
           },
           "bytes": {
             "type": "integer"
+          },
+          "rate": {
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [

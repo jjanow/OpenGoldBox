@@ -264,6 +264,9 @@ public sealed record CotabSaveLayout
     public int PartySize { get; init; }
     /// <summary>Bytes 12821–13148: the eight string[40] stem slots as written, stack leftovers included. Null = zeros.</summary>
     public byte[]? NameSlots { get; init; }
+    /// <summary>Gateway to the Savage Frontier's vault (<c>vault.x</c>, one per slot: seven money dwords, then 63-byte items); null for
+    /// Curse, and for a save whose slot has no vault file (the vault is then empty).</summary>
+    public SotsbVaultDocument? Vault { get; init; }
 }
 
 /// <summary>
@@ -391,7 +394,8 @@ public sealed record EngineSaveDocument
     public List<SavedCharacter>? Party { get; init; }
     public SaveClock? Clock { get; init; }
     public PorSaveLayout? Por { get; init; }
-    /// <summary>The rest of Curse's original layout (VM profile <c>ecl-cotab-1.3</c>); null for other games.</summary>
+    /// <summary>The rest of Curse's original layout (VM profile <c>ecl-cotab-1.3</c>) or of Gateway to the Savage Frontier's, which is the
+    /// same (<c>ecl-gtsf-1.2</c>); null for other games.</summary>
     public CotabSaveLayout? Cotab { get; init; }
     /// <summary>The rest of SotSB's original layout (VM profile <c>ecl-sotsb-1.3</c>); null for other games.</summary>
     public SotsbSaveLayout? Sotsb { get; init; }

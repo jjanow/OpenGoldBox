@@ -16,10 +16,11 @@ public static partial class ArenaBuilder
     /// <see cref="BuildDungeon"/> draws it (floor and west wall <c>:03fc</c>, north band <c>:04a1</c>, north-west corner
     /// <c>:051e</c>, north-east corner <c>:06f6</c> with Curse's extra case), then <see cref="CotabSquareFeatures"/>
     /// with the square's event-plane bit 0x40 (<c>tpov_0116:07a5</c>: <see cref="AreaMap.Event"/>, 0 off the map
-    /// while the script is 0 or 10). No rare features afterwards (PoR's 0xC5D1 has no counterpart on this path).
+    /// while the script is 0 or 10); Gateway (<paramref name="gtsf"/>) marks a square by the event byte 0x80, and has no
+    /// features under water (<paramref name="noFeatures"/>). No rare features afterwards (PoR's 0xC5D1 has no counterpart on this path).
     /// </summary>
     public static void BuildDungeonCotab(CombatArena arena, CombatTables t, AreaMap map, int partyX, int partyY,
-        Func<ushort, ushort> random)
+        Func<ushort, ushort> random, bool gtsf = false, bool noFeatures = false)
     {
         for (int dy = -2; dy <= 2; dy++)
             for (int dx = -6; dx <= 6; dx++)
@@ -58,7 +59,9 @@ public static partial class ArenaBuilder
                 Plot(4, 1, n1);
                 CornerNorthWest(map, partyY, cx, cy, wallN, wallW, Plot);
                 CornerNorthEast(map, partyY, cx, cy, wallN, wallE, Plot, cotab: true);
-                bool marked = (map.Event(cx, cy) & 0x40) != 0; // DS:4A2D
+                if (noFeatures)
+                    continue; // Gateway under water
+                bool marked = gtsf ? map.Event(cx, cy) == 0x80 : (map.Event(cx, cy) & 0x40) != 0; // Gateway tpov_0123:0a6a; DS:4A2D
                 CotabSquareFeatures(arena, t, dx, dy, marked, wallN, wallW, wallE, wallS, random);
             }
     }

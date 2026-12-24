@@ -15,6 +15,8 @@ public sealed class FightStartArea
     public int PartyFacing { get; init; }
     /// <summary>The 3D map (walls and barriers) for the dungeon arena; null in the wilderness.</summary>
     public AreaMap? Map { get; init; }
+    /// <summary>The 3D square the arena is built around (Gateway's special fights, DS:56B4 / 56B5); null: the party's.</summary>
+    public (int X, int Y)? Centre { get; init; }
     /// <summary>DS:84DC, the current ECL block (block 10 has no rare features of the 1-in-100 kind).</summary>
     public int EclBlock { get; init; } = -1;
     /// <summary>DS:84D4: a duel (no bodies at placement).</summary>
@@ -77,6 +79,9 @@ public static partial class FightPlacement
             eh.CokPools.Clear(); // CoK tpov_005e:1c58: DS:7115 and DS:7119 = nil (cok_fightstart_oracle.py)
         }
         map.Arena.ResetHeader();
+        if (fight.Gtsf)
+            fight.GtsfStart(); // tpov_0064:1d4a
+        var (centreX, centreY) = area.Centre ?? (area.PartyX, area.PartyY);
         if (fight.Sotsb)
             fight.State.RoundLimit = Fight.CotabIdleRounds; // tpov_0097:15d5: DS:8DC8 = 15 (whatever Fight.Program says)
         if (fight.Pod)
@@ -98,7 +103,8 @@ public static partial class FightPlacement
                 // SotSB: a host that has loaded no map yet (a save whose script loads none, as save A's script 17) gives
                 // none; the program reads whatever its map buffer DS:89CE holds (residue, rule (b)): the unread (open) map stands in.
                 ArenaBuilder.BuildDungeonCotab(map.Arena, map.Tables, area.Map ?? (fight.Sotsb ? NoMap
-                    : throw new ArgumentException("a 3D fight needs the map", nameof(area))), area.PartyX, area.PartyY, fight.Random);
+                    : throw new ArgumentException("a 3D fight needs the map", nameof(area))), centreX, centreY, fight.Random,
+                    fight.Gtsf, noFeatures: fight.GtsfUnderWater);
             else
                 ArenaBuilder.BuildWildernessCotab(map.Arena, map.Tables, CotabWildKind(fight.Cok, area), fight.Random, fight.Cok);
         }
@@ -200,8 +206,9 @@ public static partial class FightPlacement
         int facing = area.PartyFacing & 0xFF;
         int dist = EncounterHost.ReadCell(fight.Memory, DistanceCell);
         var teams = new TeamGrid[2] { new(), new() };
-        teams[0].PlaceX = 0;
-        teams[0].PlaceY = 0;
+        var (centreX, centreY) = area.Centre ?? (area.PartyX, area.PartyY);
+        teams[0].PlaceX = (sbyte)(byte)(area.PartyX - centreX); // 0 but in Gateway's special fights (tpov_0064:1088)
+        teams[0].PlaceY = (sbyte)(byte)(area.PartyY - centreY);
         teams[0].Dir = facing >> 1;
         teams[1].PlaceX = (sbyte)(byte)(CombatTables.DirDx[facing & 7] * dist + teams[0].PlaceX);
         teams[1].PlaceY = (sbyte)(byte)(CombatTables.DirDy[facing & 7] * dist + teams[0].PlaceY);
@@ -228,7 +235,7 @@ public static partial class FightPlacement
             int team = c[FightRules.Hostile];
             map.SetSlotSize(slot, c[FightRules.Size] & 7);
             var rec = fight.Record(c);
-            if (FindPlacement(map, slot, team, teams, area, fight.Program))
+            if (FindPlacement(map, slot, team, teams, area, fight.Program, fight.Gtsf))
             {
                 if (c[FightRules.InPlay] == 0)
                 {
@@ -239,7 +246,7 @@ public static partial class FightPlacement
                         var (x, y) = map.SlotPosition(slot);
                         // A creature with icon size 0 is placed on any free grid square, which may lie off the arena;
                         // the program then saves and writes a "cell" past the arena buffer (SotSB, seen under the
-                        // oracle). Not copied: no body off the arena (docs/re/sotsb-party.md §4c).
+                        // oracle). Not copied: no body off the arena (docs/re/sotsb-party.md section 4c).
                         if (x is >= 0 and < CombatArena.Width && y is >= 0 and < CombatArena.Height)
                         {
                             map.Bodies.Add(new CombatMap.Body(c, x, y, map.Arena[x, y]));
@@ -289,7 +296,7 @@ public static partial class FightPlacement
     private static readonly AreaMap NoMap = AreaMap.Unread();
 
     // PoD tpov_0065:1209 (the search, Curse's tpov_005d:1380 with PoD's table offsets) runs here for PoD too (PodFightStartProgramTests).
-    private static bool FindPlacement(CombatMap map, int slot, int team, TeamGrid[] teams, FightStartArea area, FightProgram program)
+    private static bool FindPlacement(CombatMap map, int slot, int team, TeamGrid[] teams, FightStartArea area, FightProgram program, bool gtsf = false)
     {
         var t = map.Tables;
         var tg = teams[team & 1];
@@ -299,13 +306,14 @@ public static partial class FightPlacement
         int legX = 0, legY = 0, legLen = 0, tries = 0, qx = 0, qy = 0;
         bool Walled(int dir)
         {
-            int wx = (sbyte)(byte)(tg.PlaceX + area.PartyX), wy = (sbyte)(byte)(tg.PlaceY + area.PartyY);
+            var (cx, cy) = area.Centre ?? (area.PartyX, area.PartyY);
+            int wx = (sbyte)(byte)(tg.PlaceX + cx), wy = (sbyte)(byte)(tg.PlaceY + cy);
             // PoR skips the walls while DS:49FA > 1 (the wilderness). Curse (tpov_005d:1380) skips them while the game mode
             // DS:4FD3 is 3, but its fight sets 5 before the start (tpov_0057:0100), so it always reads the 3D map's
             // walls, outdoors the map last loaded.
-            if (program == FightProgram.Por && area.ViewMode > 1)
+            if (program == FightProgram.Por && area.ViewMode > 1 || gtsf && area.ViewMode != 1) // Gateway: no walls outdoors either
                 return false;
-            return ArenaBuilder.WallBetween(area.Map ?? NoMap, area.PartyY, wx, wy, dir) == 1;
+            return ArenaBuilder.WallBetween(area.Map ?? NoMap, cy, wx, wy, dir) == 1;
         }
         int guard = 0;
         do

@@ -98,6 +98,8 @@ public sealed partial class CombatArt
         Wilderness = SameOrDos(Items(Single(_dir, "WILDCOM", 1, choice, paletteBase), Opaque("WILDCOM")), dosWild);
         var dosRare = Items(Single(_dir, "RANDCOM", 1, PorArtChoice.Dos, null), opaque: true);
         Rare = SameOrDos(Items(Single(_dir, "RANDCOM", 1, choice, paletteBase), Opaque("RANDCOM")), dosRare);
+        if (GtsfColours)
+            (Dungeon, Wilderness, Rare) = ([.. Dungeon.Select(GtsfTile)], [.. Wilderness.Select(GtsfTile)], [.. Rare.Select(GtsfTile)]);
         AmigaGround = choice == PorArtChoice.Amiga && _dir.Art("DUNGCOM", 1, choice) is { DosLayout: false }
             && Single(_dir, "DUNGCOM", 1, choice, paletteBase) is (_, var b and > 0)
             ? (byte)b : null;
@@ -122,6 +124,13 @@ public sealed partial class CombatArt
     {
         if (dir is null)
             return null;
+        // Gateway's five-plane pictures: only their colours 16–31 move, so every recolour and see-through rule holds for the rest.
+        if (dir.Game == GameProfiles.Gtsf && paletteBase is not null
+            && dir.Art(file, id, choice) is { OwnRgb: { } own, Frames: [{ Delay: null } five] })
+        {
+            int run = paletteBase(own);
+            return (DaxPicture.Create(five.Width, five.Height, five.X, five.Y, five.Items.Select(px => PorArtImage.OnScreen(px, run))), 0);
+        }
         if (choice != PorArtChoice.Dos && paletteBase is not null
             && dir.Art(file, id, choice) is { Variant: not "dos", Frames: [{ Delay: null } v] } img)
             return (v, paletteBase(img.PaletteRgb));
@@ -201,7 +210,7 @@ public sealed partial class CombatArt
                 p = One(s);
                 // SotSB: DOS's load recolour, also on its Amiga art (laid out as DOS's, drawn the DOS way as the party
                 // icons' build is; s160, sotsb-amiga-art.md section 6), in the picture's palette run.
-                if (p is not null && s is (_, var sb) && (SotsbColours || CokColours && sb == 0))
+                if (p is not null && s is (_, var sb) && (SotsbColours || GtsfColours || CokColours && sb == 0))
                     p = SotsbIcon(p, sb);
                 else if (p is not null && s is (_, 0) && !CotabColours && !CokColours)
                     p = p with { Pixels = MonsterColours(p.Pixels) };
@@ -234,9 +243,20 @@ public sealed partial class CombatArt
     /// identity, to DS:1E36, 8 -> 0, on EGA); its Amiga program's tables are the identity (docs/re/cok-amiga-art.md).</summary>
     private bool CokColours => _dir?.Game == GoldBox.Data.Games.GameProfiles.Cok;
 
+    /// <summary>
+    /// Gateway swaps colours 0 and 8 in the pictures, not on the screen: its loader of every combat picture <c>tpov_0138:0000</c>
+    /// recolours them from DS:1546 to DS:1556 (0 → 8, 8 → 0) and marks 8 as the see-through colour. So the ground is grey 8 beside
+    /// a black panel, the icons' outlines are black, and under water the palette's entry 8 alone turns blue (<c>tpov_012f:0180</c>).
+    /// </summary>
+    private bool GtsfColours => _dir?.Game == GoldBox.Data.Games.GameProfiles.Gtsf;
+
+    /// <summary>A ground tile as Gateway's loader leaves it: 0 and 8 trade places.</summary>
+    private static CombatPicture GtsfTile(CombatPicture p) =>
+        p with { Pixels = [.. p.Pixels.Select(v => v switch { 0 => (byte)8, 8 => (byte)0, _ => v })] };
+
     /// <summary>The fight swaps no EGA colours: Champions (its two palette routines <c>tpov_0116:00f2</c> and <c>:00f7</c> are bare
     /// returns, where Curse's <c>tpov_0121:00f2</c> swaps 0 and 8) and Death Knights (docs/re/dkk-view3d.md section 5).</summary>
-    public bool KeepsEgaPalette => CokColours || _dir?.Game == GoldBox.Data.Games.GameProfiles.Dkk;
+    public bool KeepsEgaPalette => CokColours || GtsfColours || _dir?.Game == GoldBox.Data.Games.GameProfiles.Dkk;
 
     /// <summary>
     /// SotSB's 8 → 0 recolour of a loaded icon, the mask kept from the load; <paramref name="b"/> is the picture's palette
@@ -255,7 +275,10 @@ public sealed partial class CombatArt
     public CombatPicture? Sprite(int id)
     {
         if (!_sprites.TryGetValue(id, out var p))
-            _sprites[id] = p = One(Single(_dir, "COMSPR", id, _choice, _paletteBase));
+        {
+            p = One(Single(_dir, "COMSPR", id, _choice, _paletteBase));
+            _sprites[id] = p = p is not null && GtsfColours ? SotsbIcon(p) : p;
+        }
         return p;
     }
 
@@ -325,7 +348,7 @@ public sealed partial class CombatArt
         // The recolour (START 0x649C) changes the pixels only, so a colour byte with a zero nibble turns drawn pixels
         // into colour 0 that stay opaque: the program draws them black (run under emulation s64, IconBuildProgramTests).
         var clear = px.Select(v => v == 0).ToArray();
-        if (SotsbColours || CokColours && b == 0) // tpov_00f8:09ca: 8 → 0 (DS:19A4 → DS:19B4) before the colour bytes
+        if (SotsbColours || GtsfColours || CokColours && b == 0) // tpov_00f8:09ca: 8 → 0 (DS:19A4 → DS:19B4) before the colour bytes
             for (int i = 0; i < px.Length; i++)
                 if (px[i] == 8)
                     px[i] = 0;

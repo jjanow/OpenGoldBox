@@ -37,13 +37,14 @@ public sealed class CotabModify
 
     /// <summary>
     /// The routine's test: the XP is still Create's (0, 8333, 12500 or 25000) and the character never changed class
-    /// (0xE6 = 0). Otherwise the program shows the name with <c>PartyMsg.CantModify</c> and returns.
+    /// (0xE6 = 0). Gateway's <c>tpov_00b6:2b9a</c> has its own Create's (0, 1000, 1500 or 3000). Otherwise the program shows the name with <c>PartyMsg.CantModify</c> and returns.
     /// </summary>
-    public static bool Allowed(byte[] r)
+    public static bool Allowed(byte[] r, CotabProgram ds)
     {
         bool hi0 = r[0x129] == 0 && r[0x12A] == 0;
         int lo = r[0x127] | r[0x128] << 8;
-        return hi0 && lo is 0 or 0x208D or 0x30D4 or 25000 && r[0xE6] == 0;
+        return hi0 && r[0xE6] == 0
+            && (ds.IsGateway ? lo is 0 or 1000 or 1500 or 3000 : lo is 0 or 0x208D or 0x30D4 or 25000);
     }
 
     public CotabModify(byte[] record, CotabProgram ds)

@@ -65,6 +65,8 @@ public sealed partial class PorGame : IGameSession
         var (hours, minutes) = GameClock.HoursMinutes(m);
         var activity = camping ? StatusLine1992.Activity.Camping
             : Loop.SearchOn ? StatusLine1992.Activity.Search
+            // Gateway tpov_00fe:30ad: $4CF5 bit 0
+            : GoldBox.Core.Ecl.Profiles.EclProfiles.IsGtsf(Vm.Profile) && (m.Cells4900[0x4CF5 - 0x4B00] & 1) != 0 ? StatusLine1992.Activity.InBoat
             : StatusLine1992.Activity.None;
         return new StatusLine1992.Fields(at?.X, at?.Y, ShellStatus.FacingName(facing), hours, minutes, activity);
     }

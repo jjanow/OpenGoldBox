@@ -55,7 +55,7 @@ public sealed class ViewPictures
     private readonly IGameContent? _content;
     private readonly Dictionary<(string, int, int, int), PorArtImage?> _cache = [];
     private PorArtChoice _choice;
-    private Func<byte[], int>? _paletteBase;
+    private Func<byte[], int>? _paletteBase, _ownRun;
 
     public ViewPictures(IGameContent? content, PorArtChoice choice = PorArtChoice.Dos, Func<byte[], int>? paletteBase = null)
     {
@@ -66,12 +66,16 @@ public sealed class ViewPictures
     public PorArtChoice Choice => _choice;
 
     /// <summary>Takes the pictures from <paramref name="choice"/>'s art from now on.</summary>
-    public void UseArt(PorArtChoice choice, Func<byte[], int>? paletteBase)
+    /// <param name="choice">The art setting.</param>
+    /// <param name="paletteBase">Where a palette starts on the screen; null draws DOS art.</param>
+    /// <param name="ownRun">Where a five-plane picture's own colours go (<see cref="ScreenPalette.PictureRun"/>); null: <paramref name="paletteBase"/>.</param>
+    public void UseArt(PorArtChoice choice, Func<byte[], int>? paletteBase, Func<byte[], int>? ownRun = null)
     {
         lock (_cache)
         {
             _choice = paletteBase is null ? PorArtChoice.Dos : choice;
             _paletteBase = paletteBase;
+            _ownRun = ownRun ?? paletteBase;
             _cache.Clear();
         }
     }
@@ -92,7 +96,10 @@ public sealed class ViewPictures
             if (_cache.TryGetValue(key, out var hit))
                 return hit;
             PorArtImage? img = null;
-            if (_content is not null)
+            // Gateway's loader tpov_0168:0ae6 tries the file without a disk number first (PIC.DAX holds the camp's and the loot's)
+            if (_content?.Game == GameProfiles.Gtsf && _content.Picture(kind, id) is not null)
+                img = _content.Art(kind, id, c);
+            if (_content is not null && img is null)
                 foreach (int d in anyDisk || disk is < 1 or > 8 ? new[] { disk }.Concat(Enumerable.Range(1, 8)) : [disk])
                     if (d is >= 1 and <= 8 && _content.Picture($"{kind}{d}", id) is not null
                         && (img = _content.Art($"{kind}{d}", id, c)) is not null)
@@ -139,7 +146,7 @@ public sealed class ViewPictures
                     p = Composed(p, img.Frames[frame]);
                 if (rc is not null)
                     p = rc.Draw(frame, p);
-                Blit(f, x, y, 0, 0, p, b, transparent: false);
+                Blit(f, x, y, 0, 0, p, b, transparent: false, own: Own(img));
                 return true;
             }
             case ViewPictureKind.Portrait:
@@ -156,8 +163,8 @@ public sealed class ViewPictures
                 int b = Base(head);
                 f.FillRect(x, y, Window, Window, (byte)b);
                 int hx = head.LaidOutAsDos ? h.X * 8 : AmigaHeadX;
-                Blit(f, x, y, hx, 0, h, b, transparent: false, clipRows: HeadRows);
-                Blit(f, x, y, bd.X * 8, HeadRows, bd, Base(body), transparent: false);
+                Blit(f, x, y, hx, 0, h, b, transparent: false, clipRows: HeadRows, own: Own(head));
+                Blit(f, x, y, bd.X * 8, HeadRows, bd, Base(body), transparent: false, own: Own(body));
                 return true;
             }
             default:
@@ -185,9 +192,9 @@ public sealed class ViewPictures
             return false;
         f.FillRect(x, y, Window, Window, (byte)Base(h ?? bd!));
         if (h is { Frames: [var hf, ..] })
-            Blit(f, x, y, h.LaidOutAsDos ? hf.X * 8 : AmigaHeadX, 0, hf, Base(h), transparent: false, clipRows: HeadRows);
+            Blit(f, x, y, h.LaidOutAsDos ? hf.X * 8 : AmigaHeadX, 0, hf, Base(h), transparent: false, clipRows: HeadRows, own: Own(h));
         if (bd is { Frames: [var bf, ..] })
-            Blit(f, x, y, bf.X * 8, HeadRows, bf, Base(bd), transparent: false);
+            Blit(f, x, y, bf.X * 8, HeadRows, bf, Base(bd), transparent: false, own: Own(bd));
         return true;
     }
 
@@ -258,16 +265,20 @@ public sealed class ViewPictures
     /// Curse's big picture (<c>BIGPIC&lt;disk&gt;</c> block <paramref name="id"/>, 304 × 120) whole with its top-left at
     /// (<paramref name="x"/>, <paramref name="y"/>) (<c>root:3347</c>, unmasked); false when the content has no such block.
     /// </summary>
-    public bool DrawBig(IndexedFrame f, int x, int y, int id, int disk)
+    /// <param name="seeThrough">Colour 13 leaves what is under it (Gateway's pictures over others, <c>tpov_0149:2e52</c>).</param>
+    /// <param name="ownPlace">At the picture's own place (its column × 8, row × 8) instead.</param>
+    public bool DrawBig(IndexedFrame f, int x, int y, int id, int disk, bool seeThrough = false, bool ownPlace = false)
     {
         if (Find("BIGPIC", id, disk) is not { Frames: [var p, ..] } img || p.Items.Count == 0)
             return false;
-        int b = Base(img);
+        if (ownPlace)
+            (x, y) = (p.X * 8, p.Y * 8);
+        int b = Base(img), own = Own(img);
         var px = p.Items[0];
         for (int r = 0; r < p.Height; r++)
             for (int c = 0; c < p.Width; c++)
-                if (x + c < f.Width && y + r < f.Height)
-                    f[x + c, y + r] = (byte)(b + px[r * p.Width + c]);
+                if (x + c < f.Width && y + r < f.Height && !(seeThrough && px[r * p.Width + c] == 13))
+                    f[x + c, y + r] = Shown(px[r * p.Width + c], b, own);
         return true;
     }
 
@@ -291,6 +302,11 @@ public sealed class ViewPictures
 
     private int Base(PorArtImage img) => img.Variant == "dos" || _paletteBase is null ? 0 : _paletteBase(img.PaletteRgb);
 
+    /// <summary>The run of a five-plane picture's own colours, or -1 for any other picture.</summary>
+    private int Own(PorArtImage img) => img.OwnRgb is { } own && _ownRun is not null ? _ownRun(own) : -1;
+
+    private static byte Shown(byte v, int b, int own) => own >= 0 ? PorArtImage.OnScreen(v, own) : (byte)(b + v);
+
     /// <summary>The first screen index of <paramref name="img"/>'s palette run (0 for DOS art).</summary>
     public int RunBase(PorArtImage img) => Base(img);
 
@@ -301,7 +317,7 @@ public sealed class ViewPictures
     /// loader changes index 13 to black after making the mask (GAME.OVR 0x2E4CE / 0x2E508).
     /// </summary>
     private static void Blit(IndexedFrame f, int x, int y, int dx, int dy, DaxPicture p, int b, bool transparent,
-        int clipRows = Window, bool blackenMagenta = false)
+        int clipRows = Window, bool blackenMagenta = false, int own = -1)
     {
         if (p.Items.Count == 0)
             return;
@@ -316,7 +332,7 @@ public sealed class ViewPictures
                     continue;
                 if (blackenMagenta && v == 13)
                     v = 0;
-                f[xx, yy] = (byte)(b + v);
+                f[xx, yy] = Shown(v, b, own);
             }
     }
 }

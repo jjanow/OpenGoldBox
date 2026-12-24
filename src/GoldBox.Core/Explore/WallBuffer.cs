@@ -18,6 +18,20 @@ public sealed class WallBuffer
 
     public ReadOnlySpan<byte> Data => _data;
 
+    /// <summary>
+    /// Slots (index 0..2) whose tile block is one of Gateway's of <see cref="SymbolSet.WideTiles"/> tiles: their bytes are not
+    /// rebased and number the common block and all of the slot's own tiles (<see cref="Symbol"/>; <c>tpov_0123:133f</c>, DS:84FA + 4 x slot).
+    /// </summary>
+    public bool[] Wide { get; } = new bool[Slots];
+
+    /// <summary>The symbol byte <paramref name="v"/> of wall type <paramref name="wallType"/> stands for: itself, or in a wide slot k
+    /// 0x128 + (k - 1) x 0x100 + v (<c>tpov_0123:06a3</c>); 0 is none in both.</summary>
+    public int Symbol(int wallType, byte v)
+    {
+        int slot = (wallType - 1) / WallsPerSlot;
+        return v != 0 && Wide[slot] ? SymbolSet.WideBase + slot * 0x100 + v : v;
+    }
+
     /// <summary>Symbol numbers of wall type <paramref name="wallType"/> (1..15): 156 bytes.</summary>
     public ReadOnlySpan<byte> Wall(int wallType) =>
         wallType is >= 1 and <= Slots * WallsPerSlot
@@ -30,7 +44,7 @@ public sealed class WallBuffer
     /// (DS:272C, so the threshold value itself is shifted too). Every block of a multi-block record uses the delta of
     /// the first slot. Returns the slots filled, so the caller loads the matching 8X8D tile blocks.
     /// </summary>
-    public int Load(int slot, int setId, ReadOnlySpan<byte> record, SymbolSet symbols)
+    public int Load(int slot, int setId, ReadOnlySpan<byte> record, SymbolSet symbols, bool wide = false)
     {
         if (slot is < 1 or > Slots)
             throw new ArgumentOutOfRangeException(nameof(slot), slot, "wall slots are 1..3");
@@ -44,7 +58,8 @@ public sealed class WallBuffer
         {
             var dst = _data.AsSpan((slot - 1 + f) * SlotSize, SlotSize);
             record.Slice(f * SlotSize, SlotSize).CopyTo(dst);
-            for (int i = 0; i < SlotSize; i++)
+            Wide[slot - 1 + f] = wide;
+            for (int i = 0; i < SlotSize && !wide; i++)
                 if (dst[i] >= symbols.RebaseThreshold)
                     dst[i] = (byte)(dst[i] + delta);
             SetIds[slot - 1 + f] = setId;
@@ -61,7 +76,7 @@ public sealed class WallBuffer
         int delta = symbols.SlotDelta(firstSlot);
         var dst = _data.AsSpan((slot - 1) * SlotSize, SlotSize);
         record.Slice(block * SlotSize, SlotSize).CopyTo(dst);
-        for (int i = 0; i < SlotSize; i++)
+        for (int i = 0; i < SlotSize && !Wide[slot - 1]; i++)
             if (dst[i] >= symbols.RebaseThreshold)
                 dst[i] = (byte)(dst[i] + delta);
     }

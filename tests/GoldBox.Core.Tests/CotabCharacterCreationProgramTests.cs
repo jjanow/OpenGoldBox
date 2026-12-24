@@ -207,8 +207,8 @@ public class CotabCharacterCreationProgramTests
                 return (ext, code);
             }).ToList();
             int used = 0;
-            if (CotabModify.Allowed(r) == refused)
-                fails.Add($"case {n}: allowed {CotabModify.Allowed(r)} vs refused {refused}");
+            if (CotabModify.Allowed(r, ds) == refused)
+                fails.Add($"case {n}: allowed {CotabModify.Allowed(r, ds)} vs refused {refused}");
             else if (!refused)
             {
                 var m = new CotabModify(r, ds);

@@ -287,6 +287,17 @@ public sealed partial class FightSpells
 
     // ---- 39 Cure Disease, 41/46 Dispel Magic, 43 Remove Curse -------------------------------------------------
 
+    /// <summary>The Cure Disease routine on <paramref name="t"/> alone, as Gateway's FIX calls it (<c>tpov_00ac:2268</c>).</summary>
+    public void CureDiseaseOf(EclCharacter t)
+    {
+        EclCharacter[] kept = [.. Targets];
+        Targets.Clear();
+        Targets.Add(t);
+        CureDisease();
+        Targets.Clear();
+        Targets.AddRange(kept);
+    }
+
     /// <summary>
     /// 0x292A2 (also spell 58): under the effect lock, the first target loses (each with a message) Cause Disease 0x22;
     /// 0x2B and then its 0x2C and 0x1F; rot 0x32 and then its 0x39 (PoR only, see below). True when any of 0x22, 0x2B,
@@ -305,7 +316,9 @@ public sealed partial class FightSpells
             any = true;
             Effects.RemoveEffect(t, 0x2C);
             Effects.RemoveEffect(t, 0x1F);
-            if (Cok) // CoK tpov_00ba:3080 recalculates the target here (tpov_00db:1743(0, target)); Curse and PoR do not
+            // CoK tpov_00ba:3080 recalculates the target here (tpov_00db:1743(0, target)). Curse and Gateway do not: the
+            // points of Strength the disease took stay away (original bug, mended as CoK does; original-bugs.md s244)
+            if (Cok || (Cotab && !CotabAsProgram))
                 Effects.CotabRecalculate(0, t);
         }
         // CoK's copy (tpov_00ba:3080) has no rot removal at all.

@@ -49,9 +49,11 @@ public sealed partial class FightSpells
             {
                 if (map.SlotCreature(tg.Slot) is not { } o)
                     continue;
-                var rec = EffectHandlers.FindEffect(o, 0x90) ?? EffectHandlers.FindEffect(o, 0x8B);
+                var rec = EffectHandlers.FindEffect(o, 0x90) ?? (Gtsf ? EffectHandlers.FindEffect(o, 0x96) : null) ?? EffectHandlers.FindEffect(o, 0x8B);
                 if (rec is null || !ReferenceEquals(map.SlotCreature(rec[3]), cur))
                     continue;
+                if (Gtsf)
+                    Effects.RemoveEffect(o, 0x96); // tpov_00d3:4e2a
                 Effects.RemoveEffect(o, 0x90);
                 Effects.RemoveEffect(o, 0x8B);
             }

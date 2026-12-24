@@ -136,6 +136,8 @@ public enum EffectEvent
     Stronger,
     /// <summary>Handler 40 (0xF9A4, text CS:0CA8): START 0x1693, row 24 in green with the pause; no creature.</summary>
     AirClears,
+    /// <summary>A line of the program with no name before it (<see cref="EffectHandlers.EffectText"/> its key).</summary>
+    PlainLine,
     /// <summary>Dark Queen's 0x09507: a blade barrier ended (DS:01C3), an acid pool ended (DS:01DD); row 24 as <see cref="AirClears"/>.</summary>
     BladesEnd, AcidDrains,
     /// <summary>Handler 135 (0x11DCA, text CS:311B): START 0x1693, row 24 in green with the pause.</summary>
@@ -363,7 +365,7 @@ public sealed partial class EffectHandlers : IFightEffects
             RecalculateStats(c);
         if (Sotsb && SotsbResistClasses.Contains(trigger))
             SotsbMagicResistance(c); // tpov_0145:01e1 (EffectHandlers.SotsbMore.cs)
-        if (!(Sotsb ? SotsbClasses : Cotab ? CotabClasses : Classes).TryGetValue(trigger, out var ids))
+        if (!(Sotsb ? SotsbClasses : Gtsf ? GtsfClasses : Cotab ? CotabClasses : Classes).TryGetValue(trigger, out var ids))
             return; // no list for the class: nothing runs (tpov_00e3:0414 returns too)
         foreach (var id in ids)
             TriggerEffect(c, id);
@@ -501,6 +503,8 @@ public sealed partial class EffectHandlers : IFightEffects
             Leaving?.Invoke(c, node, i + 1 < c.Effects.Count ? c.Effects[i + 1] : null);
             c.Effects.RemoveAt(i);
         }
+        if (Gtsf && Cells.Lock != 0) // tpov_00f4:0176: under the lock every record of the effect goes, the others' handlers not run
+            c.Effects.RemoveAll(e => e[0] == id);
         // Curse's removal tpov_00e3:010a then recalculates the ability the effect changed (tpov_00e3:18d9):
         // Friends 0x0E → Charisma; Enlarge 0x0C, Strength 0x26 and 0x92 → Strength (docs/re/cotab-spells.md).
         // PoD's tpov_00e2:0104 its own (EffectHandlers.Pod.cs) when its recalculations are set.
@@ -538,7 +542,7 @@ public sealed partial class EffectHandlers : IFightEffects
             RemoveEffectsHp0Pod(c); // PoD tpov_00e2:15a0 (EffectHandlers.PodDrop.cs)
             return;
         }
-        foreach (var id in _dkk ? DkkDroppedEffects : _cok ? CokDroppedEffects : Sotsb ? SotsbDroppedEffects : Cotab ? Fight.CotabDroppedEffects : FightRules.DroppedEffects)
+        foreach (var id in _dkk ? DkkDroppedEffects : _cok ? CokDroppedEffects : Sotsb ? SotsbDroppedEffects : Gtsf ? GtsfDroppedEffects : Cotab ? Fight.CotabDroppedEffects : FightRules.DroppedEffects)
             RemoveEffect(c, id);
         if ((Cotab || Sotsb) && FindEffect(c, Fight.CotabDropSideEffect) is not null && c[Npc] == Fight.CotabDropSideNpc)
             c[Hostile] = 0;

@@ -11,7 +11,7 @@ namespace GoldBox.Data.Module.Patches;
 /// </summary>
 public static partial class ScriptPatches
 {
-    public static IReadOnlyList<ScriptPatch> All { get; } = [.. Dqk, .. Por, .. Pod, .. Cok];
+    public static IReadOnlyList<ScriptPatch> All { get; } = [.. Dqk, .. Por, .. Pod, .. Cok, .. Gtsf];
 
     private static PatchEdit At(int address, string old, string bytes, string? oldHash = null) => new(address, old, bytes, oldHash);
 

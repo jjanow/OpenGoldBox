@@ -100,7 +100,7 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     /// folder). <see cref="Picture"/> is always the DOS art, which parity screens draw.
     /// </summary>
     PorArtImage? Art(string file, int id, PorArtChoice choice) =>
-        Picture(file, id) is { } f ? new PorArtImage("dos", f, Module.IndexedPng.EgaPalette) : null;
+        Picture(file, id) is { } f ? PorArtImage.Dos(f) : null;
 
     /// <summary>A data block that is not a picture (the 8X8D1 font, WALLDEF records) as its bytes, or null.</summary>
     byte[]? ArtData(string file, int id);

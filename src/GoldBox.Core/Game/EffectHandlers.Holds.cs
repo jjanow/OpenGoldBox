@@ -62,8 +62,8 @@ public sealed partial class EffectHandlers
     public EclMemory? Session { get; set; }
 
     /// <summary>The session's rest re-memorising (<see cref="EclMemory.KeepCastSpells"/>) for the slot removals this
-    /// engine makes; null = the program's own rule.</summary>
-    public bool? KeepCastSpells => (_attached?.Memory ?? Session)?.KeepCastSpells ?? KeepCastDefault;
+    /// engine makes; null = the program's own rule (Gateway's, <c>tpov_00fe:19d3</c>, keeps it with bit 7).</summary>
+    public bool? KeepCastSpells => (_attached?.Memory ?? Session)?.KeepCastSpells ?? KeepCastDefault ?? (Gtsf ? true : null);
 
     /// <summary>What <see cref="KeepCastSpells"/> gives when the session's state sets none (or there is none): a host's
     /// own standard (the Client's shell keeps cast spells, s196). Null: the program's rule.</summary>

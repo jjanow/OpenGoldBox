@@ -265,8 +265,12 @@ public sealed partial class FightMoves(CombatMap map) : IFightMoves
         // at all for a creature already out of play, 0x2BE0C); else the message routine START 0x1693 with CS:0C58.
         if (!away || c[FightRules.InPlay] != 0)
             fight.State.FleeMessage?.Invoke(c, away);
+        if (away && fight.Gtsf)
+            fight.GtsfFled(c, before: true); // tpov_0097:0e8a
         if (away)
             PutOutOfPlay(fight, c, CreatureStatus.Fled);
+        if (away && fight.Gtsf)
+            fight.GtsfFled(c, before: false);
         FightRules.EndActions(fight.Record(c));
         return away;
     }

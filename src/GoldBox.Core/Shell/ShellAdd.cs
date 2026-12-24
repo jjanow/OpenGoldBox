@@ -67,7 +67,7 @@ public static class ShellAdd
     public const string Question = "ADD FROM WHERE?", Prompt = "ADD A CHARACTER: ", AddWord = "ADD", ExitWord = "EXIT", Mark = "* ";
 
     /// <summary>The sources' names: the games', Hillsfar's and the character manager's.</summary>
-    public const string Pool = "POOL OF RADIANCE", Curse = "CURSE OF THE AZURE BONDS", Secret = "SECRET OF THE SILVER BLADES",
+    public const string Pool = "POOL OF RADIANCE", Curse = "CURSE OF THE AZURE BONDS", Gateway = "GATEWAY TO THE SAVAGE FRONTIER", Secret = "SECRET OF THE SILVER BLADES",
         Pools = "POOLS OF DARKNESS", Krynn = "CHAMPIONS OF KRYNN", DeathKnights = "DEATH KNIGHTS OF KRYNN", Hillsfar = "HILLSFAR", Manager = "CHARACTER MANAGER";
 
     public const string Nobody = "NO CHARACTERS THERE";

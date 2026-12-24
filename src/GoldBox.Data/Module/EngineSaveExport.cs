@@ -23,19 +23,20 @@ public sealed record SaveExportPlan(string Folder, IReadOnlyList<(string Name, b
 }
 
 /// <summary>
-/// An engine save as its DOS game's own save files, for any of the seven games (docs/character-format.md section 9): the
+/// An engine save as its DOS game's own save files, for any of the eight games (docs/character-format.md section 9): the
 /// game is the save's VM profile, the files are its <c>*EngineSave.ToOriginalFiles</c>. The importer tool's
 /// <c>save-export</c> and the Client's character manager both call it.
 /// </summary>
 public static class EngineSaveExport
 {
     private sealed record Game(Func<EngineSaveDocument, char?, IReadOnlyList<(string Name, byte[] Bytes)>> Files, string Record,
-        string[] Side, bool Vault = false);
+        string[] Side, bool Vault = false, bool GtsfVault = false);
 
     private static readonly Dictionary<string, Game> Games = new(StringComparer.Ordinal)
     {
         [EclProfiles.Por13Name] = new(PorEngineSave.ToOriginalFiles, ".SAV", [".ITM", ".SPC"]),
         [EclProfiles.Cotab13Name] = new(CotabEngineSave.ToOriginalFiles, ".SAV", [CotabEngineSave.ItemExtension, CotabEngineSave.EffectExtension]),
+        [EclProfiles.Gtsf12Name] = new(CotabEngineSave.ToOriginalFiles, ".SAV", [CotabEngineSave.ItemExtension, CotabEngineSave.EffectExtension], GtsfVault: true),
         [EclProfiles.Sotsb13Name] = new(SotsbEngineSave.ToOriginalFiles, ".SAV", [SotsbSaveGame.ItemExtension, SotsbSaveGame.EffectExtension]),
         [EclProfiles.Pod110Name] = new(PodEngineSave.ToOriginalFiles, ".SAV", [PodSaveGame.ItemExtension, PodSaveGame.EffectExtension], true),
         [EclProfiles.Cok12Name] = new(CokEngineSave.ToOriginalFiles, ".SAV", [CokSaveGame.ItemExtension, CokSaveGame.EffectExtension]),
@@ -65,6 +66,8 @@ public static class EngineSaveExport
             .SelectMany(f => game.Side.Select(x => Path.ChangeExtension(f.Name, x)));
         if (game.Vault)
             side = side.Append(PodVault.FileName(files[0].Name[6])); // SAVGAMx
+        if (game.GtsfVault)
+            side = side.Append(Gtsf.GtsfVault.FileName(files[0].Name[6]));
         return new SaveExportPlan(folder, [.. files.Select(f => (f.Name, f.Bytes, there.GetValueOrDefault(f.Name)))],
             [.. side.Where(n => !written.Contains(n)).Select(n => there.GetValueOrDefault(n)).OfType<string>()],
             [.. SavedHitPoints.Cuts(save)]);

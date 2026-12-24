@@ -247,7 +247,11 @@ public sealed class PorRulesCheck(PorProgramData program, BaseItemTable? items =
 /// </summary>
 public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
 {
-    public string Rules => "cotab";
+    /// <summary>The game whose tables <paramref name="program"/> holds: Curse's or Gateway's, which has the same rules, its own
+    /// class limits (<see cref="CotabProgram.TrainingLimits"/>) and its own ids.</summary>
+    public string Rules => program.IsGateway ? "gtsf" : "cotab";
+
+    private string Game => program.IsGateway ? "Gateway" : "Curse";
 
     public List<RuleIssue> Check(CharacterDocument c)
     {
@@ -258,11 +262,11 @@ public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
         int gender = CharacterTerms.Code(CharacterTerms.Genders, c.Gender);
         if (race is < 1 or > 7)
         {
-            Error("race", $"{c.Race} is not a Curse race");
+            Error("race", $"{c.Race} is not a {Game} race");
             return issues;
         }
         if (gender is not (0 or 1))
-            Error("gender", $"{c.Gender} is not a Curse gender");
+            Error("gender", $"{c.Gender} is not a {Game} gender");
         byte cls;
         try
         {
@@ -314,7 +318,7 @@ public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
             else if (a.StrExc > R(4 + gender))
                 // Curse's own import copies a PoR percentage uncapped (its cap slipped, an original bug); the
                 // manager's transfer caps it and creation never rolls above it
-                Warn("abilities.strExc", $"{a.StrExc} is above the race's {R(4 + gender)}: Curse's creation caps it there (the manager's transfer does too)");
+                Warn("abilities.strExc", $"{a.StrExc} is above the race's {R(4 + gender)}: {Game}'s creation caps it there (the manager's transfer does too)");
         }
         foreach (var cl in c.Classes)
         {
@@ -326,20 +330,20 @@ public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
             }
             int max = MaxLevel(slot);
             if (cl.Level > max)
-                Error($"classes.{cl.Class}", $"level {cl.Level} is above Curse's {max}");
+                Error($"classes.{cl.Class}", $"level {cl.Level} is above {Game}'s {max}");
             if (RaceLimit(race, slot, c.Abilities.Str, c.Abilities.Int) is int l && RaceLimitCheat.Stops(cl.Level > l))
                 Warn($"classes.{cl.Class}", $"level {cl.Level} is above the {c.Race} limit {l} (training does not stop an import)");
         }
         if (c.HitPoints.Current > c.HitPoints.Max)
             Error("hitPoints.current", $"{c.HitPoints.Current} is above the maximum {c.HitPoints.Max}");
         foreach (var cut in CharacterExport.HpCuts(c))
-            Warn("hitPoints", cut + " in a Curse file (the engine keeps it whole)");
+            Warn("hitPoints", cut + $" in a {Game} file (the engine keeps it whole)");
         if (c.Spells is { } sp)
             foreach (var id in sp.Known.Concat(sp.Memorized).Concat(sp.Pending))
                 if (id is < 1 or > CotabCharacterCodec.SpellCount)
-                    Error("spells", $"spell id {id} is not a Curse spell");
+                    Error("spells", $"spell id {id} is not a {Game} spell");
         foreach (var it in c.Items)
-            if (it.Table != CotabCharacterCodec.TableId)
+            if (it.Table != (program.IsGateway ? GtsfCharacterCodec.TableId : CotabCharacterCodec.TableId))
                 Error("items", $"an item of {it.Table}'s table");
         if (c.Edited)
             Warn("edited", "changed by the editor outside the rules");
@@ -358,6 +362,8 @@ public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
     /// <summary>Curse's load recalculation on the character's own record (and items): what the game would change.</summary>
     private void LoadRecalculation(CharacterDocument c, Action<string, string> warn)
     {
+        if (program.IsGateway && c.Native is { Format: GtsfCharacterCodec.FormatId })
+            c = GtsfCharacterCodec.AsCurse(c);
         if (c.Native is not { Format: CotabCharacterCodec.FormatId } || program.BaseItems is null)
             return;
         NativeCharacter n;
@@ -375,7 +381,7 @@ public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
         var managed = CotabPorImport.RecalcLoad(n, program, CotabPorImport.LoadFixes.Fixed);
         for (int i = 0; i < n.Items.Count; i++)
             if (n.Items[i][0x34] != 0 && faithful.Items[i][0x34] == 0)
-                warn($"items.{i}", $"item type {n.Items[i][0x2E]} is readied but not usable by this character: Curse unreadies it on load");
+                warn($"items.{i}", $"item type {n.Items[i][0x2E]} is readied but not usable by this character: {Game} unreadies it on load");
         bool Same(NativeCharacter x, int at, int len) => n.Record.AsSpan(at, len).SequenceEqual(x.Record.AsSpan(at, len));
         var differ = Derived.Where(d => !Same(faithful, d.Offset, d.Length) && !Same(managed, d.Offset, d.Length))
             .Select(d => d.Name).ToList();
@@ -383,7 +389,7 @@ public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
         if (!Same(faithful, 0xEA, 8) && !Same(managed, 0xEA, 8) && !Same(residue7, 0xEA, 8))
             differ.Add("thief skills");
         if (differ.Count > 0)
-            warn("derived", $"{string.Join(", ", differ)} differ from Curse's load recalculation (the game rebuilds them on load)");
+            warn("derived", $"{string.Join(", ", differ)} differ from {Game}'s load recalculation (the game rebuilds them on load)");
     }
 
     /// <summary>The highest level the experience table gives the class (levels 2..12 with an entry ≥ 0), 1 when none.</summary>
@@ -397,7 +403,7 @@ public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
             if (xp >= 0)
                 max = l;
         }
-        return max;
+        return program.TrainingLimits is { } limits && slot < limits.Length ? Math.Min(max, limits[slot]) : max;
     }
 
     /// <summary>The demi-human level limits of the training routine (tpov_00a7:4d07, from 0x4DF9; read s74), or null.</summary>

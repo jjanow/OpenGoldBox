@@ -58,6 +58,7 @@ public sealed class AreaHost(AreaLoop loop, IEclHost inner) : IEclHost
     public void ClearBox() => Inner.ClearBox();
     public void Delay() => Inner.Delay();
     public void ExperienceMessage(string? memberName) => Inner.ExperienceMessage(memberName);
+    public void ExperienceMessage(string? memberName, int amount) => Inner.ExperienceMessage(memberName, amount);
     public ushort VerticalMenu(string prompt, IReadOnlyList<string> choices) => Inner.VerticalMenu(prompt, choices);
     public ushort HorizontalMenu(IReadOnlyList<string> choices) => Inner.HorizontalMenu(choices);
     public int InputNumber() => Inner.InputNumber();

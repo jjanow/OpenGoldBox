@@ -122,6 +122,16 @@ public sealed partial class ClientAudio
         }
     }
 
+    /// <summary>Whether the song started last still plays (false when it has ended, was stopped or never started).</summary>
+    public bool PodSongPlaying
+    {
+        get
+        {
+            lock (_lock)
+                return _podSong is { Playing: true };
+        }
+    }
+
     /// <summary>The PoD song stopped (driver function 3).</summary>
     public void StopPodSong()
     {
@@ -134,6 +144,9 @@ public sealed partial class ClientAudio
 
     /// <summary>A PoD effect started (DigPlay); the previous one is replaced.</summary>
     public void PlayPodEffect(PodEffect effect) => PlayDigitized(effect.ToFloat(), PodEffect.Rate);
+
+    /// <summary>Gateway's effect at its own rate.</summary>
+    public void PlaySample(float[] samples, int rate) => PlayDigitized(samples, rate);
 
     /// <summary>Digitized samples at <paramref name="rate"/> Hz, in the place of the effect before.</summary>
     private void PlayDigitized(float[] samples, int rate)

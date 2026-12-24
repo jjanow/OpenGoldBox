@@ -61,7 +61,7 @@ public sealed class ClientArt
         Choice = choice;
         _view?.UseArt(choice, Palette.Base);
         Combat.UseArt(choice, Palette.PinnedBase); // its pictures are kept with their indices moved
-        Pictures.UseArt(choice, Palette.Base);
+        Pictures.UseArt(choice, Palette.Base, Palette.PictureRun);
         Overland.UseArt(choice, Palette.Base);
         Runes = RuneGlyphs.Load(_content, choice, Palette.Base);
         if (_view is not null)
@@ -118,6 +118,10 @@ public sealed class ClientArt
     /// </summary>
     public IReadOnlyList<PorArtImage?> CotabIntroBlocks() =>
         [.. Enumerable.Range(1, 4).Select(b => _content?.Art(IntroContainer, b, Choice)), AmigaTitlePage()];
+
+    /// <summary>Gateway's five title pictures (<see cref="GoldBox.Core.Game.GtsfTitle"/>), null where missing.</summary>
+    public IReadOnlyList<PorArtImage?> GtsfTitleBlocks() =>
+        [.. Enumerable.Range(1, GoldBox.Core.Game.GtsfTitle.Pictures).Select(b => _content?.Art(IntroContainer, b, Choice))];
 
     /// <summary>The Amiga's "Amiga version by" page (Curse's and SotSB's TITLE.TLB tile 5, module title block 5) under
     /// Best / Amiga, or null.</summary>

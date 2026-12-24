@@ -447,16 +447,20 @@ public sealed partial class FightSpells : IFightSpells
                 CastDone?.Invoke(caster);
                 return false;
             }
-            if (!UsingItem)
+            if (!UsingItem && !Gtsf)
                 Announce?.Invoke(caster, spell);
             if (!pick())
             {
+                if (_gtsfAuto) // tpov_00d3:1356: the computer's spell with nobody to aim at is not cast and not lost
+                    return false;
                 Event?.Invoke(caster, spell, EffectEvent.SpellAborted);
                 if (!UsingItem)
                     RemoveSpell(caster, spell, Effects.KeepCastSpells);
                 CastDone?.Invoke(caster); // 0x27F41 → 0x27F44: the way out is the same as after a routine
                 return false;
             }
+            if (!UsingItem && Gtsf)
+                Announce?.Invoke(caster, spell); // tpov_00d3:1356: after the pick
             // 0x27D9C–0x27E00 (in a fight): the caster faces the aimed square DS:6DB9/6DBA, the first direction whose
             // cone holds it (0x300CD), set through 0x31232 (+9 = d); its own square gives 0.
             // PoD tpov_00bb:121c (:135a): spell 0x7C skips this whole block (the facing, the sound and the flight); its
@@ -465,11 +469,12 @@ public sealed partial class FightSpells : IFightSpells
             {
                 var (cx, cy) = map.Position(caster);
                 var (ax, ay) = Aim;
-                fight.Record(caster)[CombatRecord.Facing] = fight.DqkFacing(caster, map.DirectionToward(cx, cy, ax, ay));
+                if (!Gtsf || (cx, cy) != (ax, ay)) // Gateway: aimed at its own square it keeps its facing
+                    fight.Record(caster)[CombatRecord.Facing] = fight.DqkFacing(caster, map.DirectionToward(cx, cy, ax, ay));
                 fight.State.Posed?.Invoke(caster); // 0x27E00: frame 1, so the cell is redrawn in the action pose
                 // 0x27E05–0x27E56: the cast's flight to the aim, resident; Fireball (47) and Lightning Bolt (51) have
                 // their own cue (docs/re/sound.md section 2.4).
-                var cue = spell switch { 47 => Sound.SoundCue.Fireball, 51 => Sound.SoundCue.LightningBolt, _ => Sound.SoundCue.Cast };
+                var cue = spell switch { 0x57 when Gtsf => Sound.SoundCue.Fireball, 47 => Sound.SoundCue.Fireball, 51 => Sound.SoundCue.LightningBolt, _ => Sound.SoundCue.Cast };
                 // 0x27E37–0x27E4D: the moving icon (cell 0x12 = COMSPR 5, built by 0x257E at 0x27DA9) from the caster's
                 // square to the aimed one, 4 frames, 30 ms. Aimed at its own square the icon draws nothing and the
                 // bracket closes before the driver's first tick: no cast tune (DOSBox-X s43).
@@ -867,6 +872,8 @@ public sealed partial class FightSpells : IFightSpells
             Event?.Invoke(t, spell, EffectEvent.Unaffected);
             return;
         }
+        if (Gtsf && EffectHandlers.FindEffect(t, 0x0B) is not null)
+            GtsfTakeOff(t, 0x0B); // tpov_00d3:205a: an older charm goes first
         byte strength = (byte)(CasterLevel(spell) + ((sbyte)caster[FightRules.Hostile] << 7));
         Resolve(spell, strength, true, 0, 0, caster);
         if (EffectHandlers.FindEffect(t, 0x0B) is { } n)
@@ -984,6 +991,8 @@ public sealed partial class FightSpells : IFightSpells
             return;
         if (t.Hp == 0)
             t.Hp = 1;
+        if (Gtsf)
+            GtsfTakeOff(t, 0x0F, 0x16); // tpov_00d3:26e0
         Resolve(spell, 0xFF, true, 0, 0, caster);
         Effects.CallHandler(0x4E, t, null, true);
         EffectHandlers.AddEffect(t, 0x0F, 10, 0xFF, true);
@@ -1000,7 +1009,7 @@ public sealed partial class FightSpells : IFightSpells
         Targets.Clear();
         foreach (var p in Effects.List())
         {
-            if (p[EffectHandlers.CreatureType] == 0x0E && Globals.Ds4844 >= p.Hp)
+            if (p[EffectHandlers.CreatureType] == 0x0E && !(Gtsf && p[FightRules.InPlay] == 0) && Globals.Ds4844 >= p.Hp)
             {
                 Globals.Ds4844 -= p.Hp;
                 Targets.Add(p);

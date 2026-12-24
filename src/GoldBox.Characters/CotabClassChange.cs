@@ -132,7 +132,7 @@ public static class CotabClassChange
             r[0x8D] = 1;
         }
         r[0x75] = (byte)cls;
-        r.AsSpan(0x1E, 0x54).Clear();
+        r.AsSpan(0x1E, ds.IsGateway ? 0x51 : 0x54).Clear(); // tpov_010f:0f14 clears three bytes less
         CotabPorImport.RecalcClassStats(r, ds, thiefResidue, items, CotabPorImport.Equipment(items, ds));
         CotabPorImport.RecalcClericBonus(r, ds, true);
         CotabPorImport.RecalcSaves(r, ds, items);

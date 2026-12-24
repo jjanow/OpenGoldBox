@@ -289,6 +289,10 @@ public sealed record ArtFrame
     public uint? Delay { get; init; }
     /// <summary>The DOS header's CGA colour map (8 bytes), kept for the round trip.</summary>
     public byte[]? Cga { get; init; }
+    /// <summary>Gateway's five-plane pictures: the header's flag byte (docs/re/gtsf-art.md); null in a 16-colour block.</summary>
+    public int? PlaneFlag { get; init; }
+    /// <summary>Gateway: the CGA map, EGA map and colours 16–31 the flag names, as stored.</summary>
+    public byte[]? PlaneMaps { get; init; }
     /// <summary><c>vga-parts</c>: the part's number, which is also its PNG's name.</summary>
     public int? Part { get; init; }
 }

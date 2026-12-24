@@ -115,14 +115,14 @@ public static class GameProfiles
         ConfigFile = "GAME.CFG",   // START1.EXE writes it
         MarkerFiles = ["START1.EXE", "TANSLTL.EXE"],
         RecordSize = 0x1A6,
-        SaveSize = 12820,          // [?] before the names (survey-gtsf.md section 6)
+        SaveSize = 13149,          // Curse's file (docs/re/gtsf-save.md)
         ReleaseFile = "GAME.EXE",
         NewGameStart = (1, 2),
         KnownReleases = new Dictionary<string, string>
         {
             ["97fdc658a0939a24c63fb0c5786625e3c26924a3550068c70859fcd790470c08"] = "1.2",
         },
-        Importable = false,
+        Importable = true, // since s244 (step 7)
     };
 
     /// <summary>Secret of the Silver Blades (DOS v1.3; docs/re/survey-sotsb.md): importable (<see cref="Module.Sotsb.SotsbImporter"/>); its rules id is not set yet.</summary>

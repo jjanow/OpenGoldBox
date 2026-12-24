@@ -105,6 +105,12 @@ public static class CharacterExport
                 _ => "Curse's Add lists every .GUY file in its save folder"),
             new(ExportKind.Save, "SAVE GAME MEMBER (NAME.SAV)", "SAV", SaveHint),
         ], c => CotabCharacterFiles.Stem(c.Name), "SWG", "FX"),
+        new(GtsfCharacterCodec.FormatId, "GATEWAY TO THE SAVAGE FRONTIER (DOS)",
+        [
+            new(ExportKind.Roster, "ROSTER (NAME.GUY)", "GUY",
+                _ => "Gateway's Add lists every .GUY file in its save folder"),
+            new(ExportKind.Save, "SAVE GAME MEMBER (NAME.SAV)", "SAV", SaveHint),
+        ], c => CotabCharacterFiles.Stem(c.Name), "SWG", "FX"),
         new(PorAmigaCharacterCodec.FormatId, "POOL OF RADIANCE (AMIGA)",
         [
             // the roster save (hunk 16 +0x49C): poolsave:<stored name>.cha, the name added to charlist.txt ("%s\n")
@@ -276,7 +282,8 @@ public static class CharacterExport
                 stems = format switch
                 {
                     PorCharacterCodec.FormatId when b.Length == PorSaveGame.Size => [.. new PorSaveGame(b).PartyFileStems],
-                    CotabCharacterCodec.FormatId when b.Length == CotabCharacterFiles.SaveGameSize => CotabCharacterFiles.PartyStems(b),
+                    CotabCharacterCodec.FormatId or GtsfCharacterCodec.FormatId when b.Length == CotabCharacterFiles.SaveGameSize
+                        && CharacterImport.IsGatewayFile(f) == (format == GtsfCharacterCodec.FormatId) => CotabCharacterFiles.PartyStems(b),
                     PorAmigaCharacterCodec.FormatId when b.Length == PorAmigaCharacterFiles.SaveGameSize => PorAmigaCharacterFiles.PartyStems(b),
                     CokCharacterCodec.FormatId when b.Length == GoldBox.Data.Module.Cok.CokSaveGame.Size =>
                         StemsOf(CokCharacterFiles.PartyStems(b), folder, CokCharacterCodec.RecordSize),

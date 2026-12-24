@@ -29,7 +29,7 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
                                                   cok-dos and sotsb-dos S.SAV + .STF/.SFX, or NAME.WHO;
                                                   pod-dos S.SAV + .THG/.EFX, or NAME.PC;
                                                   dkk-dos S.GAM + .WIZ/.JNK/.EFF, or NAME.PC;
-                                                  cotab-dos S.SAV + .SWG/.FX, or
+                                                  cotab-dos and gtsf-dos S.SAV + .SWG/.FX, or
                                                   NAME.GUY; por-amiga S.sav + .itm/.spc, or NAME.cha (the name as the
                                                   Amiga stores it, added to charlist.txt); S defaults to the DOS name. The character must be in that
                                                   format already (transfer it first)
@@ -221,6 +221,9 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
                 throw new ArgumentException("a Curse character is checked against the Curse game folder: --game DIR");
             check = new CotabRulesCheck(CotabProgram.Open(dir));
         }
+        else if (c.Native?.Format == GtsfCharacterCodec.FormatId)
+            check = new CotabRulesCheck(CotabProgram.FromContent(Content(kind, dir, d => new GoldBox.Data.Games.GtsfGameDirectory(d)))
+                ?? throw new ArgumentException($"{dir}: the program's tables could not be read"));
         else if (c.Native?.Format == CokCharacterCodec.FormatId)
             check = kind switch
             {

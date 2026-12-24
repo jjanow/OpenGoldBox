@@ -41,7 +41,7 @@ public static class CharacterEditor
     public static EditLimits LimitsOf(CharacterDocument c) =>
         c.Native?.Format switch
         {
-            CotabCharacterCodec.FormatId => EditLimits.Cotab,
+            CotabCharacterCodec.FormatId or GtsfCharacterCodec.FormatId => EditLimits.Cotab, // the same record
             SotsbCharacterCodec.FormatId => EditLimits.Sotsb,
             PodCharacterCodec.FormatId => EditLimits.Pod,
             CokCharacterCodec.FormatId => EditLimits.Cok,

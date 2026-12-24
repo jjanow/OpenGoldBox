@@ -225,17 +225,24 @@ public sealed partial class FightSpells
         bool Has(int k) => L(t, k) > 0 || at < Old(t, k);
         byte gain = 0;
         bool rolled = false;
-        if (Has(5))
+        if (Gtsf)
+        {
+            // Gateway tpov_00d3:2ea8: a fighter, paladin or ranger 1d8, else a cleric or thief 1d6, else 1d4; one roll
+            bool Is(int k) => TurnUndead.LevelGtsf(t, k) > 0;
+            gain = Dice(1, Is(2) || Is(3) || Is(4) ? (byte)8 : Is(0) || Is(6) ? (byte)6 : (byte)4);
+            rolled = true;
+        }
+        else if (Has(5))
         {
             gain = Dice(1, 4);
             rolled = true;
         }
-        if (Has(0) || Has(6))
+        if (!Gtsf && (Has(0) || Has(6)))
         {
             gain = Dice(1, 6);
             rolled = true;
         }
-        if (Has(2))
+        if (!Gtsf && Has(2))
         {
             gain = Dice(1, 8);
             rolled = true;
@@ -535,6 +542,11 @@ public sealed partial class FightSpells
     /// </summary>
     private void CotabFireball(int spell, EclCharacter caster)
     {
+        if (_fight is { GtsfUnderWater: true })
+        {
+            Effects.GtsfPlainLine(caster, "Gtsf.00d3.3af3"); // Gateway tpov_00d3:3b05: no fireball under water
+            return;
+        }
         Effects.Cells.MultiTarget = 1;
         byte dice = spell == 0x40 ? (byte)(Dice(1, 3) * 2 + 1) : CasterLevel(spell);
         if (_fight is { } f && f.Memory.Read(CotabFireballRangeCell) == 0)

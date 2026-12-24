@@ -7,7 +7,7 @@ namespace GoldBox.Data.Dax;
 /// i16 y, u8 item count, 8-byte CGA map, then the items, each height × width·4 bytes of packed 4-bit EGA indices (high
 /// nibble = left pixel). Items are unpacked to one byte per pixel.
 /// </summary>
-public sealed class DaxPicture
+public sealed partial class DaxPicture
 {
     public const int HeaderSize = 17;
 
@@ -40,19 +40,21 @@ public sealed class DaxPicture
 
     /// <summary>A picture from its parts (width a multiple of 8; each item Width × Height indices 0..15).</summary>
     public static DaxPicture Create(int width, int height, int x, int y, IEnumerable<byte[]> items, byte[]? cga = null,
-        uint? delay = null)
+        uint? delay = null, byte? flag = null, byte[]? maps = null)
     {
         if (width % 8 != 0 || width < 0 || height < 0)
             throw new DaxFormatException($"picture size {width}×{height}: width must be a multiple of 8");
         var list = items.ToList();
         if (list.Any(i => i.Length != width * height))
             throw new DaxFormatException("picture item of the wrong size");
-        return new DaxPicture(width, height, x, y, list) { Cga = cga ?? new byte[8], Delay = delay };
+        return new DaxPicture(width, height, x, y, list) { Cga = cga ?? new byte[8], Delay = delay, Flag = flag, Maps = maps };
     }
 
     /// <summary>The DaxBlock bytes (inverse of <see cref="Decode(ReadOnlySpan{byte}, int, out int)"/>).</summary>
     public byte[] Encode()
     {
+        if (Flag is { } flag)
+            return EncodeFlagged(flag);
         int w8 = Width / 8, row = w8 * 4, size = Height * row;
         var o = new byte[HeaderSize + Items.Count * size];
         BinaryPrimitives.WriteUInt16LittleEndian(o, (ushort)Height);

@@ -587,8 +587,12 @@ public static class CotabPorImport
                         r[0xDF + i] = t;
                 }
             }
+            if (ds.IsGateway && EarlierClassActive(r) != 0) // tpov_010f:0808: an active earlier class saves too
+                for (int j = 0; j < 8; j++)
+                    if (r[0x111 + j] != 0)
+                        r[0xDF + i] = Math.Min(r[0xDF + i], ds.At(CotabProgram.Saves + j * 60 + S8(r[0x111 + j]) * 5 + i));
             int old7 = S8(r[0x118]);
-            if (old7 < S8(r[0x110]))
+            if (!ds.IsGateway && old7 < S8(r[0x110]))
             {
                 byte t = ds.At(CotabProgram.Saves + 7 * 60 + old7 * 5 + i);
                 if (t < r[0xDF + i])

@@ -84,10 +84,10 @@ public sealed partial class FightSpells
     /// (race +0x74 = 7) wearing body armour (readied slot 2, +0x159) in a fight (DS:4FD3 = 5) with a ranger level under
     /// 9: then only with a, an old ranger level above 8, and a magic-user level or an old one. Class 3 and others: no.
     /// </summary>
-    public bool CotabCanCast(int spell, EclCharacter c, bool inFight) => CotabCanCast(Table[spell & 0x7F].CastClass, c, inFight);
+    public bool CotabCanCast(int spell, EclCharacter c, bool inFight) => CotabCanCast(Table[spell & 0x7F].CastClass, c, inFight, Gtsf);
 
     /// <inheritdoc cref="CotabCanCast(int, EclCharacter, bool)"/>
-    public static bool CotabCanCast(byte castClass, EclCharacter c, bool inFight)
+    public static bool CotabCanCast(byte castClass, EclCharacter c, bool inFight, bool gtsf = false)
     {
         bool Sa() => EclMemory.CotabSecondClassActive(c) != 0;
         byte wis = c[CreatureField.Abilities + 2], intel = c[CreatureField.Abilities + 1];
@@ -106,6 +106,10 @@ public sealed partial class FightSpells
                 if (intel <= 8)
                     return false;
                 int armour = c.OffsetOf(CreatureField.ReadiedPointers) + 8;
+                if (gtsf) // tpov_00d3:0000: a mage's level is needed; a ranger above level 8 casts in armour too
+                    return L(c, 4) > 8 || (Sa() && Old(c, 4) > 8)
+                        || ((L(c, 5) > 0 || (Sa() && Old(c, 5) > 0))
+                            && (c[CreatureField.Race] != 7 || (c.Word(armour) | c.Word(armour + 2)) == 0 || !inFight));
                 if (c[CreatureField.Race] != 7 || (c.Word(armour) | c.Word(armour + 2)) == 0 || !inFight || L(c, 4) > 8)
                     return true;
                 if (!Sa() || Old(c, 4) <= 8)
@@ -356,7 +360,10 @@ public sealed partial class FightSpells
             return;
         if (EffectHandlers.FindEffect(t, 0x0C) is null)
             return;
-        Effects.RemoveEffect(t, 0x0C);
+        if (Gtsf)
+            GtsfTakeOff(t, 0x0C); // tpov_00d3:22ac
+        else
+            Effects.RemoveEffect(t, 0x0C);
         Effects.CotabRecalculate(0, t);
         Event?.Invoke(t, spell, EffectEvent.SpellReduced);
     }

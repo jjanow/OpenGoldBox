@@ -141,7 +141,7 @@ public abstract class DaxGameDirectory : IGameContent
             return null;
         try
         {
-            return DaxPicture.DecodeFrames(b);
+            return Game == Games.GameProfiles.Gtsf ? DaxPicture.DecodePlaneFrames(b, out _) : DaxPicture.DecodeFrames(b);
         }
         catch (DaxFormatException)
         {

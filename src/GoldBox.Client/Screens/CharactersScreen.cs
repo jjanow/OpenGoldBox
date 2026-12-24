@@ -35,6 +35,7 @@ public sealed partial class CharactersScreen : IScreen
     public Func<IRulesCheck?>? CokCheck { get; init; }
 
     /// <summary>The rules checks of a Silver Blades, a Pools of Darkness and a Death Knights character, asked for in the same way.</summary>
+    public Func<IRulesCheck?>? GtsfCheck { get; init; }
     public Func<IRulesCheck?>? SotsbCheck { get; init; }
     public Func<IRulesCheck?>? PodCheck { get; init; }
     public Func<IRulesCheck?>? DkkCheck { get; init; }

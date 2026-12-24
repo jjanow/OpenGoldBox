@@ -6,7 +6,8 @@ namespace GoldBox.Client.Play;
 // Client (docs/re/sotsb-town.md).
 public sealed partial class ClientPlayer
 {
-    /// <summary>SotSB's camp-care answers: Alter > Level on the game's own level word $4CF4 (<c>tpov_00e1:1db0</c>);
+    /// <summary>SotSB's camp-care answers, and Gateway's (<c>tpov_00ac:1cf3</c>): Alter > Level on the game's own level word
+    /// $4CF4 (<c>tpov_00e1:1db0</c>);
     /// SPELL SETS as on the other games (s160: it was left off here, so seTs never showed); no CAMP FIX (SotSB's Fix is its own camp entry).</summary>
     private CampCareOptions SotsbCampCare() => new()
     {

@@ -40,6 +40,15 @@ public sealed class AreaMap
     /// </summary>
     public bool Bounded { get; set; }
 
+    /// <summary>
+    /// True while Gateway's overland tiles are up (<see cref="CotabPictures.TileMap"/>): plane 0 is then a tile number, so a face's barrier
+    /// is read whatever its wall nibble is (<c>tpov_0123:082a</c>). Null: never.
+    /// </summary>
+    public Func<bool>? TileFaces { get; set; }
+
+    /// <summary>The tile byte of a square on the map while <see cref="TileFaces"/> holds: plane 0 as it is.</summary>
+    public int TileByte(int x, int y) => _planes[y * Width + x];
+
     /// <param name="planes">The four planes (1024 bytes, without the GEO block's 2-byte header). Copied.</param>
     public AreaMap(ReadOnlySpan<byte> planes, int id = -1)
     {
@@ -120,7 +129,7 @@ public sealed class AreaMap
     {
         if (Resolve(x, y) is not var (cx, cy))
             return DoorBarrier.Impassable;
-        if (Wall(cx, cy, facing) == 0)
+        if (Wall(cx, cy, facing) == 0 && TileFaces?.Invoke() != true)
             return DoorBarrier.Passable;
         int shift = facing switch
         {

@@ -97,12 +97,20 @@ public sealed partial class PartyMenuFlow
                 .Select(e => new AddRow(e.Name, e.Shown.Length > 15 ? e.Shown[15..] : "", () => load(e.File)))];
         CotabProgram Program(string source) => hooks.Program ?? throw new AddRefusedException(texts.NotBuilt(source));
         EclCharacter Pool(RosterCharacter c) => CotabAddSources.LoadPool(c.Native, Program("POOL"), g.Vm, ref missing);
+        List<AddRow> Own() => Files(CotabAddSources.Mode.Curse, f =>
+            CotabRosterFiles.Read(hooks.RosterFolder, Path.GetFileNameWithoutExtension(f)) is { } files
+                ? CotabSaveGame.LoadChar(g.Vm, files.Record, files.Items, files.Effects, ref missing)
+                : null);
         RunAdd(
-            [
-                new AddSource(ShellAdd.Curse, () => Files(CotabAddSources.Mode.Curse, f =>
-                    CotabRosterFiles.Read(hooks.RosterFolder, Path.GetFileNameWithoutExtension(f)) is { } files
-                        ? CotabSaveGame.LoadChar(g.Vm, files.Record, files.Items, files.Effects, ref missing)
-                        : null)),
+            hooks.Gtsf
+            ? [
+                // Gateway's tpov_00b6:39bf: its own roster, no other game's
+                new AddSource(ShellAdd.Gateway, Own),
+                .. ManagerSource(GtsfCharacterCodec.FormatId, null, "",
+                    c => CotabSaveGame.LoadChar(g.Vm, c.Native.Record, Joined(c.Native.Items), Joined(c.Native.Effects), ref missing)),
+            ]
+            : [
+                new AddSource(ShellAdd.Curse, Own),
                 new AddSource(ShellAdd.Pool, () =>
                 [
                     .. Files(CotabAddSources.Mode.Pool, f => Readable(f, () => CotabAddSources.LoadPool(f, Program("POOL"), g.Vm, ref missing))),

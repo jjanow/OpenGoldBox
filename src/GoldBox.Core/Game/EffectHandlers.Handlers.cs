@@ -283,7 +283,7 @@ public sealed partial class EffectHandlers
                 F.RateX2 = (byte)(F.RateX2 >> 1);
                 return;
             case 43: // 0xFD39: re-added for 60 minutes; Strength above 3 loses 1, else helpless (0x1F) when not yet
-                if (AddEffectIfNoLock(c, 0x2B, param, 0x3C))
+                if (AddEffectIfNoLock(c, 0x2B, param, 0x3C) && !DiseaseHeld)
                 {
                     if (c[Str] > 3)
                     {
@@ -295,7 +295,7 @@ public sealed partial class EffectHandlers
                 }
                 return;
             case 44: // 0xFDC3: re-added for 10 minutes; HP above 1 loses 1 (element 0), else helpless when not yet
-                if (AddEffectIfNoLock(c, 0x2C, param, 0x0A))
+                if (AddEffectIfNoLock(c, 0x2C, param, 0x0A) && !DiseaseHeld)
                 {
                     if (c[Hp] > 1)
                     {

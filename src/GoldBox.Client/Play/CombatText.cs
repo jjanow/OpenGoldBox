@@ -82,6 +82,7 @@ public enum CombatMsg
     CokWrongOrder, CokKenderOnly, DkkThiefLevel, CokWantsToKill, CokExplodes,
     // DKoK's leadership page before a fight (tpov_0089:4acf): heading, knight + this + the led member + this, the key.
     DkkLeadership, DkkLeads, DkkLeadsEnd, DkkLeadershipKey, DkkBank,
+    GtsfMazeClear, GtsfMazeGoOn, GtsfMazeEdge,
     // Dark Queen under water: a spell that fizzles (0x272A3), a weapon that shoots (0x239A3).
     DqkNoEffectUnderwater, DqkCannotUseUnderwater,
 }
@@ -261,6 +262,9 @@ public sealed class CombatText
         [CombatMsg.DkkLeadsEnd] = ".",
         [CombatMsg.DqkNoEffectUnderwater] = "THAT SPELL FAILS IN WATER",
         [CombatMsg.DqkCannotUseUnderwater] = "IT WILL NOT SHOOT IN WATER",
+        [CombatMsg.GtsfMazeClear] = "NO ENEMIES ARE LEFT.",
+        [CombatMsg.GtsfMazeGoOn] = "GO ON THROUGH THE MAZE",
+        [CombatMsg.GtsfMazeEdge] = "BY ANY EDGE OF THE MAP.",
         [CombatMsg.DkkLeadershipKey] = "PRESS ENTER TO GO ON",
         [CombatMsg.PartiallyHealed] = "FEELS BETTER",
         [CombatMsg.HandlerDiseased] = "IS SICKENED",
@@ -536,7 +540,8 @@ public sealed class CombatText
                 _effects[key] = s;
         // PoD's handler texts by address (PodTextCatalog's PodFx.* keys, s187) and CoK's own (CokTextCatalog, s227)
         foreach (var (key, s) in keyed)
-            if (PodEffectTexts.IsKey(key) || key.StartsWith("EffectMsg.Cok", StringComparison.Ordinal)
+            if (PodEffectTexts.IsKey(key) || key.StartsWith("Gtsf.", StringComparison.Ordinal) // Gateway's by address (GtsfTextCatalog)
+                || key.StartsWith("EffectMsg.Cok", StringComparison.Ordinal)
                 || key.StartsWith("EffectMsg.Dkk", StringComparison.Ordinal)) // Death Knights' own (DkkTextCatalog)
                 _effects[key] = s;
     }
@@ -579,6 +584,10 @@ public sealed class CombatText
     public static readonly IReadOnlySet<CombatMsg> CokOnly =
         Enum.GetValues<CombatMsg>().Where(m => m.ToString() is var n && (n.StartsWith("Cok", StringComparison.Ordinal) || n.StartsWith("Dkk", StringComparison.Ordinal) ||
             n.StartsWith("Dqk", StringComparison.Ordinal) || m is CombatMsg.HandlerBladesEnd or CombatMsg.HandlerAcidDrains)).ToHashSet();
+
+    /// <summary>Keys only Gateway's program has (GtsfTextCatalog).</summary>
+    public static readonly IReadOnlySet<CombatMsg> GtsfOnly =
+        new HashSet<CombatMsg> { CombatMsg.GtsfMazeClear, CombatMsg.GtsfMazeGoOn, CombatMsg.GtsfMazeEdge };
 
     /// <summary>How many of the texts came from the game files.</summary>
     public int FromGame => _texts.Count;

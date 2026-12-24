@@ -88,7 +88,7 @@ public sealed partial class EclVm
             return;
         }
         string? name = all ? null : party.Current!.Name;
-        HostCall("ExperienceMessage", [name ?? "party"], null, () => Host.ExperienceMessage(name));
+        HostCall("ExperienceMessage", [name ?? "party"], null, () => Host.ExperienceMessage(name, amount));
         foreach (var m in all ? party.Members.ToArray() : [party.Current!])
         {
             int classes = Enumerable.Range(0x109, 7).Count(k => (sbyte)m[k] > 0);

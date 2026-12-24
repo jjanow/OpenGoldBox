@@ -514,7 +514,8 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     {
         Cok = cok,
         Dkk = IsDkk,
-        CotabCastable = Cotab is not null ? (c, id) => FightSpells.CotabCanCast(table[id & 0x7F].CastClass, c, false) : null,
+        Gtsf = Cotab is { Gtsf: true },
+        CotabCastable = Cotab is { } hooks ? (c, id) => FightSpells.CotabCanCast(table[id & 0x7F].CastClass, c, false, hooks.Gtsf) : null,
         SotsbCastable = Sotsb is not null ? (c, id) => FightSpells.SotsbCanCast(table[id & 0x7F].CastClass, c, false, false) : null,
     };
 

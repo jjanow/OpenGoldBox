@@ -207,7 +207,10 @@ public sealed partial class EffectHandlers : ICotabTerrainCalls
         bool second = ReferenceEquals(clouds, CotabClouds2);
         var cells = second ? CotabCloud.Cells2 : CotabCloud.Cells1;
         int count = cells.Length - 1;
-        Emit(c, EffectEvent.AirClears);
+        if (Gtsf && _attached is { GtsfUnderWater: true })
+            GtsfPlainLine(c, "Gtsf.006a.0dbe", EffectEvent.AirClears); // tpov_006a:0ddb: the water, not the air
+        else
+            Emit(c, EffectEvent.AirClears);
         var map = Map;
         if (map is null)
             Diag("(b) a host without that part (play wires it): Curse cloud cells need the combat map; skipped");

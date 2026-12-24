@@ -54,7 +54,7 @@ public static class CharacterView
             : FightItemScreens.ViewEntries(c, venue == Venue.Shop ? FightItemScreens.InShop : (byte)0),
         Sheet = c => SheetRules.Por(new ClientResources(), c, null, null, t.ItemName),
         Recalculate = t.Recalculate,
-        Word = e => e == ViewEntry.Drop && (t.Sotsb || t.Dkk) && venue == Venue.Vault ? "DEPOSIT" : null,
+        Word = e => e == ViewEntry.Drop && venue == Venue.Vault ? "DEPOSIT" : null,
         Command = (e, c) =>
         {
             switch (e)
@@ -65,7 +65,7 @@ public static class CharacterView
                 case ViewEntry.Drop when programPage && t.Coins is { } coins:
                     DropMoney(t, c, venue, coins, c);
                     break;
-                case ViewEntry.Drop when (t.Sotsb || t.Dkk) && venue == Venue.Vault:
+                case ViewEntry.Drop when venue == Venue.Vault:
                     // SotSB's vault without the venue's page: the same deposit on the Client's own coin list
                     DropMoney(t, c, venue, (_, kinds, words) => OwnCoins(t, c, kinds, words), c);
                     break;
@@ -409,7 +409,7 @@ public static class CharacterView
         if (t.Current is not { } member)
             return;
         bool deposit = ItemsPages.SotsbDeposit;
-        ItemsPages.SotsbDeposit = (t.Sotsb || t.Dkk) && venue == Venue.Vault;
+        ItemsPages.SotsbDeposit = venue == Venue.Vault;
         try
         {
             ShellItems.Run(new ShellUi(t, t.ViewPage), new ItemsRules
@@ -425,7 +425,7 @@ public static class CharacterView
                         : FightItemScreens.ItemsEntries(c, Context(venue), null, t.Memory ?? new EclMemory());
                 },
                 Row = it => (it[CombatRules.ItemEquipped] != 0 ? "YES " : "NO  ") + t.ItemName(it),
-                Word = e => e == ItemsEntry.Drop && (t.Sotsb || t.Dkk) && venue == Venue.Vault ? "DEPOSIT" : null,
+                Word = e => e == ItemsEntry.Drop && venue == Venue.Vault ? "DEPOSIT" : null,
                 Command = (e, c, item, _) =>
                 {
                     ItemsCommand(t, venue, e, c, item);
@@ -674,7 +674,7 @@ public static class CharacterView
     private static void DropOnPage(TradeContext t, EclCharacter c, byte[] item, Venue venue)
     {
         var x = t.CombatTexts;
-        if ((t.Sotsb || t.Dkk) && venue == Venue.Vault)
+        if (venue == Venue.Vault)
         {
             // SotSB tpov_0100:136a's D in mode 8: "Your " + name + "will be left in the vault" (CS:1331) in the box, the
             // pause (root:5ff7), no question; the item copied (0x43 bytes) onto the end of the treasure list DS:87C8 and

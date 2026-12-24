@@ -378,7 +378,7 @@ public sealed partial class FightMenu
         // the cleric level 0x109 > 0 or the old cleric level 0x111 > 0 with the second class past the first
         // (tpov_00fe:13d1), and +0x11 = 0.
         // SotSB (tpov_0089:0d63): slots 0..0x4A (75); no Turn (SotSB has no turning).
-        int spellSlots = Sotsb ? SotsbSpellSlotsLast : Fight.Cok ? CokSpellSlotsLast : Cotab ? 83 : SpellsLast.Index - SpellsFirst.Index;
+        int spellSlots = Sotsb ? SotsbSpellSlotsLast : Fight.Cok ? CokSpellSlotsLast : Fight.Gtsf ? MonsterAi.GtsfSpellsEnd - 1 : Cotab ? 83 : SpellsLast.Index - SpellsFirst.Index;
         if (rec[CombatRecord.Movement] > 0)
             e.Add(FightCommand.Move);
         e.Add(FightCommand.Aim);
@@ -394,7 +394,7 @@ public sealed partial class FightMenu
             spells = false; // DKoK tpov_004b:0ccc: no caster part, no Cast
         if (spells && rec[CombatRecord.CastAllowed] != 0 && Fight.Memory.Read(Cotab ? CotabNoMagicCell : NoMagicCell) == 0)
             e.Add(FightCommand.Cast);
-        bool turns = Fight.Dkk ? DkkTurnUndead.Turns(c) : Cotab
+        bool turns = Fight.Dkk ? DkkTurnUndead.Turns(c) : Fight.Gtsf ? TurnUndead.TurnsGtsf(c) : Cotab
             ? (sbyte)c[TurnUndead.ClericLevel] > 0 ||
               (sbyte)c[CreatureField.LevelsOld] > 0 && EclMemory.CotabSecondClassActive(c) != 0
             : (sbyte)c[TurnUndead.ClericLevel] > 0;
@@ -811,8 +811,9 @@ public sealed partial class FightMenu
             // tpov_008d:0d1b (PoR's 0x13465) ends the actions on every path and returns that routine's 1: done
             // whether or not the creature got away.
             done = false;
-            if (Chooser.ConfirmFlee(this))
+            if (Fight.GtsfFleesUnasked || Chooser.ConfirmFlee(this))
             {
+                Fight.GtsfFleeDirection = dir;
                 Fight.Moves.Flee(Fight, c);
                 Fight.EndActions(c);
                 done = true;
@@ -854,7 +855,7 @@ public sealed partial class FightMenu
             ws.ReadyMelee(Fight, c); // ours, option WEAPON SETS: the melee set for a move into an enemy
         if (FightRules.HasRangedWeapon(c, Fight.Items) && !FightRules.HasThrowableWeapon(c, Fight.Items))
         {
-            if (Fight.DqkUnderWater)
+            if (Fight.DqkUnderWater || Fight.GtsfUnderWater)
                 Notice(FightNotice.DqkCannotUseUnderwater); // 0x239A3 says both
             Notice(FightNotice.NotWithThatWeapon);
             return;
@@ -961,7 +962,7 @@ public sealed partial class FightMenu
             return false;
         if (!FightRules.HasRangedWeapon(c, Fight.Items))
             return true;
-        if (!FightRules.FindRangedAmmo(c, Fight.Items, out _))
+        if (Fight.GtsfUnderWater || !FightRules.FindRangedAmmo(c, Fight.Items, out _)) // Gateway tpov_00fe:374d
             return false;
         return FightSearch.EnemiesNear(Fight, c, 1).Count == 0 || FightRules.HasThrowableWeapon(c, Fight.Items);
     }
@@ -1285,7 +1286,7 @@ public sealed partial class FightMenu
                         offered = false;
                     else if (FightRules.HasRangedWeapon(c, Fight.Items))
                     {
-                        if (!FightRules.FindRangedAmmo(c, Fight.Items, out _))
+                        if (Fight.GtsfUnderWater || !FightRules.FindRangedAmmo(c, Fight.Items, out _))
                             offered = false;
                         else if (FightSearch.EnemiesNear(Fight, c, 1).Count > 0 && !FightRules.HasThrowableWeapon(c, Fight.Items))
                             offered = false;

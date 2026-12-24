@@ -106,8 +106,8 @@ public sealed partial class EncounterHost : IEclHost
     /// <summary>Problems met (missing data files, …), for tools and tests.</summary>
     public List<string> Diagnostics { get; } = [];
 
-    // PoR $49E6, Curse $4BE6; Gateway's encounter and COMBAT handlers have no such test (its scripts only write 1)
-    private bool Outdoors => !IsGtsf && Memory.Read(Memory.Profile.Cells.ViewFlag) == 0;
+    // PoR $49E6, Curse $4BE6; Gateway's encounter code (tpov_0053:04e7, :05c2; tpov_0040:21c0) tests it as Curse's
+    private bool Outdoors => Memory.Read(Memory.Profile.Cells.ViewFlag) == 0;
 
     /// <summary>
     /// The view routine 0x7955 for the party's square and facing. Outdoors it also stores $6DC1 = 2 itself, as the
@@ -550,7 +550,7 @@ public sealed partial class EncounterHost : IEclHost
             // Curse tpov_003c:17e4: outdoors ($4BE6 = 0) the overland's big picture 121 is drawn after every fight
             // (tpov_0110:080c(0x79), no DS:72A4 test as in LOADFILES); PoR reloads its art there, not followed.
             // CoK's COMBAT tpov_003e:191c the same: outdoors the big-picture load tpov_0105:07ed(0x79) after the fight.
-            if ((GoldBox.Core.Ecl.Profiles.EclProfiles.IsCurse(Memory.Profile) || IsCok) && Outdoors)
+            if ((GoldBox.Core.Ecl.Profiles.EclProfiles.IsCurse(Memory.Profile) || IsCok) && Outdoors && !IsGtsf) // Gateway's overland is no picture
             {
                 Explore.CotabPictures.Load(Memory, Explore.SotsbPictures.OverlandId(Memory)); // load only: the redraw below draws it
                 Inner.LoadOutdoorPicture();
@@ -566,7 +566,7 @@ public sealed partial class EncounterHost : IEclHost
         Memory.PictureShown = false; // 0x2630
         Memory.InterfaceState = (byte)(Memory.ViewMode == 1 ? 4 : 3); // 0x25F7–0x2605
         if (Memory.Profile.AreaLoop.CombatEndGameModes is { } modes) // Curse tpov_003c:17e4: DS:4FD3 straight
-            Memory.GameMode = Outdoors ? modes.ViewFlagClear : modes.ViewFlagSet;
+            Memory.GameMode = Outdoors && !IsGtsf ? modes.ViewFlagClear : modes.ViewFlagSet;
         // 0x2635: START 0x3379 with DS:49F3 = 4 (3D) or 3 (0x25F7–0x2605), whatever ran (fight, loot, shop, temple):
         // every window drawn again blanked inside (0x32CA: the text box too, so a loot's exit question is gone before
         // the next screen), the view redrawn (0x2DCF4; on the overland the marker too) and the party list.
@@ -589,10 +589,12 @@ public sealed partial class EncounterHost : IEclHost
     /// <summary>
     /// The venue's own redraw draws the loaded PIC set in the box: with <see cref="VenueKeepsPicture"/>, and always in Death Knights,
     /// whose redraw <c>tpov_00cf:2db0</c> has no view test in modes 1 (shop, temple) and 7 (vault) (read s232; DOSBox-X: the
-    /// bank's keeper in the 3D town); Curse's with PIC 80 loaded (<see cref="Explore.CotabPictures.VenueShowsPicture"/>).
+    /// bank's keeper in the 3D town); Curse's with PIC 80 loaded (<see cref="Explore.CotabPictures.VenueShowsPicture"/>);
+    /// Gateway's with any set loaded (<c>tpov_00fe:2f74</c> modes 1 and 7: DS:857D = 0xFF shows the last head and body).
     /// </summary>
     public static bool VenueDrawsPicture(EclMemory m) =>
-        Explore.SotsbPictures.IsDkk(m) || VenueKeepsPicture(m) || Explore.CotabPictures.VenueShowsPicture(m);
+        Explore.SotsbPictures.IsDkk(m) || VenueKeepsPicture(m) || Explore.CotabPictures.VenueShowsPicture(m)
+        || (Ecl.Profiles.EclProfiles.IsGtsf(m.Profile) && m.LoadedPicture != 0xFF);
 
     /// <summary>
     /// START 0x3379 for the interface state DS:49F3 (the area loop's <see cref="Explore.AreaLoop.DrawInterface"/>), which
@@ -727,9 +729,14 @@ public sealed partial class EncounterHost : IEclHost
         {
             if (Explore.SotsbPictures.Applies(Memory))
                 step.SotsbSweepAmmunition(); // tpov_0072:13e9 before the NPC share (sotsb_after_oracle.py)
-            NpcsTakingShare = IsDkk ? [] : FightRules.NpcTreasureShare(Memory.Party?.Members ?? [], State.Money); // none in tpov_003b
-            CombatRunner.Loot(State, IsDkk ? step.DkkSummary(outcome) : Explore.SotsbPictures.Applies(Memory) ? step.SotsbSummary(outcome)
-                : IsCok ? step.CokSummary(outcome) : step.CotabSummary(outcome)); // CoK tpov_0047:0b23
+            if (step.GtsfNoResults)
+                State.TreasureItems.Clear(); // Gateway, $4CFA = 1: neither share, summary nor loot
+            else
+            {
+                NpcsTakingShare = IsDkk ? [] : FightRules.NpcTreasureShare(Memory.Party?.Members ?? [], State.Money); // none in tpov_003b
+                CombatRunner.Loot(State, IsDkk ? step.DkkSummary(outcome) : Explore.SotsbPictures.Applies(Memory) ? step.SotsbSummary(outcome)
+                    : IsCok ? step.CokSummary(outcome) : IsGtsf ? step.GtsfSummary(outcome) : step.CotabSummary(outcome)); // CoK tpov_0047:0b23
+            }
         }
         else
             CombatRunner.PartyDestroyed(State);
@@ -1246,6 +1253,12 @@ public sealed partial class EncounterHost : IEclHost
             Ui.RestoreView();
             return;
         }
+        if (Explore.CotabPictures.DrawPlaced(m, v)) // Gateway's tpov_011e:08fb with $4CF8 = 1
+        {
+            Ui.RestoreView();
+            m.BigPictureRedraw = false; // DS:88A6
+            return;
+        }
         Explore.CotabPictures.Load(m, v); // tpov_0110:080c
         Explore.CotabPictures.Draw(m);    // tpov_0110:087a
         Ui.RestoreView();                 // no PIC over it
@@ -1277,6 +1290,7 @@ public sealed partial class EncounterHost : IEclHost
     public void ClearBox() => Inner.ClearBox();
     public void Delay() => Inner.Delay();
     public void ExperienceMessage(string? memberName) => Inner.ExperienceMessage(memberName);
+    public void ExperienceMessage(string? memberName, int amount) => Inner.ExperienceMessage(memberName, amount);
     public ushort VerticalMenu(string prompt, IReadOnlyList<string> choices) => Inner.VerticalMenu(prompt, choices);
     public ushort HorizontalMenu(IReadOnlyList<string> choices) => Inner.HorizontalMenu(choices);
     public int InputNumber() => Inner.InputNumber();

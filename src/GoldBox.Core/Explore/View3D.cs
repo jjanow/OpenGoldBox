@@ -143,8 +143,27 @@ public static class View3D
         for (int r = row; r < row + layout.Height[piece]; r++)
             for (int c = col; c < col + layout.Width[piece]; c++, k++)
                 if (r is >= 0 and < Cells && c is >= 0 and < Cells && bytes[k] != 0)
-                    o.Add(new ViewSymbol(c, r, bytes[k]));
+                    o.Add(new ViewSymbol(c, r, walls.Symbol(wallType, bytes[k])));
     }
+
+    /// <summary>
+    /// Gateway's overland view (<c>tpov_0123:0049</c>): the area map's 11 x 11 window, each square the wall-slot tile its plane 0 byte
+    /// names (0 = the first of slot 1). Drawn unmasked.
+    /// </summary>
+    /// <param name="tileBase">First symbol of the wall slots' tiles (block 1's base, 0x2E).</param>
+    public static List<ViewSymbol> ComposeTileMap(AreaMap map, int x, int y, int tileBase)
+    {
+        var o = new List<ViewSymbol>(Cells * Cells);
+        int x0 = Math.Clamp(x - 5, 0, 5), y0 = Math.Clamp(y - 5, 0, 5);
+        for (int r = 0; r < Cells; r++)
+            for (int c = 0; c < Cells; c++)
+                o.Add(new ViewSymbol(c, r, tileBase + map.TileByte(x0 + c, y0 + r)));
+        return o;
+    }
+
+    /// <summary>The party's arrow over <see cref="ComposeTileMap"/> (drawn masked).</summary>
+    public static ViewSymbol TileMapArrow(int x, int y, int facing, int mapBase) =>
+        new(x - Math.Clamp(x - 5, 0, 5), y - Math.Clamp(y - 5, 0, 5), mapBase + (facing >> 1));
 
     /// <summary>
     /// DrawAreaMap: an 11×11 window of the map (clamped to the map's edges: its left/top square is 0..5), one symbol

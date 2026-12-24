@@ -11,7 +11,7 @@ namespace GoldBox.Characters;
 public static class CharacterFormats
 {
     public static IReadOnlyList<ICharacterCodec> All { get; } =
-        [new PorCharacterCodec(), new PorAmigaCharacterCodec(), new CotabCharacterCodec(), new SotsbCharacterCodec(),
+        [new PorCharacterCodec(), new PorAmigaCharacterCodec(), new CotabCharacterCodec(), new GtsfCharacterCodec(), new SotsbCharacterCodec(),
          new PodCharacterCodec(), new CokCharacterCodec(), new DkkCharacterCodec(), new DqkCharacterCodec()];
 
     public static ICharacterCodec Get(string format) =>
@@ -80,6 +80,25 @@ public static class CharacterImport
         return list;
     }
 
+    /// <summary>
+    /// Whether a character or save file of Curse's sizes is Gateway to the Savage Frontier's: it lies in Gateway's game folder,
+    /// beside a <c>VAULT.x</c> (a Gateway save's third file), or in the Client's Gateway saves (<c>gtsf/characters</c>).
+    /// </summary>
+    public static bool IsGatewayFile(string path)
+    {
+        var dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (dir is null || !Directory.Exists(dir))
+            return false;
+        if (string.Equals(Path.GetFileName(dir), "characters", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(Path.GetFileName(Path.GetDirectoryName(dir)), GoldBox.Data.Games.GameProfiles.Gtsf.Id, StringComparison.OrdinalIgnoreCase))
+            return true;
+        return GoldBox.Data.Games.GameDetector.Detect(dir).Game == GoldBox.Data.Games.GameProfiles.Gtsf
+            || Directory.EnumerateFiles(dir).Any(f => Path.GetFileName(f) is { Length: 7 } n && n.StartsWith("VAULT.", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string CurseOrGateway(string path) =>
+        IsGatewayFile(path) ? GtsfCharacterCodec.FormatId : CotabCharacterCodec.FormatId;
+
     public static List<CharacterDocument> Read(string path)
     {
         if (!File.Exists(path))
@@ -91,7 +110,7 @@ public static class CharacterImport
         if (size == PorSaveGame.Size && name.StartsWith("SAVGAM", StringComparison.OrdinalIgnoreCase))
             return [.. PorCharacterFiles.ReadSaveGameParty(path).Select(n => Decode(PorCharacterCodec.FormatId, n))];
         if (size == CotabCharacterFiles.SaveGameSize && name.StartsWith("SAVGAM", StringComparison.OrdinalIgnoreCase))
-            return [.. CotabCharacterFiles.ReadSaveGameParty(path).Select(n => Decode(CotabCharacterCodec.FormatId, n))];
+            return [.. CotabCharacterFiles.ReadSaveGameParty(path).Select(n => Decode(CurseOrGateway(path), n))];
         if (size == PorAmigaCharacterFiles.SaveGameSize && name.StartsWith("SAVGAM", StringComparison.OrdinalIgnoreCase))
             return [.. PorAmigaCharacterFiles.ReadSaveGameParty(path).Select(n => Decode(PorAmigaCharacterCodec.FormatId, n))];
         if (size == GoldBox.Data.Module.Pod.PodSaveGame.Size && name.EndsWith(".PTY", StringComparison.OrdinalIgnoreCase))
@@ -120,15 +139,17 @@ public static class CharacterImport
         if (CharacterFormats.ByRecordSize((int)size) is { Format: PorCharacterCodec.FormatId })
             return [Decode(PorCharacterCodec.FormatId, PorCharacterFiles.Read(path))];
         if (CharacterFormats.ByRecordSize((int)size) is { Format: CotabCharacterCodec.FormatId })
-            return [Decode(CotabCharacterCodec.FormatId, CotabCharacterFiles.Read(path))];
+            return [Decode(CurseOrGateway(path), CotabCharacterFiles.Read(path))];
         throw new FormatException($"{path}: not a character file the manager knows ({size} bytes)");
     }
 
     /// <summary>A member of an engine save or a file of the party menu's roster, of the game its record size names; hit
     /// points above 255 (<see cref="SavedCharacter.HitPoints"/>) come back whole.</summary>
-    public static CharacterDocument FromSaved(SavedCharacter m)
+    /// <param name="gateway">The save is Gateway's (its records have Curse's size).</param>
+    public static CharacterDocument FromSaved(SavedCharacter m, bool gateway = false)
     {
-        var codec = CharacterFormats.ByRecordSize(m.Raw.Length)
+        var codec = (gateway && m.Raw.Length == CotabCharacterCodec.RecordSize ? CharacterFormats.Get(GtsfCharacterCodec.FormatId)
+                : CharacterFormats.ByRecordSize(m.Raw.Length))
             ?? throw new FormatException($"a {m.Raw.Length}-byte character record is of no game the manager knows");
         var c = codec.Decode(new NativeCharacter([.. m.Raw], [.. (m.Items ?? []).Select(i => i.Raw.ToArray())],
             [.. (m.Effects ?? []).Select(e => e.Raw.ToArray())]));
@@ -155,7 +176,11 @@ public static class CharacterImport
         if (format == PartyDocument.CurrentFormat)
             return CharacterLibrary.ReadParty(path).Members;
         if (node.ContainsKey("party") && node.ContainsKey("module"))
-            return [.. (PorEngineSave.Read(path).Party ?? []).Select(FromSaved)];
+        {
+            var save = PorEngineSave.Read(path);
+            bool gateway = save.Vm == GoldBox.Core.Ecl.Profiles.EclProfiles.Gtsf12Name;
+            return [.. (save.Party ?? []).Select(m => FromSaved(m, gateway))];
+        }
         if (node.ContainsKey("raw"))
             return [FromSaved(JsonSerializer.Deserialize<SavedCharacter>(node, ModuleJson.Options)!)];
         throw new FormatException($"{path}: not a character, party, engine save or roster file");

@@ -44,6 +44,8 @@ public sealed class CotabProgram
     /// </summary>
     public static CotabProgram? FromContent(GoldBox.Data.Games.IGameContent content)
     {
+        if (content.Game == GoldBox.Data.Games.GameProfiles.Gtsf)
+            return GatewayFromContent(content);
         var classItemBits = content.ItemClassBits();
         if (content.Game != GoldBox.Data.Games.GameProfiles.Cotab || content.RulesTables() is not { } rules
             || content.ItemTypes() is not { } items || classItemBits is not { Count: 8 }
@@ -79,8 +81,44 @@ public sealed class CotabProgram
             table = new byte[0x810];
             items.Raw.CopyTo(table);
         }
-        return new CotabProgram(ds, table, creationTables: true);
+        return new CotabProgram(ds, table, creationTables: true)
+        {
+            IsGateway = true, TrainingLimits = from.Slice(GoldBox.Data.Gtsf.GtsfProgram.TrainingLimits, 8).ToArray(),
+        };
     }
+
+    /// <summary>
+    /// The same from an imported Gateway module or its folder: <c>rules/startMenu.json</c>'s tables
+    /// (<see cref="GoldBox.Data.Module.Gtsf.GtsfStartMenu"/>) under the module's own rules files, so an edited rule counts. Null for a
+    /// module without them.
+    /// </summary>
+    private static CotabProgram? GatewayFromContent(GoldBox.Data.Games.IGameContent content)
+    {
+        if (GoldBox.Data.Module.Gtsf.GtsfStartMenu.Segment(content) is not { } from)
+            return null;
+        var ds = new byte[0x4800];
+        foreach (var (curse, at, length) in GoldBox.Data.Gtsf.GtsfProgram.CharacterTables)
+            from.AsSpan(at, length).CopyTo(ds.AsSpan(curse));
+        if (content.ItemClassBits() is { Count: 8 } bits)
+            for (int c = 0; c < 8; c++)
+                ds[ClassItemMask + c] = (byte)bits[c];
+        byte[]? table = null;
+        if (content.ItemTypes() is { } items)
+        {
+            table = new byte[0x810];
+            items.Raw.CopyTo(table);
+        }
+        return new CotabProgram(ds, table, creationTables: true)
+        {
+            IsGateway = true, TrainingLimits = from[GoldBox.Data.Gtsf.GtsfProgram.TrainingLimits..][..8],
+        };
+    }
+
+    /// <summary>Gateway's level per class at which training stops (DS:1498, read by <c>tpov_010f:1580</c>); null: Curse, no such limit.</summary>
+    public byte[]? TrainingLimits { get; private init; }
+
+    /// <summary>Gateway to the Savage Frontier's tables (<see cref="FromGateway"/>): its own routines apply where they differ.</summary>
+    public bool IsGateway { get; private init; }
 
     public CotabProgram(byte[] startExe, byte[]? itemsFile = null)
     {
@@ -115,7 +153,8 @@ public sealed class CotabProgram
     public bool ThiefDexAsProgram { get; private init; }
 
     /// <summary>The same tables without the mended thief entries, for comparisons with the program's own records.</summary>
-    public CotabProgram AsProgram() => new(_ds, BaseItems, HasCreationTables) { ThiefDexAsProgram = true };
+    public CotabProgram AsProgram() => new(_ds, BaseItems, HasCreationTables) 
+        { ThiefDexAsProgram = true, IsGateway = IsGateway, TrainingLimits = TrainingLimits };
 
     /// <summary>The adjustment of thief skill <paramref name="skill"/> (1..5) for <paramref name="dexterity"/>, DS:3F33.</summary>
     public sbyte ThiefDexAdjustment(int dexterity, int skill)

@@ -590,6 +590,19 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         var t = Resources.CombatTexts;
         string text = memberName is null ? t.Effect(SotsbEffectTexts.XpParty)
             : t.Effect(SotsbEffectTexts.XpMember) + memberName + t.Effect(SotsbEffectTexts.XpMemberEnd);
+        ExperienceLine(text);
+    }
+
+    /// <summary>Gateway's (<c>tpov_0040:3767</c>): the same place and pause, with the amount.</summary>
+    public void ExperienceMessage(string? memberName, int amount)
+    {
+        var t = Resources.CombatTexts;
+        string who = memberName is null ? t.Effect("Gtsf.0040.3719") : t.Effect("Gtsf.0040.374e") + memberName + t.Effect("Gtsf.0040.375f");
+        ExperienceLine(who + amount.ToString(System.Globalization.CultureInfo.InvariantCulture) + t.Effect("Gtsf.0040.373a"));
+    }
+
+    private void ExperienceLine(string text)
+    {
         Text.Home();
         Text.Print(text, clear: true);
         Delay();
@@ -846,8 +859,13 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>Where the program's sound calls go (the Client's audio, or none).</summary>
     public GoldBox.Core.Sound.ISoundSink Sound { get; set; } = GoldBox.Core.Sound.NoSound.Instance;
     // Death Knights' SOUND (opcode 2C): the operand as the script gives it (docs/re/sound.md section 15).
-    void IEclHost.Sound(bool music, byte number) =>
-        (Sound as DkkClientSound)?.Script(music ? (byte)(0x80 | number) : number);
+    void IEclHost.Sound(bool music, byte number)
+    {
+        if (Sound is GtsfClientSound gateway)
+            gateway.Script(music, number);
+        else
+            (Sound as DkkClientSound)?.Script(music ? (byte)(0x80 | number) : number);
+    }
     public void Protect(ushort address) { } // PROTECT is drawn by DrawGlyphs (the VM passes the glyphs read)
     public ushort Random(ushort range) => 0; // AreaHost draws from the game's generator
 
@@ -947,10 +965,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     {
         switch (program)
         {
-            // Gateway (tpov_0040:349f): its start menu and its ending (tpov_00bd:03ab) are not written yet; Curse's must not run
-            case 0 when IsGtsf(): Refused("the training hall"); break;
-            case 8 when IsGtsf(): Refused("the ending"); break;
-            case not 9 when IsGtsf(): break;
+            case 8 when IsGtsf(): GtsfEndPages(); break; // Gateway (tpov_0040:349f): its own ending, the script goes on
+            case not (0 or 9) when IsGtsf(): break;
             // SotSB's PROGRAM 0 (tpov_0050:3596): its start menu tpov_00ef:01a1 on the running game (PartyMenuFlow.Sotsb)
             case 0 when IsSotsb() && SotsbHall is not null: RunHall(SotsbHall); break;
             case 0 when IsSotsb(): Refused("the training hall"); break;
@@ -2349,7 +2365,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         var spells = new CampSpells(table, effects.Sotsb ? SotsbScrolls.Readable
             : effects.Cok || game?.Kit is { Cok: true } ? CokSpellLists.IsScroll : it => Resources.ItemSlot(it) is > 10 and < 14)
         {
-            CotabCastable = effects.Cotab ? (c, id) => FightSpells.CotabCanCast(table[id & 0x7F].CastClass, c, false) : null,
+            Gtsf = effects.Gtsf,
+            CotabCastable = effects.Cotab ? (c, id) => FightSpells.CotabCanCast(table[id & 0x7F].CastClass, c, false, effects.Gtsf) : null,
             SotsbCastable = effects.Sotsb ? (c, id) => FightSpells.SotsbCanCast(table[id & 0x7F].CastClass, c, false, false) : null,
             // CoK: its own lists tpov_00ba:0b21 (CokSpellLists; record offsets of its own, ids to 0x6B).
             Cok = effects.Cok || game?.Kit is { Cok: true },
@@ -2358,6 +2375,18 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         var state = CampState;
         var rest = new CampRest(mem, state, spells, random, (c, e) => effects.RemoveEffect(c, e[0], e),
             c => effects.RestoreHitPoints(c, 1, false));
+        // Curse on a module: no PoR program, so the cast runs on the kit's table (DS:37DC) with Curse's own pieces
+        // (FightSpells.Cotab: the castable test, casting level, miscast; the lists CotabSpellLists).
+        var casts = castTable is null ? null : new FightSpells(table, effects, random)
+        {
+            // Curse's casting level, castable test, miscast, routines; SotSB's own through Curse's (FightSpells.Sotsb)
+            Globals = mem.SpellGlobals, Cotab = effects.Cotab || effects.Sotsb, SotsbMemory = mem, // the touch roll's $7F70 / $7F71
+            Gtsf = effects.Gtsf,
+            CotabExperienceRows = game?.Kit?.CotabExperienceRows, // Curse's Restoration (DS:4293)
+            Dkk = effects.Dkk, DkkProgramByte = game?.Kit?.DkkProgramByte, // Death Knights: DS:C150 (FightSpells.DkkE2.cs)
+            Cok = effects.Cok, // CoK: its routine table DS:6E3A (FightSpells.CokTable.cs), as the fight's (FightKit)
+        };
+        var fix = new CampFix(rest, random, (c, n) => effects.RestoreHitPoints(c, n, false)); // Curse's FIX rule (PoR, Curse)
         var camp = new CampContext
         {
             Trade = t,
@@ -2370,16 +2399,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Spells = spells,
             Rest = rest,
             Memory = mem,
-            // Curse on a module: no PoR program, so the cast runs on the kit's table (DS:37DC) with Curse's own pieces
-            // (FightSpells.Cotab: the castable test, casting level, miscast; the lists CotabSpellLists).
-            Cast = castTable is null ? null : new CampCast(new FightSpells(table, effects, random)
-            {
-                // Curse's casting level, castable test, miscast, routines; SotSB's own through Curse's (FightSpells.Sotsb)
-                Globals = mem.SpellGlobals, Cotab = effects.Cotab || effects.Sotsb, SotsbMemory = mem, // the touch roll's $7F70 / $7F71
-                CotabExperienceRows = game?.Kit?.CotabExperienceRows, // Curse's Restoration (DS:4293)
-                Dkk = effects.Dkk, DkkProgramByte = game?.Kit?.DkkProgramByte, // Death Knights: DS:C150 (FightSpells.DkkE2.cs)
-                Cok = effects.Cok, // CoK: its routine table DS:6E3A (FightSpells.CokTable.cs), as the fight's (FightKit)
-            }, t.Party),
+            Cast = casts is null ? null : new CampCast(casts, t.Party),
             Resources = Resources,
             Save = SaveGame,
             Saves = Saves,
@@ -2399,12 +2419,13 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             CotabCast = effects.Cotab, // Curse's Cast tpov_009d:04d5 (s116)
             CotabPics = IsCotab(), // Curse's camp: Order's Amiga Place keys
             MenuCellFirst = effects.Cotab ? MenuCellFirst : null,
-            Care = IsSotsb() ? SotsbCampCare() : effects.Cok ? CokCampCare() : CampCare,
+            Care = IsSotsb() || IsGtsf() ? SotsbCampCare() : effects.Cok ? CokCampCare() : CampCare,
             Sotsb = IsSotsb(),
             Refuse = IsSotsb() ? Refused : null,
             SaveCount = IsSotsb() ? () => Game()?.SotsbCampSaveCount() : null,
             SotsbRandom = IsSotsb() ? n => random((ushort)n) : null, // SotSB's Fix tpov_00e1:2f86 (SotsbCampFix)
-            Fix = new CampFix(rest, random, (c, n) => effects.RestoreHitPoints(c, n, false)), // Curse's FIX rule (PoR, Curse)
+            Fix = fix,
+            GtsfFix = effects.Gtsf && casts is not null ? new GtsfCampFix(fix, effects, casts.CureDiseaseOf) : null, // tpov_00ac:28fd
             DkkRandom = effects.Dkk ? random : null, // Death Knights' FIX tpov_0057:2fd4 (DkkCampFix)
             Features = Features, // the module's campFix and difficulty (step 18c)
         };
@@ -2428,7 +2449,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public string? SaveGame(char letter, byte interfaceState)
     {
         // Curse: its own writer (tpov_00a1:3f5e); the camp (and SAVE ANYWHERE) with DS:4FD3 = 2 as tpov_009d:242b sets it.
-        if (Game() is { Content.Game: var gp } cg && gp == GoldBox.Data.Games.GameProfiles.Cotab)
+        // Gateway's is the same program's.
+        if (Game() is { Content.Game: var gp } cg && gp.CurseProgram)
             return SaveCotab(letter, cg, interfaceState == 0 ? "hall" : "camp", interfaceState == 0 ? null : (byte)2);
         // SotSB: its own writer (tpov_00f8:2fab) with the camp's mode 2 (SaveSotsb).
         if (Game() is { Content.Game: var sp } sg && sp == GoldBox.Data.Games.GameProfiles.Sotsb)
@@ -2482,7 +2504,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             var files = g.SaveCotab(SaveBook.BuildLetter(letter), gameMode);
             var save = SaveBook.Finish(GoldBox.Data.Module.Cotab.CotabEngineSave.FromOriginal(files.Savgam, files.Read,
                 GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), g.Content.LoadBlock,
-                new GoldBox.Data.Module.SourceRef { Container = files.SaveName }), letter);
+                new GoldBox.Data.Module.SourceRef { Container = files.SaveName }, g.Memory.Profile), letter);
             save = GoldBox.Data.Module.SavedHitPoints.Attach(save, g.Memory.Party?.Members); // HP above 255 (the files hold 255)
             BeginSave(letter, kind);
             if (Qol is { } qol)

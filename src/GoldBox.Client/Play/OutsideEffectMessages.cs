@@ -86,7 +86,8 @@ public sealed class OutsideEffectMessages(TextWindow window, Func<PlayerRequest,
             // panel over the area screen is an original bug (original-bugs.md): nothing drawn here.
             case EffectEvent.PanelRedrawn: return true;
             case EffectEvent.Escapes: Message(c, t[CombatMsg.StatusEscapes], true); return true;
-            case EffectEvent.AirClears: BottomLine(t[CombatMsg.HandlerAirClears]); return true;
+            case EffectEvent.AirClears: BottomLine(fx?.EffectText is { } clears ? t.Effect(clears) : t[CombatMsg.HandlerAirClears]); return true;
+            case EffectEvent.PlainLine when fx?.EffectText is { } plain: BottomLine(t.Effect(plain)); return true;
             case EffectEvent.BladesEnd: BottomLine(t[CombatMsg.HandlerBladesEnd]); return true;
             case EffectEvent.AcidDrains: BottomLine(t[CombatMsg.HandlerAcidDrains]); return true;
             case EffectEvent.NeedsGiantStrength: BottomLine(t[CombatMsg.HandlerNeedsGiantStrength]); return true;

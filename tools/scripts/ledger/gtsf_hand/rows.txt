@@ -1,0 +1,103 @@
+# Routines without a Curse partner in pairs.txt, or whose reading needs a word: ADDR|St (W, N)|role|C#|evidence or difference
+root:18f9|N|debug output||
+tpov_00b0:04e8|N|asks for the save disk||
+tpov_013d:0239|N|debug: opcode names||
+tpov_003d:0022|N|wait with a key||
+tpov_0040:0d29|W|starts a script: clears its call stack|EclMemory|Curse's, in a routine of its own
+tpov_0040:0de0|W|LOAD FILES and LOADPIECES|EclProfiles.Gtsf12|overland maps; GtsfScriptTests
+tpov_0040:1569|W|ENCOUNTER MENU: writes the four answers back|EncounterHost|Curse's, in a routine of its own
+tpov_0040:294f|W|compares an item's three name words|EclPartyRules.Gtsf|for FIND ITEM and DESTROY ITEMS
+tpov_0040:3038|W|SPELL: who has it memorised|EclPartyRules.GtsfSpell|0x51 slots
+tpov_0040:33f9|W|PROGRAM 0x12: all in play with full hit points|EclPartyRules.Gtsf|new
+tpov_0040:361f|W|DESTROY ITEMS, by type and name|EclVm.Gtsf|four arguments; new
+tpov_0040:3767|W|ADD EP|EclMemory|says the whole amount and waits
+tpov_0040:3f67|N|sets two callbacks||
+tpov_0044:0076|W|the vault|GtsfVault|new; gtsf-town.md
+tpov_004d:0a97|W|is there any loot|AfterCombat|no loot menu without loot
+tpov_004d:0f55|W|takes one item out of the loot|AfterCombat|list handling
+tpov_005e:0813|W|the command line of a member's turn|FightMenu|Curse's entries; Turn also for a paladin above level 2
+tpov_005e:0b58|W|asks before leaving the fight's line|FightMenu|
+tpov_005e:1255|N|the speed menu (ours: a setting)||
+tpov_0061:0682|W|picks the spell the computer casts|MonsterAi.Gtsf|gtsf-fight.md section 2
+tpov_0061:17d8|W|which missile goes with the weapon|MonsterAi.Gtsf|
+tpov_006a:0ddb|W|a cloud's end: another line under water|EffectHandlers.Clouds.Cotab|
+tpov_006a:1cf1|W|effect without a test||Curse's body
+tpov_006a:2925|W|halves a weapon whose type byte 7 is 0 or 1|EffectHandlers.More|tpov_0064:2260 tests bit 0; the game's types have only 0, 1 and 128 there
+tpov_006a:2d6f|W|the paralysing gaze|EffectHandlers.CotabSpecials|
+tpov_006a:3394|W|fire: 1d6 more|EffectHandlers.Gtsf|new
+tpov_006a:33ba|W|double damage from a weapon by name|EffectHandlers.Gtsf|new
+tpov_006a:3410|W|half damage by the armour hit|EffectHandlers.Gtsf|new
+tpov_006a:348a|W|double damage from a weapon by name|EffectHandlers.Gtsf|new
+tpov_006a:34eb|W|its hit charms|EffectHandlers.Gtsf|new
+tpov_006a:35e8|W|+2 against creature type 3|EffectHandlers.Gtsf|new
+tpov_006a:3658|W|the last of its side gives up below 20 hit points|EffectHandlers.Gtsf|new; counted in $4D03
+tpov_006a:36db|W|its hit brings disease|EffectHandlers.Gtsf|new
+tpov_006a:3769|W|leaving, takes the hammer along|EffectHandlers.Gtsf|new
+tpov_006a:379d|W|wins back a hit point each round|EffectHandlers.Gtsf|new
+tpov_006a:37f8|N|fills the handler table||ids.txt
+tpov_0097:0da9|W|the side a fleeing step leaves the arena by|Fight.GtsfFleeSide|new
+tpov_0097:13d9|W|class level that counts now|TurnUndead|Curse's sum, in a routine of its own
+tpov_0097:45e2|W|the constrictor's hold|EffectHandlers.Gtsf|new
+tpov_0097:4e23|W|the vine's hold|EffectHandlers.Gtsf|new
+tpov_00a3:0247|W|does somebody have this class|DoorRules|as Curse's test inside the door menu
+tpov_00a3:08be|N|debug switch: command line's flag||
+tpov_00ac:1899|N|place of a member in the marching order||
+tpov_00ac:18fd|W|moves a member to a place in the marching order|the camp's Order|screen
+tpov_00ac:1cf3|N|the level (difficulty) menu's screen||the levels are Curse's
+tpov_00ac:1fce|N|Alter menu||ours: the camp's pages
+tpov_00ac:2268|N|camp menu's flags||
+tpov_00ac:231c|N|camp menu's line||
+tpov_00ac:2388|W|FIX: is there anything to heal|GtsfCampFix|gtsf-town.md
+tpov_00ac:250f|W|FIX: heals and rests|GtsfCampFix|gtsf-town.md
+tpov_00b0:06ac|N|copies a picture's mask||
+tpov_00b0:09a0|N|deletes a character's three files||
+tpov_00b0:347a|N|copies a file||
+tpov_00b6:0122|N|start menu: party panel's keys||
+tpov_00b6:026b|N|start menu: pick a member||
+tpov_00b6:0296|W|how many player characters|CotabStartMenu|six at most
+tpov_00b6:02ed|N|start menu: how many lines show||
+tpov_00b6:2ae6|N|Modify: a letter of the name||
+tpov_00b6:5152|W|training|CotabTraining|Curse's and the class limits of 010f:1580
+tpov_00c0:0002|N|pads a text on the left||
+tpov_00c0:0094|N|pads a text on the right||
+tpov_00c7:0000|N|rest: the time editor||
+tpov_00c7:0646|N|rest: the time editor||
+tpov_00c7:0b04|W|FIX: finishes every waiting spell|CampSpells|
+tpov_00cb:0000|W|turns coins into the next higher kind|EclMoney|
+tpov_00cb:03a9|N|asks for a number||
+tpov_00cb:05de|N|asks for a number||
+tpov_00cb:07ed|W|does a player character have any money|EclMoney|
+tpov_00cb:0874|W|how many player characters share|EclMoney|
+tpov_00d3:0a22|N|a scroll line's text||
+tpov_00d3:4988|W|Raise Dead|FightSpells.CotabHigh|also ends poison
+tpov_00d3:5da2|W|the healing potion, 2d4 + 2|FightSpells.CotabHigh|
+tpov_00d3:6989|N|fills the spell table||ids.txt
+tpov_00f4:0176|W|takes off every record of an effect under the lock|EffectHandlers.Gtsf|new
+tpov_00fe:0000|N|party panel||
+tpov_00fe:0ab8|N|party panel: armour class||
+tpov_00fe:0bc3|N|party panel: hit points||
+tpov_00fe:0c63|N|party panel: one line||
+tpov_00fe:0d7b|N|party panel: the effect's word||
+tpov_00fe:1537|N|number to text||
+tpov_00fe:1b94|N|frees an item's record||
+tpov_00fe:3a65|W|bandage the first who is dying|FightMenu.Bandage|Curse's body (tpov_00ed:335f)
+tpov_00fe:3b1c|N|sets two callbacks||
+tpov_010f:1496|W|class level that counts now|EclMemory.CotabSecondClassActive|
+tpov_010f:14e9|N|no caller||
+tpov_010f:1580|W|the class's highest level|CotabTraining|6, 6, 8, 8, 7, 6, 8, 8
+tpov_0123:0000|W|the passage ahead in $4CF6|AreaLoop|new; 0 = no step
+tpov_0123:0049|W|the overland's 11 by 11 tiles|the overland view|new; gtsf-art.md
+tpov_012a:025f|W|steps from one place to another|FightMoves|Curse's
+tpov_012f:0180|N|the fight's palette under water||gtsf-fight.md
+tpov_012f:0d6d|N|marks a square||
+tpov_012f:0d9d|N|marks a square||
+tpov_004d:1969|W|after the fight|AfterCombat|
+tpov_00a3:071a|W|Knock on a door|AreaLoop|the spell waits for the next rest
+tpov_00a3:0905|W|command line of the area|AreaLoop|no Area on the overland; Move and debug keys not carried
+tpov_00c7:08c7|W|a memorised spell is ready|CampSpells|only for a member in play
+tpov_00c7:09b1|W|a scribed spell is ready|CampSpells|only for a member in play
+tpov_00c0:18d2|W|an item's power when readied|CotabItemHandler|kind 0x0E (race) is not carried: no shipped item has it
+tpov_010f:0f14|W|a human changes class|CotabTraining|refused with a line; clears 0x51 slots
+tpov_0067:0022|N|loads the icon and frame files||
+tpov_0067:010f|W|a new game's cells: all 0, the level (difficulty) $4CF4 = 2|EclMemory|gtsf-scripts.md
+tpov_00bd:03ab|W|the ending's pages|GtsfEnding|gtsf-scripts.md; GtsfModuleTests

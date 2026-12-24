@@ -197,13 +197,17 @@ public sealed class AreaLoop : IMapWalk
     /// </summary>
     public static bool Draws3D(EclMemory m) =>
         (m.Profile.AreaLoop.ViewModeDraws3D && m.ViewMode == 1) || m.Read(m.Profile.Cells.ViewFlag) != 0
-        || (m.Profile.AreaLoop.SecondViewFlag is { } second && m.Read(second) != 0); // SotSB $4C38
+        || (m.Profile.AreaLoop.SecondViewFlag is { } second && m.Read(second) != 0) // SotSB $4C38
+        || CotabPictures.TileMap(m); // Gateway draws its overland as a view
 
     /// <summary>
     /// The 3D view is up (<see cref="Draws3D"/>) and a map is in memory. A loaded game always has one: a Load that reads
     /// no map leaves the program's buffer as it was (PorGame.Loaded, view3d.md "No map loaded: the map buffer").
     /// </summary>
-    public bool InView3D => Map is not null && Draws3D(Memory);
+    public bool InView3D => Map is not null && Draws3D(Memory) && !CotabPictures.TileMap(Memory);
+
+    /// <summary>Gateway's overland tiles are up (<see cref="CotabPictures.TileMap"/>) and a map is in memory.</summary>
+    public bool InTileMap => Map is not null && CotabPictures.TileMap(Memory);
 
     public bool SearchOn => (ReadCell(SearchCell) & 1) != 0;
 
@@ -323,6 +327,13 @@ public sealed class AreaLoop : IMapWalk
     public void SetMap(AreaMap map)
     {
         Map = map;
+        if (Ecl.Profiles.EclProfiles.IsGtsf(Memory.Profile))
+        {
+            map.TileFaces = () => CotabPictures.TileMap(Memory);
+            var p = Memory.Position;
+            p.WallAheadRead = () =>
+                Memory.Cells4900[CotabPictures.GtsfWayAheadCell - 0x4B00] = (ushort)map.Passage((sbyte)p.X, (sbyte)p.Y, p.Facing);
+        }
         UpdateBounded();
         MapLoaded?.Invoke(map);
     }
@@ -720,7 +731,7 @@ public sealed class AreaLoop : IMapWalk
                 return;
             case AreaCommand.TurnAround: Turn(Facing.Back(Memory.Position.Facing)); return;
             case AreaCommand.AreaMap:
-                if (AreaMapAllowed)
+                if (AreaMapAllowed && !CotabPictures.TileMap(Memory)) // Gateway tpov_00a3:0905: no A on its overland
                 {
                     ShowAreaMap = !ShowAreaMap;
                     ViewOverBigPicture();
@@ -1040,7 +1051,9 @@ public sealed class AreaLoop : IMapWalk
                 // locked in the map. Original bug, fixed (user, s53): Knock sets both faces as Bash and Pick (0x167D4)
                 a = DoorRules.Knock(party);
                 if (a.Opened)
-                    members[a.Member][DoorMember.SpellSlotsOffset + a.KnockSlot] = 0;
+                    // The session's rest re-memorising, as every other cast; Gateway's own program keeps it too (tpov_00a3:071a: 0x9F)
+                    members[a.Member][DoorMember.SpellSlotsOffset + a.KnockSlot] =
+                        (byte)((Memory.KeepCastSpells ?? Ecl.Profiles.EclProfiles.IsGtsf(Vm.Profile)) ? DoorRules.KnockSpell | 0x80 : 0);
                 break;
         }
         if (a.Opened)

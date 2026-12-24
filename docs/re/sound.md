@@ -2409,3 +2409,17 @@ DQK.CFG word 2 = 3, `sbtype=sbpro1`, `oplmode=opl2`, 48 kHz, recorded from the n
 | 13 a missile | 0.986 | 0.771 | 3 x |
 
 This fixes the words' effects and the decoder as DOSBox-X has it (no real card was heard). Words 3, 5, 10, 12, 14 and 15 were not heard in that fight.
+
+## 17. Gateway to the Savage Frontier DOS v1.2 (P)
+
+- **Effects** `tpov_017b:0000(n)`: digitized samples through DigPak (INT 66h, looked for as "KERN" before the handler, `:012d`), like Pools of
+  Darkness (section 11). Nothing with the sound off (DS:6B4A = 3). The numbers are Curse's (2 cast, 3 damage, 4 effect, 5 body, 6 missile out, 7 hit, 8
+  Lightning Bolt, 9 miss, 10 step, 11 Fireball, 12 missile in; 255, 0 and 1 do nothing). **3 and 6 have no sample and play 9's.** The program waits for
+  the effect before, copies the block into a buffer and plays it at the rate word DS:1794 + 2n. The samples are preloaded into DS:A1E4 + 6n.
+- **ZOUNDS.DAX** blocks 2, 4, 5, 7-12: block n is effect n (Pools: n - 1). Rates: 4000, 7075, 9000, 8200, 8000, 8101, 8107, 7546, 7075 Hz.
+- **Music** `tpov_0160:0027(song)`: MUSIC.DAX block 0 is Pools' driver, block 1 the only song. `tpov_003d` starts it before the title's third page and
+  stops it (`:01a9`) at the end; the last page stays up until the song has ended (`:01ea`) or a key. No effect ends it.
+- **Script**: CALL $B200 plays $03DE below 0x80 as an effect, else as a song. No shipped script calls it.
+- **Engine**: `GtsfSoundUnit`, `GtsfSound` (the module's `audio/dos/podSound.json` with a `rate` for each effect), `GtsfClientSound`. The samples play clean
+  on every sound setting; the song plays on the setting's device. A sample's 8SVX header, a click in the original, is left out as for Pools.
+- The Amiga's sounds (`Sounds.glb`) are not imported.

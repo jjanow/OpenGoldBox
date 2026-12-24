@@ -93,7 +93,7 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// <summary>SotSB's learn table DS:5851 (<see cref="SotsbSpellLists.LearnDsOffset"/>), null = not carried.</summary>
     public IReadOnlyList<byte>? SotsbLearn { get; init; }
 
-    private int Level(int spell) => Table[spell & 0x7F].Level;
+    internal int Level(int spell) => Table[spell & 0x7F].Level;
 
     /// <summary>
     /// The memorised slots the routines walk: PoR 21 (record 0x17), Curse 84 (record 0x1E; <c>tpov_009d:0032</c>,
@@ -383,6 +383,10 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
 
     // ---- Spell lists (the list builder behind 0x2390x; menu types 0, 1, 3, 5, 6) ---------------------------------
 
+    /// <summary>Gateway: its own identification of scrolls (<see cref="CotabSpellLists.Identifies"/>), and a member out of
+    /// play finishes no pending spell.</summary>
+    public bool Gtsf { get; init; }
+
     public enum ListKind { InMemory = 0, SpellBook = 1, OnScrolls = 3, ToMemorise = 5, ToScribe = 6 }
 
     /// <summary>
@@ -433,7 +437,7 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
                     if (!Readable(it))
                         continue;
                     if (CotabCastable is not null
-                            ? CotabSpellLists.Identifies(c, itemSlot?.Invoke(it) ?? 0)
+                            ? CotabSpellLists.Identifies(c, itemSlot?.Invoke(it) ?? 0, Gtsf)
                             : c.HasEffect(0x10) || ((sbyte)c[ClericLevel] > 0 && itemSlot?.Invoke(it) == 12))
                         it[Hidden] = 0;
                     if (it[Hidden] != 0)
@@ -471,10 +475,10 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// scroll still hidden lists nothing; else each non-zero byte 0x3C–0x3E in order, through the row routine 0x272A5
     /// (level and name of the byte AND 0x7F, a byte above 0x7F marked pending), with the level headings.
     /// </summary>
-    public static List<CampSpellRow> ScrollList(SpellTable table, EclCharacter c, byte[] scroll, int slot, bool cotab = false)
+    public static List<CampSpellRow> ScrollList(SpellTable table, EclCharacter c, byte[] scroll, int slot, bool cotab = false, bool gtsf = false)
     {
         // Curse (tpov_00c2:0a74 mode 2 → :0912(0) on DS:72B6): the same rows through :03ed, its own identification.
-        if (cotab ? CotabSpellLists.Identifies(c, slot) : c.HasEffect(0x10) || ((sbyte)c[ClericLevel] > 0 && slot == 12))
+        if (cotab ? CotabSpellLists.Identifies(c, slot, gtsf) : c.HasEffect(0x10) || ((sbyte)c[ClericLevel] > 0 && slot == 12))
             scroll[Hidden] = 0;
         var rows = new List<(int Spell, bool Pending, byte[]? Scroll)>();
         if (scroll[Hidden] == 0)
@@ -508,7 +512,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     public int FinishMemorise(EclCharacter c, ref bool done, Action<EclCharacter, int> finished)
     {
         // Curse tpov_00b6:0960: 0..0x53; DKoK tpov_009a:09b9: nothing without a caster part or out of play
-        int n = IsDkk(c) && (!DkkRecord.HasCaster(c.Record) || c[InPlay] == 0) ? 0 : SlotCount(c);
+        // Gateway tpov_00c7:08c7: nothing out of play
+        int n = Gtsf && c[InPlay] == 0 || IsDkk(c) && (!DkkRecord.HasCaster(c.Record) || c[InPlay] == 0) ? 0 : SlotCount(c);
         for (int i = 0; i < n; i++)
         {
             byte s = c[Memorised + i];
@@ -544,6 +549,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
             return FinishScribeSotsb(c, ref done, finished, asProgram);
         if (IsDkk(c) && !DkkRecord.HasCaster(c.Record))
             return 0; // DKoK tpov_009a:0aa3: nobody without a caster part learns a spell
+        if (Gtsf && c[InPlay] == 0)
+            return 0; // Gateway tpov_00c7:09b1
         var items = c.Items.ToList();
         bool dropped = false;
         foreach (var it in items)

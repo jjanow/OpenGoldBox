@@ -12,13 +12,13 @@ public static class PorArtCodec
 {
     /// <summary>Writes block <paramref name="id"/> of DAX file <paramref name="name"/> (no extension) under
     /// <paramref name="moduleRoot"/>; returns true when it was written as a picture.</summary>
-    public static bool Write(string moduleRoot, string variant, string name, int id, byte[] block, bool tryPicture)
+    public static bool Write(string moduleRoot, string variant, string name, int id, byte[] block, bool tryPicture, bool planes = false)
     {
         var (container, bank) = ArtDocument.SplitName(name);
         var rel = ArtDocument.PathOf(variant, container, bank, id);
         string Out(string r) => Path.Combine(moduleRoot, r.Replace('/', Path.DirectorySeparatorChar));
         var source = new SourceRef { Container = name + ".DAX", Block = id };
-        if (tryPicture && TryFrames(block) is { } pic)
+        if (tryPicture && TryFrames(block, planes) is { } pic)
         {
             var (frames, animation) = pic;
             var doc = new ArtDocument
@@ -27,10 +27,13 @@ public static class PorArtCodec
                 Frames = [.. frames.Select(f => new ArtFrame
                 {
                     Width = f.Width, Height = f.Height, Items = f.Items.Count, X = f.X, Y = f.Y,
-                    Delay = animation ? f.Delay : null, Cga = f.Cga,
+                    Delay = animation ? f.Delay : null, Cga = f.Flag is null ? f.Cga : null,
+                    PlaneFlag = f.Flag, PlaneMaps = f.Maps,
                 })],
                 Source = source,
             };
+            // A five-plane picture's own colours follow the sixteen EGA ones; an animation's later frames (XOR deltas) take the first's.
+            byte[] palette = frames.Select(f => f.OwnColours).FirstOrDefault(c => c is not null) is { } own ? [.. IndexedPng.EgaPalette, .. own] : IndexedPng.EgaPalette;
             for (int i = 0; i < frames.Count; i++)
             {
                 var f = frames[i];
@@ -38,8 +41,7 @@ public static class PorArtCodec
                     continue;
                 var png = Out(FramePath(rel, animation, i));
                 Directory.CreateDirectory(Path.GetDirectoryName(png)!);
-                File.WriteAllBytes(png, IndexedPng.Encode(f.Width, f.Height * f.Items.Count, [.. f.Items.SelectMany(x => x)],
-                    IndexedPng.EgaPalette));
+                File.WriteAllBytes(png, IndexedPng.Encode(f.Width, f.Height * f.Items.Count, [.. f.Items.SelectMany(x => x)], palette));
             }
             ModuleJson.Write(Out(rel + ".json"), doc);
             return true;
@@ -53,12 +55,12 @@ public static class PorArtCodec
         animation ? $"{rel}/{frame.ToString(System.Globalization.CultureInfo.InvariantCulture)}.png" : rel + ".png";
 
     /// <summary>The block's frames when it decodes as a picture or animation that encodes back to the same bytes.</summary>
-    private static (IReadOnlyList<DaxPicture> Frames, bool Animation)? TryFrames(byte[] block)
+    private static (IReadOnlyList<DaxPicture> Frames, bool Animation)? TryFrames(byte[] block, bool planes)
     {
         try
         {
-            bool anim = DaxPicture.IsAnimation(block);
-            var frames = DaxPicture.DecodeFrames(block);
+            bool anim = !planes && DaxPicture.IsAnimation(block);
+            var frames = planes ? DaxPicture.DecodePlaneFrames(block, out anim) : DaxPicture.DecodeFrames(block);
             var back = anim ? DaxPicture.EncodeAnimation(frames) : frames[0].Encode();
             return back.AsSpan().SequenceEqual(block) ? (frames, anim) : null;
         }
@@ -92,7 +94,7 @@ public static class PorArtCodec
             else
                 for (int k = 0; k < f.Items; k++)
                     items.Add(new byte[f.Width * f.Height]);
-            list.Add(DaxPicture.Create(f.Width, f.Height, f.X, f.Y, items, f.Cga, f.Delay));
+            list.Add(DaxPicture.Create(f.Width, f.Height, f.X, f.Y, items, f.Cga, f.Delay, (byte?)f.PlaneFlag, f.PlaneMaps));
         }
         return list;
     }

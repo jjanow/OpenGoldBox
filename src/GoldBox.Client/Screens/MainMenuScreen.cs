@@ -9,7 +9,7 @@ namespace GoldBox.Client.Screens;
 /// <summary>
 /// The Client's first screen (backlog step 17, s168; not a screen of the original): the game library. A line per game
 /// with its state at the right (ready, not set up, folder missing; the whole state with the Amiga art and the folder is in the
-/// explanation; until s239 it had a line of its own, too many with seven games), then ADD A GAME, CHARACTER MANAGER, OPTIONS and QUIT. A ready game's row
+/// explanation; until s239 it had a line of its own, too many with seven games or more), then ADD A GAME, CHARACTER MANAGER, OPTIONS and QUIT. A ready game's row
 /// hands its id to <c>play</c> (the Client starts again into that game, which runs its own introduction and party menu
 /// as before). ADD A GAME opens the folder picker and scans the chosen folder and the folders under it
 /// (<see cref="GameLibraryScan"/>), then shows what it found; it opens by itself when no game is set up. A game row
@@ -34,8 +34,8 @@ public sealed class MainMenuScreen : IScreen
     internal static (int Row, int Rows) NoteFor(int games) =>
         Math.Max(18, FirstRow + games + 6) is var row ? (row, 24 - row) : default;
 
-    /// <summary>The column of a game's state word: past the longest title (27 letters from column 3), seven letters to the frame.</summary>
-    internal const int StateColumn = 31;
+    /// <summary>The column of a game's state word: past the longest title (Gateway's 30 letters from column 3), five letters to the frame.</summary>
+    internal const int StateColumn = 34;
 
     /// <summary>This menu's note.</summary>
     internal int NoteRow { get; }
@@ -195,7 +195,7 @@ public sealed class MainMenuScreen : IScreen
 
     /// <summary>A game's state in one word, at the right of its row.</summary>
     internal string StateWord(string id) => State(id) is var s && s.StartsWith("READY", StringComparison.Ordinal) ? "READY"
-        : s.StartsWith("FOLDER", StringComparison.Ordinal) ? "MISSING" : "NOT SET";
+        : s.StartsWith("FOLDER", StringComparison.Ordinal) ? "GONE" : "UNSET";
 
     /// <summary>A game's whole state (in its explanation).</summary>
     internal string State(string id)
@@ -388,7 +388,7 @@ public sealed class MainMenuScreen : IScreen
         }
         if (!ReferenceEquals(picture, _titleShown))
         {
-            _titleBase = _titleRun(MenuTitles.Dimmed(picture.PaletteRgb));
+            _titleBase = _titleRun(MenuTitles.Dimmed(picture.AllRgb));
             _titleShown = picture;
         }
         TitleScreen.Paint(f, picture, _titleBase);

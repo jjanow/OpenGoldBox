@@ -140,10 +140,7 @@ public sealed class CotabVenues
                 effects.RemoveEffect(c, 0x21);
                 break;
             case Cure.Disease: // :0322: DS:6FB6 = 1, the six removed, DS:6FB6 = 0
-                effects.Cells.Lock = 1;
-                foreach (var d in Diseases)
-                    effects.RemoveEffect(c, d);
-                effects.Cells.Lock = 0;
+                CureDiseases(c, locked: true);
                 break;
             case Cure.CureLight: // :043b(1..3): 1d8, 2d8 + 1, 3d8 + 3 through tpov_00e3:1381, then 23d5(member, n, 0)
                 effects.CotabRestoreHitPoints(c, Dice(8, 1), false);
@@ -194,12 +191,7 @@ public sealed class CotabVenues
             if (Applies(Cure.Blindness, c))
                 effects.RemoveEffect(c, 0x21);
             if (Applies(Cure.Disease, c))
-            {
-                effects.Cells.Lock = 1;
-                foreach (var d in Diseases)
-                    effects.RemoveEffect(c, d);
-                effects.Cells.Lock = 0;
-            }
+                CureDiseases(c, locked: true);
             if (Applies(Cure.Poison, c))
                 CurePoison(c);
             if (Applies(Cure.RaiseDead, c))
@@ -257,6 +249,21 @@ public sealed class CotabVenues
         return sum;
     }
 
+    /// <summary>The six diseases go. <b>Original bug, fixed (s244):</b> the points of Strength effect 0x2B took stayed away; they
+    /// come back, as with the spell.</summary>
+    private void CureDiseases(EclCharacter c, bool locked)
+    {
+        bool weak = EffectHandlers.FindEffect(c, 0x2B) is not null;
+        if (locked)
+            effects.Cells.Lock = 1;
+        foreach (var d in Diseases)
+            effects.RemoveEffect(c, d);
+        if (locked)
+            effects.Cells.Lock = 0;
+        if (weak && !AsProgram)
+            effects.CotabRecalculate(0, c);
+    }
+
     /// <summary>
     /// Heal (<c>:043b(4)</c>, new in Curse): the amount max HP − HP − 1d4 (a byte) through 23d5 with flag 0; then
     /// blindness 0x21, the six diseases and feeblemind 0x44 removed, and Intelligence and Wisdom recalculated
@@ -272,12 +279,7 @@ public sealed class CotabVenues
         int amount = c.HpMax - c.Hp - d;
         effects.CotabRestoreHitPoints(c, AsProgram ? (byte)amount : Math.Max(0, amount), false);
         effects.RemoveEffect(c, 0x21);
-        if (!AsProgram)
-            effects.Cells.Lock = 1;
-        foreach (var x in Diseases)
-            effects.RemoveEffect(c, x);
-        if (!AsProgram)
-            effects.Cells.Lock = 0;
+        CureDiseases(c, locked: !AsProgram);
         effects.RemoveEffect(c, 0x44);
         effects.CotabRecalculate(1, c);
         effects.CotabRecalculate(2, c);
@@ -290,6 +292,20 @@ public sealed class CotabVenues
     /// each removal (<see cref="TempleRules.CurePoison"/>).
     /// </summary>
     private void CurePoison(EclCharacter c)
+    {
+        // Gateway (tpov_004a:0922): who died of the poison lives again with 1 hit point. The program puts anybody back on
+        // their feet here, the stoned and the dead of other causes too (original bug, fixed: only with the poison)
+        bool revives = effects.Gtsf && EffectHandlers.FindEffect(c, 0x37) is not null && c.Record[Status] is not (7 or 8);
+        CurePoisonEffects(c);
+        if (!revives)
+            return;
+        if (c.Hp == 0)
+            c.Hp = 1;
+        c.Record[InPlay] = 1;
+        c.Record[Status] = 0;
+    }
+
+    private void CurePoisonEffects(EclCharacter c)
     {
         if (!AsProgram)
         {
@@ -312,6 +328,10 @@ public sealed class CotabVenues
     private void RaiseDead(EclCharacter c)
     {
         var r = c.Record;
+        // Gateway (tpov_004a:063b): the poisons go too, and who died of one keeps the point of Constitution
+        bool poisoned = effects.Gtsf && EffectHandlers.FindEffect(c, 0x37) is not null;
+        if (effects.Gtsf)
+            CurePoisonEffects(c);
         effects.Cells.Lock = 1;
         effects.RemoveEffect(c, 0x20);
         effects.RemoveEffect(c, 0x37);
@@ -319,6 +339,8 @@ public sealed class CotabVenues
         c.Hp = 1;
         r[Status] = 0;
         r[InPlay] = 1;
+        if (poisoned)
+            return;
         byte oldCon = r[Con];
         if (r[Con] != 0)
             r[Con]--;
@@ -390,7 +412,7 @@ public sealed class CotabVenues
         if (item is null)
             return;
         item[ItemReadied] = 0;
-        if (item[ItemKind] > 0x7F)
+        if (item[ItemKind] > 0x7F && !effects.GtsfScroll(item))
         {
             effects.RemoveEffect(c, item[ItemPower]); // tpov_0064:26d3, removed
             for (int a = 0; a <= 5; a++)

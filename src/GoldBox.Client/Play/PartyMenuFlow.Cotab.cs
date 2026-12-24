@@ -35,6 +35,9 @@ public sealed class CotabMenuHooks
     /// (<see cref="CotabTitle.TimeOut"/>: at start-up and after a demo run); null: none.</summary>
     public TimeSpan? TitleTimeOut { get; init; }
 
+    /// <summary>The game is Gateway to the Savage Frontier (Curse's menu with its own texts and rules).</summary>
+    public bool Gtsf { get; init; }
+
     /// <summary>The running game when the menu is the training hall (PROGRAM 0); null at the start menu.</summary>
     public PorGame? Hall { get; set; }
 
@@ -323,7 +326,7 @@ public sealed partial class PartyMenuFlow
         return true;
     }
 
-    private const string NeedsProgram = "NEEDS CURSE'S PROGRAM: START WITH --cotab DIR";
+    private string NeedsProgram => Cotab?.Gtsf == true ? "NEEDS THE GAME'S TABLES: IMPORT IT AGAIN" : "NEEDS CURSE'S PROGRAM: START WITH --cotab DIR";
 
     /// <summary>
     /// Create (<c>tpov_00a7:0752</c>, <see cref="GoldBox.Characters.CotabCharacterCreation"/>): race, gender, class,
@@ -391,7 +394,7 @@ public sealed partial class PartyMenuFlow
             _notice = CotabEntry(CotabMenuEntry.Modify).Split(' ')[0] + " " + NeedsProgram;
             return;
         }
-        if (!GoldBox.Characters.CotabModify.Allowed(c.Record))
+        if (!GoldBox.Characters.CotabModify.Allowed(c.Record, ds))
         {
             _notice = c.NameInText + (CT("CantModify") ?? texts.CantModify(""));
             return;
@@ -444,7 +447,7 @@ public sealed partial class PartyMenuFlow
         void Say(string text, byte colour, byte ground = 0)
         {
             if (Trainer() is { } h)
-                HallScreens.Message(h, text, colour, ground, cotab: true);
+                HallScreens.Message(h, text, colour, ground, cotab: true, atLeast: ShellTiming.ShellNote);
             else
                 _notice = text;
         }
@@ -493,7 +496,7 @@ public sealed partial class PartyMenuFlow
                 GoldBox.Characters.CotabTraining.Refusal.WrongHall => "Hall.WrongClass",
                 _ => "Hall.NotEnoughXp",
             };
-            HallScreens.Message(h, HT(key), 14);
+            HallScreens.Message(h, HT(key), 14, atLeast: ShellTiming.ShellNote);
             return;
         }
         string name = c.NameInText.ToUpperInvariant();
@@ -515,7 +518,7 @@ public sealed partial class PartyMenuFlow
         {
             if (!h.YesNo(HT("Hall.WishToTrain").ToUpperInvariant()))
                 return;
-            HallScreens.Message(h, HT("Hall.Congratulations"), 10);
+            HallScreens.Message(h, HT("Hall.Congratulations"), 10, atLeast: ShellTiming.ShellNote);
         }
         finally
         {
@@ -542,7 +545,7 @@ public sealed partial class PartyMenuFlow
         for (int i = 0; i < bytes.Length; i++)
             bytes[i] = ds.At(GoldBox.Characters.CotabProgram.Spells + 16 + i);
         var table = SpellTable.FromBytes(bytes, 100);
-        var rows = CotabSpellLists.Build(4, c, table, id => FightSpells.CotabCanCast(table[id].CastClass, c, false));
+        var rows = CotabSpellLists.Build(4, c, table, id => FightSpells.CotabCanCast(table[id].CastClass, c, false, ds.IsGateway));
         return rows.Select(r => r.Spell).Order().SequenceEqual(list.Order()) ? rows : null;
     }
 

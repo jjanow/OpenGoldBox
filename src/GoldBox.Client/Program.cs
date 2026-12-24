@@ -63,7 +63,7 @@ if (options.ModuleDirectory is null)
         gameDir = Path.GetFullPath(given);
         if (Directory.Exists(gameDir) && GameDetector.Detect(gameDir).Game is { Importable: false } notYet && !options.Unplayable)
         {
-            // A game the engine knows but cannot host yet (none since the Dark Queen, s239): refused, not taken as PoR's.
+            // A game the engine knows but cannot host yet (none now): refused, not taken as PoR's.
             Console.Error.WriteLine($"{gameDir} is {notYet.Title}: this version cannot play it yet");
             return 1;
         }
@@ -107,6 +107,8 @@ bool showMainMenu = options.ModuleDirectory is null && gameDir is null;
 // Curse of the Azure Bonds' DOS folder is taken as Pool of Radiance's is: imported into the cache (PorModuleCache).
 bool gameFolderIsCotab = options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir)
     && PorModuleCache.IsCotab(gameDir);
+bool gameFolderIsGtsf = options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir)
+    && GoldBox.Data.Games.GameDetector.Detect(gameDir).Game == GameProfiles.Gtsf;
 // Secret of the Silver Blades' folder: imported into the cache as Curse's (PorModuleCache, sotsb-); playable since s157
 // (GameModule.Playable). The folder also gives the
 // recalculations their data segment (SotsbProgram.RecalcFor: a module does not carry it).
@@ -167,6 +169,10 @@ else
             Console.Error.WriteLine($"Amiga folder {amigaDir}: {why}: DOS art and sound only");
             amigaDir = null;
         }
+    }
+    else if (gameFolderIsGtsf)
+    {
+        amigaDir = null; // its Amiga disks are not read (docs/re/gtsf-art.md)
     }
     else if (gameFolderIsCotab)
     {
@@ -350,16 +356,18 @@ else
         runner.Answered = player.MenuEnded; // every program menu clears VM $4AFF at its end (0x2CFAD)
         runner.Asking = player.MenuAsked;   // and draws the loaded picture on every pass while it is set (0x2CDD6)
         // Sound (docs/re/sound.md): the program's driver data from the content, on the device the setting names.
-        audio = ClientAudio.Open(content.Sound(), ClientAudio.Parse(settings.Sound), content.AmigaSound(), content.CotabAmigaSound(),
+        audio = content.Game == GameProfiles.Gtsf ? ClientAudio.OpenPod(ClientAudio.Parse(settings.Sound))
+            : ClientAudio.Open(content.Sound(), ClientAudio.Parse(settings.Sound), content.AmigaSound(), content.CotabAmigaSound(),
             content.SotsbAmigaSound(),
             cokAmiga: rate => content.CokAmigaSound() is { } c ? new GoldBox.Core.Sound.CokAmigaSound(c, rate)
                 : content.Game == GameProfiles.Dkk && GoldBox.Data.Module.Dkk.DkkAmigaSoundImport.FromModule(content.Origin) is { } dk
                     ? new GoldBox.Core.Sound.DkkAmigaSound(dk, rate) : null);
-        Console.Error.WriteLine($"sound: {audio?.Device?.ToString().ToLowerInvariant() ?? "off"}");
+        Console.Error.WriteLine($"sound: {(audio?.Device ?? audio?.PodDevice)?.ToString().ToLowerInvariant() ?? "off"}");
         if (audio is not null)
         {
             // Champions: every sound through one place, as its sound unit's command numbers (sound.md section 13.7).
-            player.Sound = content.Game == GameProfiles.Dkk // music and effects in turn (sound.md section 15)
+            player.Sound = content.Game == GameProfiles.Gtsf ? new GtsfClientSound(audio, content.Origin)
+                : content.Game == GameProfiles.Dkk // music and effects in turn (sound.md section 15)
                 ? new DkkClientSound(audio, song => GoldBox.Data.Module.Dkk.DkkSound.Song(content.Origin, song))
                 : family is CokModule ? new CokClientSound(audio, content.CokMusic) : audio;
             if (content.CotabAmigaSound() is not null)
@@ -602,12 +610,14 @@ IScreen CharactersScreenFor(IScreenHost host, (byte[] Ds, GoldBox.Core.Game.Sots
         CotabCheck = CotabProgram() is { } cp ? new GoldBox.Characters.CotabRulesCheck(cp) : null,
         CokCheck = CokRulesCheck,
         DkkCheck = DkkRulesCheck,
+        GtsfCheck = GatewayRulesCheck,
         SotsbCheck = () => RulesOn(GameProfiles.Sotsb, GoldBox.Characters.SotsbCharacterCodec.FormatId, d => new GoldBox.Data.Games.SotsbGameDirectory(d), GoldBox.Characters.SotsbRulesCheck.For),
         PodCheck = () => RulesOn(GameProfiles.Pod, GoldBox.Characters.PodCharacterCodec.FormatId, d => new GoldBox.Data.Games.PodGameDirectory(d), GoldBox.Characters.PodRulesCheck.For),
         CokNames = player.Resources.CokItemNames && module?.Content.Game != GameProfiles.Dkk,
         DkkNames = module?.Content.Game == GameProfiles.Dkk,
         NamesFormat = module?.Content.Game is not { } running ? null
             : running == GameProfiles.Cotab ? GoldBox.Characters.CotabCharacterCodec.FormatId
+            : running == GameProfiles.Gtsf ? GoldBox.Characters.GtsfCharacterCodec.FormatId
             : running == GameProfiles.Sotsb ? GoldBox.Characters.SotsbCharacterCodec.FormatId
             : running == GameProfiles.Pod ? GoldBox.Characters.PodCharacterCodec.FormatId : null,
         GameSaves = [.. ModuleShell.All.Select(s => s.SavesFolder(ClientSettings.SavesFolder))],
@@ -626,6 +636,8 @@ Dictionary<string, string> GameFolders()
         d[GoldBox.Characters.PorCharacterCodec.FormatId] = por;
     if (CotabFolder() is { } cotab)
         d[GoldBox.Characters.CotabCharacterCodec.FormatId] = cotab;
+    if (GatewayFolder() is { } gateway)
+        d[GoldBox.Characters.GtsfCharacterCodec.FormatId] = gateway;
     string? cok = shell.Game == GameProfiles.Cok && options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) ? gameDir
         : settings.ReadyFolder(GameProfiles.Cok.Id);
     if (cok is not null)
@@ -705,6 +717,21 @@ GoldBox.Core.Game.PodSotsbRecalcs? PodRecalcs()
     {
         var game = new GoldBox.Data.Games.SotsbGameDirectory(dir);
         return GoldBox.Data.Sotsb.SotsbProgram.Open(game) is { } p ? (p.Program.Ds.ToArray(), GoldBox.Data.Sotsb.SotsbProgram.RecalcFor(game)) : null;
+    }
+    catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException)
+    {
+        return null;
+    }
+}
+// Gateway's folder: this run's when it is Gateway's, else the library's.
+string? GatewayFolder() => gameFolderIsGtsf ? gameDir : settings.ReadyFolder(GameProfiles.Gtsf.Id);
+GoldBox.Characters.IRulesCheck? GatewayRulesCheck()
+{
+    try
+    {
+        return GatewayFolder() is { } d
+            && GoldBox.Characters.CotabProgram.FromContent(new GoldBox.Data.Games.GtsfGameDirectory(d)) is { } p
+            ? new GoldBox.Characters.CotabRulesCheck(p) : null;
     }
     catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException)
     {

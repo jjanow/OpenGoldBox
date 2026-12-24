@@ -146,7 +146,7 @@ public sealed partial class ClientPlayer
     /// </summary>
     public GoldBox.Data.Module.EngineSaveDocument? CotabSnapshot(char slot)
     {
-        if (Game() is not { } g || g.Content.Game != GoldBox.Data.Games.GameProfiles.Cotab || g.Memory.Party is null)
+        if (Game() is not { } g || !g.Content.Game.CurseProgram || g.Memory.Party is null)
             return null;
         var mem = g.Memory;
         ushort speed = mem.Read(0x4BFC), flags = mem.Read(0x4BFF), disk = mem.Read(0x7F12);
@@ -155,7 +155,7 @@ public sealed partial class ClientPlayer
             var files = g.SaveCotab(SaveBook.BuildLetter(slot), 2);
             return GoldBox.Data.Module.SavedHitPoints.Attach(GoldBox.Data.Module.Cotab.CotabEngineSave.FromOriginal(files.Savgam,
                 files.Read, GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), g.Content.LoadBlock,
-                new GoldBox.Data.Module.SourceRef { Container = files.SaveName }), g.Memory.Party.Members);
+                new GoldBox.Data.Module.SourceRef { Container = files.SaveName }, mem.Profile), g.Memory.Party.Members);
         }
         finally
         {

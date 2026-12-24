@@ -242,6 +242,10 @@ public interface IEclHost
     /// hold; read s173 in sotsb13). No key is asked. Display only.
     /// </summary>
     void ExperienceMessage(string? memberName) { }
+
+    /// <summary>Gateway's ADDEP line (<c>tpov_0040:3767</c>), which names the amount too: the operand, before it is divided by
+    /// the classes.</summary>
+    void ExperienceMessage(string? memberName, int amount) => ExperienceMessage(memberName);
     // ---- PoD (docs/re/pod-ecl.md section 3; defaults keep the other games' hosts working) ---------------------------------
     /// <summary>PoD WAITKEY (0x1D, <c>tpov_0040:1641</c>) and JOURNAL's tail: the one-item "Press button or enter" menu.</summary>
     void WaitKey() { }

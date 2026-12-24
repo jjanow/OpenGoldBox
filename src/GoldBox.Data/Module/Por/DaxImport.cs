@@ -203,7 +203,7 @@ internal sealed class DaxImport
             foreach (var e in dax.Entries)
                 if (!seen.Add(e.Id))
                     Report.Notes.Add($"{file} lists block {e.Id} twice: the first kept");
-                else if (PorArtCodec.Write(OutDir, "dos", name, e.Id, dax.Decode(e), tryPicture: !data))
+                else if (PorArtCodec.Write(OutDir, "dos", name, e.Id, dax.Decode(e), tryPicture: !data, planes: Game.Game == GameProfiles.Gtsf))
                     Report.Pictures++;
                 else
                     Report.ArtData++;

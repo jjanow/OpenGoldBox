@@ -285,7 +285,7 @@ for ECL games (PoR: 0–29) and the area number for FRUA (1–40).
 ```
 
 - `views`: the views the area's script switches between: `3d` (grid maps), `overland-tiles` (PoR's wilderness: a tile
-  table plus special locations), `overland-picture` (DQK: a big picture plus script logic, no grid); empty for a
+  table plus special locations; Gateway's six overland maps, script 21), `overland-picture` (DQK: a big picture plus script logic, no grid); empty for a
   script with no view of its own (PoR 19, the silver dragon lair). A list, not one value: PoR's wilderness scripts
   25–27 are both 3D lairs and the overland (`$49E6`), and 8 and 11 load map 0.
 - `name`, `mapNames` and `overland.name` are optional: what the save list calls the place (`saves-qol.md` "Area
@@ -697,7 +697,7 @@ ints (unsigned or signed bytes as the program reads them, words, signed dwords);
 | DQK (`dqk-1.1`, s234) | spells 27E9 (22 × id), experience 0852 (row × 0x4C) and increments 028C, THAC0 6359 (× 22), saves 13CC (× 0x6E), thief 641C / 64B4 / 64BF (one row and cell before the C tables), `slotGains` 0B8C + 0x105 × table, creation 0328 (29 × race), turning 5A5F, AI steps 5DB4 (6 × row) | 127 spells (six fields are words in the program); seven classes, the knight 1; `slotGains` are whole counts for levels 1–29 × 9, `class` = experience row, `dsOffset` its slot table; creation ids are words; AI rows and attempts from 0; `rules/recalc.json` carries the other tables (docs/re/dqk-program-tables.md) |
 | `rules/recalc.json` (SotSB, s156) | the program's bytes 44AD..5A2D the record recalculations can reach (`SotsbRecalc.ReachStart` / `ReachEnd`) | runs (`dsOffset`, hex `bytes`) of the cells no other rules file or the class bits DS:4C92 own: what a level, race or ability outside a table reads (the tables stay in `levelStats.json` / `spells.json`). `SotsbRecalcRules` rebuilds the segment from these files and `records/itemTypes.json` (class bits, table at DS:7524); without the file those cells read 0. PoD (`pod-1.10`, s176): the cells DS:652A..7CDE + the ITEMS tail past DS:94D6 + 0x800 (`PodRecalcRules`); a PoD kit built from a module (`PodFight.Kit(GameModule)`, `PodGame.Kit`) runs its recalculation on that rebuilt segment (s185). Schema `rules-recalc.schema.json` |
 | `rules/recalc.json` (CoK, `cok-1.2`, s227) | the program's bytes at DS:0B6E..0B89, 0F5A..12E2, 2010..2018, 31B3..47FF and the ITEMS tail 6086..6885 | the same runs: what the recalculation, Train, K, Create and Modify read that no other rules file or the class bits DS:38EA own (hit dice, knight minimums, names, Modify's keypad keys, creation's limits, learn rows). `CokRecalcRules` rebuilds the segment; without the file (a module imported before s227) those screens need the game folder |
-| `rules/startMenu.json` (SotSB only, s156) | the program's bytes the start menu's routines (Create, Modify, Train, H, the Curse import) read outside 44AD..5A2D | runs (`table`, `dsOffset`, hex `bytes`): the hit dice DS:09B0 / 09B7, the class, race, alignment and gender names DS:0B8B..0E5F, Modify's keypad keys DS:341E. `SotsbStartMenuRules` writes them over the recalculations' rebuilt segment; without the file those entries refuse. Schema `rules-start-menu.schema.json` |
+| `rules/startMenu.json` (SotSB, s156; Gateway, s244) | the program's bytes the start menu's routines (Create, Modify, Train, H, the Curse import) read outside 44AD..5A2D | runs (`table`, `dsOffset`, hex `bytes`): the hit dice DS:09B0 / 09B7, the class, race, alignment and gender names DS:0B8B..0E5F, Modify's keypad keys DS:341E. `SotsbStartMenuRules` writes them over the recalculations' rebuilt segment; without the file those entries refuse. Schema `rules-start-menu.schema.json` |
 | `rules/turnUndead.json` | 0447 (10 × row + column); PoD 09FB (11 × row + level) | rows 1..10 × columns 1..10, signed; PoD (`pod-1.10`, s185, optional): rows 1..13 × levels 0..10 (the creature's +0x13A row × 11 + the turning level, `tpov_00a1:11ef`; the profile's `TurnUndeadStride` / `TurnUndeadLastRow` / `TurnUndeadFirstColumn` / `TurnUndeadColumns`) |
 | `rules/aiSteps.json` | 02AE (5 × row + attempt) | rows 1..6 × attempts 1..5 |
 | `rules/randomItems.json` | 0970 (2 × (n + field)) | the 19 entries n = 1 + 8k, eight words each (item-format.md) |
@@ -848,7 +848,7 @@ module; `a.json` … `j.json` in the Client's save folder).
   `SAVGAMX.DAT` (from earlier Clients), then the content's `x.json` and `SAVGAMX.DAT` (a module has only the
   first). `--save FILE` takes either form. The Load menu's highlight counts both forms as slots.
 - **Tools**: `goldbox-import save-export SAVE.json OUTDIR [SLOT]` writes the original files for the DOS game.
-  `goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json` converts an original save for a module. Both take all seven
+  `goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json` converts an original save for a module. Both take all eight
   games; a 5,469-byte file is Silver Blades' or Champions' by the module, and its members' record size must agree.
 - **Curse** (`vm: ecl-cotab-1.3`, `CotabEngineSave`): the same document with the regions 4B00, 7A00, 7C00 and script
   (the file holds them in the order 4B00, 7C00, 7A00), `script.key` = $4BF2 (0 = a new game: the area loop starts

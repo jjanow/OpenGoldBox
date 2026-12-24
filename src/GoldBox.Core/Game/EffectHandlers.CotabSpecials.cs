@@ -127,6 +127,12 @@ public sealed partial class EffectHandlers
         CotabSpecialPick(f, s, 0x41);
         if (rec.Other is not { } o)
             return;
+        CotabGazeAt(c, o);
+    }
+
+    /// <summary>The gaze itself, from its text on (<see cref="CotabStoningGaze"/>).</summary>
+    private void CotabGazeAt(EclCharacter c, EclCharacter o)
+    {
         Cells.Other = o;
         CotabLine(c, EffectTexts.CotabGazes, 10, false);
         CotabFly(c, o, FlightAnimation.Gaze);

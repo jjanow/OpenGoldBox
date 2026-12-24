@@ -110,6 +110,17 @@ public sealed partial class ScreenPalette
         }
     }
 
+    /// <summary>
+    /// The one run every five-plane picture of Gateway's shares for its own colours 16–31 (16 RGB triplets), rewritten at each draw: the game has a
+    /// palette per encounter picture and the VGA card holds the last drawn one's (docs/re/gtsf-art.md section 2).
+    /// </summary>
+    public int PictureRun(byte[] rgb)
+    {
+        int run = Reserve("picture");
+        SetRun(run, rgb);
+        return run;
+    }
+
     private static bool IsEga(byte[] rgb)
     {
         for (int i = 0; i < RunLength; i++)

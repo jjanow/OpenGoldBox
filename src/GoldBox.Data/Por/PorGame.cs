@@ -746,7 +746,12 @@ public sealed partial class PorGame
             return;
         }
         var p = Memory.Position;
-        if (areaMap)
+        if (GoldBox.Core.Explore.CotabPictures.TileMap(Memory))
+        {
+            ViewRaster.DrawSymbols(f, x, y, View3D.ComposeTileMap(map, p.X, p.Y, Art.Symbols.Bases[1]), Art.Symbols, masked: false);
+            ViewRaster.DrawSymbols(f, x, y, [View3D.TileMapArrow(p.X, p.Y, p.Facing, Art.Symbols.Bases[4])], Art.Symbols, masked: true);
+        }
+        else if (areaMap)
             ViewRaster.DrawAreaMap(f, x, y, View3D.ComposeAreaMap(map, p.X, p.Y, p.Facing, Art.Symbols.Bases[4]), Art.Symbols);
         else if (UsesSkyPictures && Art.BackdropBase is null && Content.Picture("SKY", 252) is not null)
         {
@@ -814,6 +819,7 @@ public sealed partial class PorGame
         public void ClearBox() => Target.ClearBox();
         public void Delay() => Target.Delay();
         public void ExperienceMessage(string? memberName) => Target.ExperienceMessage(memberName);
+        public void ExperienceMessage(string? memberName, int amount) => Target.ExperienceMessage(memberName, amount);
         public ushort VerticalMenu(string prompt, IReadOnlyList<string> choices) => Target.VerticalMenu(prompt, choices);
         public ushort HorizontalMenu(IReadOnlyList<string> choices) => Target.HorizontalMenu(choices);
         public int InputNumber() => Target.InputNumber();

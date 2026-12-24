@@ -83,11 +83,21 @@ Special cells: $03B2 is a second address of $C04D (scripts use it 17 times); the
 - Scripts 1 (new game) and 82 (demo) come from disk 2 (DS:6B4E = 2 at the start and at Begin); there is no ECL1.
 - **One game mode.** DS:5D8A is 3 through the whole area loop, and a store to $4BE6 does not change it (Curse: 3 outdoors, 4 in 3D). The engine
   numbers this mode 4, since 3 has Curse's overland rules in the shared code. A save's byte is 3: the save codec must translate.
-- 21 LOADFILES `:0de0` loads the map whatever $4BE6 holds, and has no big-picture load. ENCMENU and APPROACH have no $4BE6 test. The shipped scripts
-  only write 1 to $4BE6.
+- 21 LOADFILES `:0de0` loads the map whatever $4BE6 holds, and has no big-picture load.
+- **The overland** is script 21 with the maps 21 to 26 (number in $4C24). It writes 0 to $4BE6, then LOADPIECES 18, 2n + 8 and 2n + 9 from `8X8D6`. ENCMENU
+  (`tpov_0040:21c0`) and the encounter (`tpov_0053:04e7`, `:05c2`) test $4BE6 as Curse does. The command line has no Area there; a move takes 12 hours. The view
+  is in `gtsf-art.md` section 4.
+- Before a step `tpov_0123:0000` puts the passage ahead in $4CF6; a script that sets it to 0 cancels the step.
+- Knock on a door marks the spell 0x9F, waiting for the next rest (`tpov_00a3:071a`), as every other cast does.
 - No step sound in the loop.
 
-## 6. Open
+## 6. Answered and open
 
-- `[?]` 27 TREASURE: the handler is Curse's; the random-item routine it calls was not compared.
-- `[?]` The view refresh `tpov_011b:00be` and PICTURE with ids from 0x78 (a big picture, the loaded PIC freed first) belong to the picture lanes.
+- 27 TREASURE's random items are Curse's (`gtsf-town.md` section 6).
+- The view refresh `tpov_011b:00be`: with $4D01 not 0 (the maze fights, scripts 27 and 28, which set the arena's centre in $4CFE and $4D00) no 3D view is drawn.
+- PICTURE from 0x78 on is a big picture (`tpov_011e:08fb`). The ending `tpov_00bd:03ab` prints on rows 20 to 23, over the lower border.
+- PROGRAM `:349f`: 0 start menu, 3 loop end, 6 coin change, 8 the ending, 9 camp, 0x11 clear, 0x12 puts everybody in play at full hit points. After the
+  ending script 28 goes on to script 1 with $4D02 = 1. $4CF7 = 1 (under water) is set by scripts 2 and 82 only.
+- ADD EP `:3767` says the whole amount on row 17, then waits.
+- In a maze fight ($4D01 = 1) the last enemy down prints three lines, each with a key, and the fight goes on (`tpov_012f:0ffa`, `:12e7`).
+- `[?]` DS:A1CE, DS:A1D0: debug switches.
