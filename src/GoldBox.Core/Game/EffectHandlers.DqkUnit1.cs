@@ -42,6 +42,9 @@ public interface IDqkEffectCalls
     IReadOnlyList<EclCharacter?> Targets { get; }
     /// <summary>The creature turns to the first target and the ray flies (0x2B9FD, 0x2ACCB, 0x23CAF).</summary>
     void Fly(EclCharacter c);
+    /// <summary>0x249BF(rings, set, 12) on the creature's square: the burst's sound, its random draws, its picture. <paramref name="set"/>
+    /// is Pools' number, 2 below hers (0x4BE70).</summary>
+    void Burst(EclCharacter c, byte rings, byte set);
     /// <summary>0x0AD48 / 0x0AC2D(creature): the bonus to hit of Strength / of Dexterity for missiles.</summary>
     sbyte StrengthToHit(EclCharacter c);
     sbyte MissileToHit(EclCharacter c);
@@ -80,7 +83,7 @@ public sealed partial class DqkEffects(PodEffects cells, IDqkEffectCalls more)
     public bool Faithful { get; set; }
 
     /// <summary>DS:BCDF, the hits made with the first form in this attack; DS:B2EF, the attack phase of the many-headed (116).</summary>
-    public byte HitsMade { get; set; }
+    public byte HitsMade { get => cells.Cell(0xA7DF); set => cells.SetCell(0xA7DF, value); }
     public byte AttackPhase { get; set; }
 
     /// <summary>Every line the handlers name, by its place in the data segment (<c>.1</c>: what follows its <c>%s</c>): the texts'
@@ -111,7 +114,7 @@ public sealed partial class DqkEffects(PodEffects cells, IDqkEffectCalls more)
     /// <summary>Ids 1 to 127 whose routine differs from Pools' (7 and 48 are empty: <see cref="EffectHandlers.DqkEmptied"/>).</summary>
     public static readonly IReadOnlySet<byte> Changed = new HashSet<byte>
     {
-        11, 15, 21, 22, 23, 25, 28, 30, 32, 35, 37, 40, 42, 43, 44, 50, 54, 57, 58, 61, 62, 63, 64, 65, 68, 70, 74, 75, 77, 79, 83, 84, 85, 86, 90, 96, 100, 101, 102, 104, 105, 107, 108,
+        11, 15, 21, 22, 23, 25, 28, 30, 32, 35, 37, 40, 42, 43, 44, 50, 54, 57, 58, 61, 62, 63, 64, 65, 68, 70, 74, 75, 77, 79, 83, 84, 85, 86, 88, 90, 96, 100, 101, 102, 104, 105, 107, 108,
         112, 114, 116, 119, 121, 127,
     };
 
@@ -184,7 +187,7 @@ public sealed partial class DqkEffects(PodEffects cells, IDqkEffectCalls more)
 
     /// <summary>The handler of <paramref name="id"/>; false when it is not here.</summary>
     public bool Run(byte id, EclCharacter c, byte[] node, bool removed) =>
-        id < 128 ? RunChanged(id, c, node, removed) : id < 149 ? RunKrynn(id, c, node, removed) : RunOwn(id, c, node, removed);
+        id < 128 ? RunChanged(id, c, node, removed) : id is < 149 or 155 ? RunKrynn(id, c, node, removed) : RunOwn(id, c, node, removed);
 
     private bool RunChanged(byte id, EclCharacter c, byte[] node, bool removed)
     {
@@ -380,6 +383,10 @@ public sealed partial class DqkEffects(PodEffects cells, IDqkEffectCalls more)
                 Stop(0);
                 return true;
             case 83 or 84 or 85 or 96: ConeBreath(id, c, node); return true;
+            case 88: // 0x4F145: as 132, with a line of its own
+                if (!removed && cells.CombatOf(c).Target is { } near88 && Calls.Distance(c, near88) < 2)
+                    ParalysingHit(c, 0);
+                return true;
             case 90: CloudBreath(id, c, node); return true;
             case 100: // terror: who is below level 7
                 cells.MultiTarget = 1;
@@ -623,6 +630,7 @@ public sealed partial class DqkEffects(PodEffects cells, IDqkEffectCalls more)
     private void BlankGaze(EclCharacter c)
     {
         var t = GazeTarget(c, 0x44, true);
+        cells.Other = more.Targets.Count > 0 ? more.Targets[0] : null; // found or not
         if (t is null || Calls.Distance(c, t) >= 2)
             return;
         cells.ElementMask = 0x10;

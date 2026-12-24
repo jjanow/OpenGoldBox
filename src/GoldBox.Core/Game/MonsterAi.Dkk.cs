@@ -66,11 +66,13 @@ public sealed partial class MonsterAi
     /// <summary>
     /// <c>tpov_004e:03ee</c>: the memorised spells (not 0, below 0x80, table byte 11 not 0) by the AI's priority (table byte
     /// 13), high to low; a spell goes before the first one of no higher priority (PoD <see cref="PodAi.SpellOrder"/>).
+    /// Original bug, mended: the program begins at the second memorised byte (<paramref name="asProgram"/>), so the computer
+    /// never casts the spell in the first.
     /// </summary>
-    public static List<byte> SpellOrderDkk(EclCharacter c, SpellTable table)
+    public static List<byte> SpellOrderDkk(EclCharacter c, SpellTable table, bool asProgram = false)
     {
         var list = new List<byte>();
-        for (int k = 1; k <= DkkSpellSlots; k++)
+        for (int k = asProgram ? 1 : 0; k <= DkkSpellSlots; k++)
         {
             byte s = c[CreatureField.SpellsMemorised + k];
             if (s == 0 || s >= 0x80 || table[s].WhenCast == 0)
@@ -83,10 +85,10 @@ public sealed partial class MonsterAi
 
     /// <summary><c>tpov_004e:056c</c>: the first of <see cref="SpellOrderDkk"/> (an entry equal to the one before it skipped)
     /// whose worth <see cref="PodAim.AreaWorth"/> is above 0; 0 for none.</summary>
-    public static byte ChooseSpellDkk(EclCharacter c, PodAim aim)
+    public static byte ChooseSpellDkk(EclCharacter c, PodAim aim, bool asProgram = false)
     {
         byte last = 0;
-        foreach (byte s in SpellOrderDkk(c, aim.Spells))
+        foreach (byte s in SpellOrderDkk(c, aim.Spells, asProgram))
         {
             if (s == last)
                 continue;
@@ -102,12 +104,12 @@ public sealed partial class MonsterAi
     /// With a spell chosen: 1d100 above 4 x (ranger + paladin + knight + fighter level) (a byte) and then 1d5 at most the
     /// spell's priority cast it (<c>tpov_0089:258e</c>); the answer is the cast's done byte.
     /// </summary>
-    private static bool CastChoiceDkk(Fight f, EclCharacter c)
+    private bool CastChoiceDkk(Fight f, EclCharacter c)
     {
         if (f.DkkAim is not { } aim || f.Memory.Read(DkkNoMagicCell) != 0 || !DkkRecord.HasCaster(c.Record)
             || f.Record(c)[CombatRecord.CastAllowed] == 0 || (c[CombatRules.Npc] <= 0x7E && !f.State.QuickMagic))
             return false;
-        byte spell = ChooseSpellDkk(c, aim);
+        byte spell = ChooseSpellDkk(c, aim, SpellListAsProgram);
         byte skip = (byte)((c[CreatureField.Levels + 4] + c[CreatureField.Levels + 3] + c[CreatureField.Levels + 7]
                             + c[CreatureField.Levels + 2]) * 4);
         return spell != 0 && D(f, 100) > skip && D(f, 5) <= aim.Spells[spell].AiPriority && f.Spells.CastAuto(f, c, spell);

@@ -382,6 +382,7 @@ public static class PodTextCatalog
         ["PodFx.tpov_00bb:4cd9"] = 0x2EA0D, // s190 lane T: 96's "not" line between DS:4025 and DS:4203
         ["PodFx.tpov_00bb:651d"] = 0x30251, // :65c8, the breath 0x5A's line
         ["PodFx.tpov_00bb:6715"] = 0x30449, // :67a5, the thrown lightning 0x5B's line
+        ["PodFx.tpov_00bb:6b5e"] = 0x30892, // :6b9b, the charming gaze 0x7C's line
         ["PodFx.tpov_00bb:686a"] = 0x3059E, // :6a12, the cone breaths' line, then the element's word
         ["PodFx.tpov_00bb:685b"] = 0x3058F, // :68d1 (0x53, 0x54)
         ["PodFx.tpov_00bb:6860"] = 0x30594, // :6911 (0x55)

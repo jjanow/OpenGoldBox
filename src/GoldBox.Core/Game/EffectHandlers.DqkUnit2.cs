@@ -22,7 +22,8 @@ public sealed partial class DqkEffects
             case 132 or 155:
                 ParalysingHit(c, 0);
                 return true;
-            case 133: // the fire shadow: everybody beside it, both sides
+            case 133: // the fire shadow: everybody beside it, both sides; the burst draws its random numbers before the damage
+                more.Burst(c, 1, 0x17); // hers 0x19
                 foreach (var t in more.Near(c, 1, 0).Skip(1))
                     if (t is not null)
                     {
@@ -114,7 +115,8 @@ public sealed partial class DqkEffects
     {
         if (cells.Mode != 5)
             return;
-        int plus = (sbyte)(cells.WeaponOf(c)?[ItemPlus] ?? 0);
+        byte raw = cells.WeaponOf(c)?[ItemPlus] ?? 0;
+        int plus = Faithful ? raw : (sbyte)raw; // the program adds a -1 as 255 (0x5445B, original-bugs.md)
         int distance = cells.CombatOf(c).Target is { } t ? Calls.Distance(c, t) : 0xFF;
         c.Record[Thac0] = c.Record[Thac0Base];
         if (distance < 2)

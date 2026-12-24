@@ -286,6 +286,36 @@ public sealed class DqkFightTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>The order of the end (0x2336C): the ageing (0x2252F) first, then each creature in turn loses 176 and 208 and its dropped
+    /// effects (0x22401).</summary>
+    [DqkFact]
+    public void Ageing_comes_before_each_ones_clean_up() => Play(Game('D', (1, 1)), f =>
+    {
+        foreach (var c in f.List)
+            foreach (byte id in Fight.DqkEndedEffects)
+                c.Effects.Add([id, 0, 0, 0xFF, 0, 0, 0, 0, 0]);
+        var member = f.List.First(c => c[FightRules.Hostile] == 0);
+        int age = PodAging.DqkLimits[member[CreatureField.Race]] + 1;
+        (member.Record[0x52], member.Record[0x53]) = ((byte)age, (byte)(age >> 8));
+        ((EffectHandlers)f.Effects).SotsbCell7D44 = 1;
+        int pages = 0;
+        f.SotsbAgingPage = _ =>
+        {
+            pages++;
+            Assert.All(f.List, c => Assert.True(c.HasEffect(0xB0) && c.HasEffect(0xD0)));
+        };
+        int at = 0;
+        f.PodDropSeam = c =>
+        {
+            Assert.Same(f.List[at++], c);
+            for (int i = 0; i < f.List.Count; i++)
+                Assert.Equal((i >= at, i >= at), (f.List[i].HasEffect(0xB0), f.List[i].HasEffect(0xD0)));
+        };
+        f.EndPod();
+        Assert.True(pages > 0);
+        Assert.Equal(f.List.Count, at);
+    });
+
     /// <summary>The fight's end (0x22401) takes effects 176 and 208 off everybody.</summary>
     [DqkFact]
     public void The_end_of_a_fight_takes_176_and_208_off()

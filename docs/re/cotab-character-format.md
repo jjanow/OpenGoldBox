@@ -324,7 +324,7 @@ cast's removal (`tpov_00ed:1520`); the oracle fixture `memorize-oracle.json` (60
   byte without bit 7, i = 0..82, j = i..83, swapped when slot j is below slot i: the empty slots first, then by id.
   `:018b` zeroes every byte above 0x7F and 0x72. The rest's finish clears bit 7 of the first pending slot per call.
 - **Cast** removes the first slot holding the exact id (`:1520`, i = 0..83) and leaves the hole.
-- **Readers that start at slot 1**: the fight's AI list (`tpov_005a:060b`, slots 1..83) and the script command SPELL
+- **Readers that start at slot 1**: the fight's AI list (`tpov_005a:060b`, slots 1..83; ours from slot 0 since s239, `original-bugs.md`) and the script command SPELL
   (i = 1..101, `cotab-ecl.md`). The shipped monster records keep slot 0 empty and are not sorted (MOGION: 00 17 17 17
   17 4C 4C 44 44 2C), so nothing shipped is lost; a member's slot 0 is only filled when all 84 are (the sort).
 - Codec (`CotabCharacterCodec`): `spells.memorized` / `spells.pending` are the bytes 1..0x7F / above 0x7F in slot

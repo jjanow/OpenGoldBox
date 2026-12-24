@@ -242,6 +242,30 @@ public class PodClientInputTests
         Assert.Equal(1, picked); // WHO's Escape answers the lit member
     }
 
+    /// <summary>A script's damage lines page a full text window; until s239 they went on at its top over the script's text.</summary>
+    [Theory]
+    [InlineData(20, 0, 21)] // room below: the next row
+    [InlineData(22, 1, 17)] // the last row used: a key, the window cleared
+    [InlineData(23, 1, 17)] // the text just before filled it
+    public void A_damage_line_never_overwrites_the_text(int cursorRow, int keys, int row)
+    {
+        using var r = PodRig.OnSave("shop");
+        if (r is null)
+            return;
+        var text = r.Player.Text;
+        int asked = 0;
+        text.Clear();
+        for (int k = 17; k <= Math.Min(cursorRow, 22); k++)
+            text.Put(k, 1, new string('x', 38));
+        text.MoveTo(1, cursorRow);
+        text.Pause = () => asked++;
+        r.Runner.Start(() => ((IPodPlayer)r.Player).HitLine("  Someone is hit"));
+        r.Until(() => !r.Runner.Busy, "the line");
+        Assert.Equal(keys, asked);
+        Assert.Equal("SOMEONE IS HIT", text.Lines[row - 17].Trim());
+        Assert.Equal(keys > 0 ? 0 : 4, text.Lines.Count(l => l.Contains("xxx", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public void The_amount_question_is_the_shells_and_escape_answers_nothing()
     {

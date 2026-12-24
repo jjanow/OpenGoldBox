@@ -34,12 +34,16 @@ public sealed partial class Fight
 
     internal bool DqkIsRooted(EclCharacter c) => Dqk && c.HasEffect(DqkRooted);
 
+    /// <summary>[Test seam] Told at every <see cref="DqkBursts"/>.</summary>
+    internal Action? DqkBurstsSeam { get; set; }
+
     /// <summary>
     /// The draconians that burst (0x097A8, 0x0993F, 0x09A8B): the program calls them after every creature's turn (0x2299D) and
     /// after each phase of an attack (0x26177). The lists are the effects' (<see cref="EffectHandlers.DqkWaitingBlasts"/>).
     /// </summary>
     public void DqkBursts()
     {
+        DqkBurstsSeam?.Invoke();
         if (Spells is not FightSpells s)
             return;
         s.Bind(this); // nobody may have cast yet
@@ -48,15 +52,8 @@ public sealed partial class Fight
 
     // ---- the end ----
 
-    /// <summary>The effects 0x22401 takes off everyone when the fight ends, ahead of Pools' end (<see cref="EndPod"/>).</summary>
+    /// <summary>The effects 0x22401 takes off each creature at the fight's end, before Pools' part for it (<see cref="EndPod"/>).</summary>
     public static readonly byte[] DqkEndedEffects = [0xB0, 0xD0];
-
-    private void EndDqk()
-    {
-        foreach (var c in List)
-            foreach (byte id in DqkEndedEffects)
-                FightRules.RemoveFirstEffect(c, id, Effects);
-    }
 
     // ---- weapons, movement ----
 

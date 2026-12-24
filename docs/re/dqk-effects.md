@@ -61,7 +61,7 @@ Carriers are the monsters of MONCHA.GLB (record id) that have the effect; "-" no
 | 168 | 5, 6 | mummy 38 | fire and magic together (BEBD bits 1 and 8): damage + the number of dice (B7F4) |
 | 169 | 5 | mummy 38 | current's weapon has a plus above 0: damage / 2. No other weapon is changed |
 | 170 | 2, 3 | mummy 38 | The other without 50 and without 215: adds 215 (0x3840, param 255, mark) and 172 (0xA8C0, param = 1d6 x 32 + 31, mark); [84ad]. No save |
-| 171 | 8 | mummy 38 | Once, when the fight starts: 171 is taken from **everybody** in play. Each creature of the side against the carrier: save (0, m), m = 1 when fewer than 6 of its side fight (B7F2 + side) and 2 more for race 6 (human): failed: Give 52 for 1d4 (param 12), [84b9]. Since every 171 is taken at the first, one mummy's roll counts, not one a mummy |
+| 171 | 8 | mummy 38 | Once, when the fight starts: 171 is taken from **everybody** in play. Each creature of the side against the carrier: save (0, m), m = 1 when 6 or more of its side fight (B7F2 + side) and 2 more for race 6 (human): failed: Give 52 for 1d4 (param 12), [84b9]. Since every 171 is taken at the first, one mummy's roll counts, not one a mummy |
 | 172 | end (clock) | - (from 170) | Not under the effect lock. [84d0]; Charisma (record 0x83) - 2 when above 3, never below 3; param / 32 > 1: param - 32 and added again (0xA8C0); else down with status 8, [84d8]: after 1d6 months |
 | 173 | 6 | shambling mound 39 | electricity: stopped, damage 0; 1d8 is rolled and dropped, hit points + 8 **with no upper limit** (a byte) |
 | 174 | 5, 6 | shambling mound 39 | fire or cold: save (4, 0); made, and the spell's row has a save entry (+ 0x0A not 0): damage 0; else half. Class 5 tests it for weapons with an element too |
@@ -134,6 +134,10 @@ Charges of 83, 84, 85, 91, 96, 180 and 202: param = 3 in round 0 or when above 3
 - 202's "cold" breath deals no cold damage (original bug).
 - 211's extra 1d6 comes after the damage has been taken off.
 - 179 calls itself again when it ends without a held creature: nothing clears its mark first.
+- 60, 103 and 125 (0x4EBC5) read a weapon's plus without its sign: a cursed -1 counts as 255 and hurts. 131 (0x5445B) adds
+  it to the damage the same way.
+- 186's loop follows the link of the item it has just destroyed, which is cleared, and so ends there.
+- The drain's trim of the spells (0x4F41D) reads the moon's spare slots from the stack when no mage level is left.
 - 137 (`dqk-routine-ledger.md`) gives its effect to the carrier.
 
 ## 6. What carries each effect
@@ -343,5 +347,10 @@ treasures of scripts 1 and 42 give it; no monster carries or wears it, no spell 
 - **25** (0x4E3DA): also sets DS:AE66 (the target can't be picked) unless the current creature has 24.
 - **32**: tests record 0xC7 bit 1; the save is rolled either way.
 - **28** (Mirror Image): the spell row's word + 0x13 ("against an enemy") decides, not its area.
+- **133** (0x4FFE2): begins with a burst on the carrier's square (0x249BF: 1, her set 0x19 = Pools' 0x17, sound word 12), before the search; it
+  is the only one of the unit. Its random draws come before the damage dice (removed or not).
+- **88** (0x4F145): the carrier's 0x58 decides between "paralyzed" (8304) and "paralyzed by poison" (830E), as in 132 and 155.
+- **70** (0x4EDFB): DS:BCE3 becomes the first target even when the pick finds nobody.
+- **41** (0x4E5FE): "Avoids it" takes one off the hits made (DS:BCDF), as in Pools (DS:A7DF).
 - **143**: spares from category 0 (poison) saves, and from the stinking cloud on the ground.
 - Acid ground (terrain 0x46): the check 0x07F9B deals 1d6 (0x08399, BEBD = 0x100) at each step (0x23499) and at the end of the round (0x2336C).

@@ -34,7 +34,7 @@ public sealed class DqkEffectRuleTests
                 "Near" => World.Near,
                 "Targets" => World.Near.Skip(1).ToList(),
                 "Everybody" => World.Near.OfType<EclCharacter>().ToList(),
-                "SideCount" => (byte)3,
+                "SideCount" => World.Fighters,
                 "Distance" => World.Range,
                 "Index" => (byte)1,
                 "Combatant" => World.Held,
@@ -55,6 +55,7 @@ public sealed class DqkEffectRuleTests
         public readonly Queue<bool> Saves = [];
         public readonly EclCharacter Carrier = Creature("C", 1), Foe = Creature("F", 0), Friend = Creature("A", 1);
         public List<EclCharacter?> Near;
+        public byte Fighters = 3;
         public EclCharacter? Held;
         public byte Range = 1, Offensive, Moon;
         public readonly PodEffects Cells;
@@ -583,7 +584,7 @@ public sealed class DqkEffectRuleTests
         Assert.Equal([3, 3, 11, 21, 23, 27, 30, 31, 35, 52, 77, 106, 107, 111, 178, 118], EffectHandlers.DqkDroppedEffects);
     }
 
-    /// <summary>0x4F361 (100, terror): below level 7 only; 0x5156B (171): + 1 below six of its side.</summary>
+    /// <summary>0x4F361 (100, terror): below level 7 only; 0x5156B (171): + 1 from six of its side on (0x515BF).</summary>
     [Fact]
     public void Terror_and_the_mummies_fear()
     {
@@ -596,10 +597,57 @@ public sealed class DqkEffectRuleTests
         t.Run(100);
         t.DidNot("AddEffectText(");
 
-        t = new Table().Roll(2);
+        t = new Table { Fighters = 6 }.Roll(2);
         t.Run(171);
         t.Did("Save(F,0,1)");
+        t = new Table { Fighters = 5 }.Roll(2);
+        t.Run(171);
+        t.Did("Save(F,0,0)");
         t.Did("AddEffectText(F,52,2,12,0,1,0,dqk:84b9)");
+    }
+
+    /// <summary>0x4FFE2 (133): the burst (0x249BF: 1, her set 0x19, on the carrier) stands before the search and its damage; 0x4F145 (88)
+    /// and 0x4DE90 (155): a line of their own.</summary>
+    [Fact]
+    public void Fire_shadow_and_paralysing_hits()
+    {
+        var t = new Table().Roll(4);
+        t.Run(133);
+        t.Did("Burst(C,1,23)");
+        t.Did("Damage(F,4,0,0)");
+        Assert.True(t.At("Burst(C,1,23)") < t.Log.FindIndex(l => l.StartsWith("Near(", StringComparison.Ordinal)));
+        foreach (byte id in (byte[])[88, 155])
+        {
+            t = new Table();
+            t.Range = 1;
+            t.Run(id);
+            t.Did("AddEffectText(F,52,10,12,0,1,0,dqk:830e)");
+        }
+        t = new Table();
+        t.Range = 2;
+        t.Run(88);
+        t.DidNot("AddEffectText(");
+        t = new Table();
+        t.Range = 1;
+        t.Carrier.Effects.Add([88, 0, 0, 0, 0, 0, 0, 0, 0]); // as in play: its own 88 says "paralyzed" alone
+        t.Run(88);
+        t.Did("AddEffectText(F,52,10,12,0,1,0,dqk:8304)");
+    }
+
+    /// <summary>0x4EBC5 (60, 103, 125): a cursed weapon of -1 passes as 255 in the program, not in play.</summary>
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 7)]
+    public void A_cursed_weapon_is_no_magic_one(bool asProgram, int damage)
+    {
+        var t = new Table();
+        var weapon = new byte[0x3F];
+        weapon[0x32] = 0xFF;
+        t.Cells.WeaponOf = _ => weapon;
+        t.Cells.UnsignedPlus = asProgram;
+        t.Cells.Damage = 7;
+        t.Cells.Handler(60, t.Carrier, new byte[9], false);
+        Assert.Equal(damage, t.Cells.Damage);
     }
 
     /// <summary>0x545D4 (214) and 0x5459D (200): the lances against record 0xC8 bit 0x80.</summary>

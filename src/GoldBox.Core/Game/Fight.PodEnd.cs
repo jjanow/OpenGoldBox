@@ -23,8 +23,6 @@ public sealed partial class Fight
     /// </summary>
     internal void EndPod()
     {
-        if (Dqk)
-            EndDqk(); // Fight.Dqk.cs
         if (Effects is EffectHandlers { SotsbCell7D44: not 0 } age) // PoD DS:9CFE → tpov_005f:03e1
         {
             PodAging.AfterFight(List, Record, age.SotsbCalls, SotsbAgingPage);
@@ -32,6 +30,9 @@ public sealed partial class Fight
         }
         foreach (var c in List)
         {
+            if (Dqk) // 0x22401, after the ageing 0x2252F
+                foreach (byte id in DqkEndedEffects)
+                    FightRules.RemoveFirstEffect(c, id, Effects);
             if (c.HasEffect(PodFledEffect) && c[FightRules.Status] == (byte)CreatureStatus.Okay)
                 c[FightRules.Status] = State.TeamCount[1] > 1 ? (byte)CreatureStatus.Fled : (byte)CreatureStatus.Okay;
             if (PodDropSeam is { } drop)

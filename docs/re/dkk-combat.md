@@ -46,7 +46,7 @@ computer's target search takes the yeller first (`0089:3cac`).
 ## 5. The computer
 
 The turn `004e:0000` first looks for a target at the longest range. The item choice `004e:02b8` rolls but its call is gone, so
-the computer never uses an item. The spell choice `004e:05d7` needs a caster part: the list by priority `004e:03ee`
+the computer never uses an item. The spell choice `004e:05d7` needs a caster part: the list by priority `004e:03ee`, ours with the first slot too (s239)
 (compared), the first with a worth above 0 (`0089:3fd5` compared; the area `0089:44f8` and the pick `0089:1ff7` compared in s232), then 1d100 above 4 x (fighter +
 paladin + ranger + knight levels) and 1d5 at most the priority. Morale `004e:1260` (compared): ((+0x3E and 0x7F) x 2) against the percent of
 hit points lost, then the side's against $7EC6.

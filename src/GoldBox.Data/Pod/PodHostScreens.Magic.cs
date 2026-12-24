@@ -125,6 +125,27 @@ public static partial class PodHostScreens
         hotKey: code => MemberKey(g, code));
     }
 
+    /// <summary>The slots left, a line a class: its name, then levels 1 to 9 three columns apart (0x44EEB, <c>tpov_006b:05c9</c>).</summary>
+    public static void ShowSlots(PodGame g, IReadOnlyList<PodSlotRow> rows)
+    {
+        g.Player.ClearText();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var r = rows[i];
+            string heading = r.Class switch
+            {
+                0 => Text(g, "Msg.ClericSpells", "Cleric :"),
+                1 => Text(g, "Msg.DruidSpells", "Druid :"),
+                2 => Text(g, "Msg.MageSpells", "Magic-User :"),
+                DqkCamp.DeityClass => Text(g, "Msg.CokSpecialSpells", "Special :"),
+                _ => Text(g, "Msg.CokBonusSpells", "Bonus :"),
+            };
+            g.Player.PrintAt(1, 0x12 + i, (heading.Trim().PadLeft(12) + " " + string.Concat(r.Cells.Select(c => c.PadRight(3)))).TrimEnd(), 10);
+        }
+        g.Player.WaitKey();
+        g.Player.ClearText();
+    }
+
     /// <summary>The magic screens on the player (the spell names DS:53CD + 0x23·id, <see cref="SpellName"/>).</summary>
     private sealed class MagicUi(PodGame g) : IPodMagicUi
     {
@@ -166,13 +187,7 @@ public static partial class PodHostScreens
         }
         public bool AskNo() => !YesNo(g.Player, null, 0, YesNoWords(g)); // tpov_006b:0bb1 / :0e06: DS:5362, Yes lit
         public void Redraw() { }
-        public void SlotTable(IReadOnlyList<PodSlotRow> rows)
-        {
-            g.Player.ClearText();
-            foreach (var r in rows)
-                g.Player.Print(string.Join(' ', r.Cells), false);
-            g.Player.WaitKey();
-        }
+        public void SlotTable(IReadOnlyList<PodSlotRow> rows) => ShowSlots(g, rows);
         /// <summary>PoD <c>tpov_006b:0ee9</c>'s list on the shell's DISPLAY (<see cref="ShellMagic.Display"/>): the members'
         /// names as headings, each named effect's line (its id: the names of CS:0EB5's set are not read: display text, presentation, s193), the none line.</summary>
         public void DisplayList(IReadOnlyList<PodDisplayEntry> entries)

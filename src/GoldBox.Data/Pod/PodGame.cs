@@ -124,6 +124,14 @@ public interface IPodPlayer : IShellUi
     /// <c>tpov_004f:107c</c>'s DS:2525 in 10 and DS:254E in 15). Default: <see cref="Print"/>.</summary>
     void PrintIn(string text, bool clearFirst, byte colour) => Print(text, clearFirst);
 
+    /// <summary>A line of a script's DAMAGE in 15 on a row of its own, a full text window waiting for a key and cleared first
+    /// (<c>tpov_0055:157f</c>, 0x41810). Default: a new row, then <see cref="PrintIn"/>.</summary>
+    void HitLine(string line)
+    {
+        PrintReturn();
+        PrintIn(line, false, 15);
+    }
+
     /// <summary>Root <c>4b44</c>-style positioned text in the text window: <paramref name="text"/> at
     /// (<paramref name="column"/>, <paramref name="row"/>) in <paramref name="colour"/>. Default: <see cref="Print"/>.</summary>
     void PrintAt(int column, int row, string text, byte colour) => Print(text, false);

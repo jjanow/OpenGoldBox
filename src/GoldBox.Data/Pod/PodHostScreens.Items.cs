@@ -29,8 +29,10 @@ public static partial class PodHostScreens
     /// the after-combat step's texts and detect-aware names (PodHostScreens.AfterCombat.cs).</summary>
     public static void AttachItems(PodHooks hooks, PodProgram? program)
     {
+        hooks.Cast ??= Cast; // needs no program: the module has the spells' names
         if (program is null)
         {
+            (CastProgram, SpellNames) = (null, null); // not those of a game attached before
             AttachDqk(hooks);
             return;
         }

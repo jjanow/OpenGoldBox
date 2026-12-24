@@ -116,6 +116,25 @@ program (`DqkReleaseTests`):
 - **v1.0** differs in nine texts: the version line, one misspelling, and another wording of the refusal under water.
 - **German**: item words 138 to 154 do not exist (no item uses one), "Mail" and "Armor" are part of the word before them, and seven short texts
   ("already using", "Drop", "Save", "Update", "You dump") stand in another word order, so the shell's own words stay for those. The texts keep
-  the game's own codes for the umlauts, drawn by its `GAME.FON`. The hot keys of German menus in our shell are not tried (presentation).
+  the game's own codes for the umlauts, drawn by its `GAME.FON`. Our shell uses its own words and keys
+  there (presentation); the German program's keys are below.
 - **A program of any other size** gets no rules: the import warns that the release is not known, names the known ones and says that the game
   cannot be played from that folder.
+
+**German hot keys (read s239 from the program, not played).** In all three releases a menu line carries its own keys: each word begins at a
+capital or a digit, and that character is the key (0x0EFF6, 0x0E8D7, 0x0F3B6); `@` marks the word lit first. Some German capitals therefore stand
+inside a word. The lines are named by the pointers DS:3E7E to 3EFE of v1.1 (German: 118 further on). In the order of the words:
+
+| Line | Keys |
+|---|---|
+| start; yes or no; select; select, exit | S M N; J N; A; W E |
+| cast; memorize; keep; scribe; learn | Z E; M E; B N; N E; L E |
+| hot or cold; gems, jewelry, exit; sell or keep | H K; E J V; V B |
+| rest; view; items | R T S M P I E; B S H A W H H E; B N T A W H Z V I E |
+| money (add, subtract, keep, exit); pools | P M O E; P S E |
+| add; delete; change; disk; order; speed | A E; L E; W E; O D; W P E; S L E |
+| adventure | G T Z C R S A I |
+| a turn; its walk; aim; manual aim | G L N Z U W A R V S C T E; Z F; W Z F L M E; L M E |
+| buy; shop | K E; K C N P T X E |
+
+In View the letter H stands three times; the first one offered wins.

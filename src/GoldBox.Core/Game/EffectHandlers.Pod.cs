@@ -170,6 +170,7 @@ public sealed partial class EffectHandlers
             p.TargetBlocked = f.TargetBlocked;
             p.AttackRoll = (byte)f.AttackRoll;
             p.Morale = f.Morale;
+            p.SetCell(0xA7DF, f.HitsMade[1]); // DS:A7DF, a dodge (0x29) takes one off
         }
         p.Cell9CFE = SotsbCell7D44;
         PodFeed(p, f);
@@ -196,6 +197,7 @@ public sealed partial class EffectHandlers
             f.TargetBlocked = p.TargetBlocked;
             f.AttackRoll = (sbyte)p.AttackRoll;
             f.Morale = p.Morale;
+            f.HitsMade[1] = p.Cell(0xA7DF);
         }
         foreach (var d in p.Diagnostics)
             Diagnostics.Add(d);

@@ -129,10 +129,22 @@ public sealed class PodGameFlow : IPodMainHost
         var texts = _g.Content.ModuleTexts();
         string prompt = texts?.GetValueOrDefault("PodStart.Version") ?? "";
         var words = (texts?.GetValueOrDefault("PartyMsg.TitleWords") ?? "Play Demo").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        prompt = FitTitle(prompt, words);
         _g.Player.ClearText();
         int answer = _g.Player.Menu(prompt, words, false); // the prompt on the menu line (tpov_0108:1009)
         _g.Player.ClearText();
         return answer;
+    }
+
+    /// <summary>Dark Queen's version line (31 characters), a space and the words are one more than the line's 40 columns: the gap
+    /// inside the version line gives way.</summary>
+    public static string FitTitle(string prompt, IReadOnlyList<string> words)
+    {
+        int room = 40 - 1 - words.Sum(w => w.Length) - (words.Count - 1);
+        prompt = prompt.TrimEnd();
+        while (prompt.Length > room && prompt.LastIndexOf("  ", StringComparison.Ordinal) is >= 0 and var at)
+            prompt = prompt.Remove(at, 1);
+        return prompt;
     }
 
     /// <summary>The start menu <c>tpov_0075:011f</c> on <see cref="PodStartMenuHost"/>.</summary>

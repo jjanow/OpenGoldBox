@@ -165,7 +165,8 @@ public sealed class ClientResources
             LevelName = keyed is not null
                 ? l => keyed.TryGetValue("Msg.SotsbSpellOrdinal" + l.ToString(System.Globalization.CultureInfo.InvariantCulture), out var o)
                     && keyed.TryGetValue("Msg.SotsbSpellLevelWord", out var lw) ? o + lw
-                    : keyed.TryGetValue(CotabTextCatalog.SpellLevelKey + l, out var w) ? w : null
+                    : keyed.TryGetValue(CotabTextCatalog.SpellLevelKey + l, out var w) ? w
+                    : l == 0 ? "Special" : null // a cleric's deity spells, level 0 in Dark Queen (0x41D6E in her program)
                 : l => l is >= 1 and <= 9 ? Ds(LevelNamesDs + 41 * l) : null,
             Gender = Named(GenderDs, 7, CotabTextCatalog.GenderKey),
             Race = Named(RaceDs, 10, CotabTextCatalog.RaceKey),

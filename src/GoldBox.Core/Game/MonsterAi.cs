@@ -61,6 +61,10 @@ public sealed partial class MonsterAi : IFightController
         SpellsFirst = CreatureField.SpellsMemorised;
     public const int SpellsCount = 21;
 
+    /// <summary>The programs' own spell list from Curse to Death Knights, without the first memorised byte (docs/re/original-bugs.md);
+    /// for the oracle tests.</summary>
+    internal bool SpellListAsProgram { get; init; }
+
     private readonly IReadOnlyList<byte> _steps;
     private byte _lastDir, _blocked;
 
@@ -836,10 +840,11 @@ public sealed partial class MonsterAi : IFightController
         var spells = new List<byte>();
         if (rec[CombatRecord.CastAllowed] != 0)
         {
-            // Curse (tpov_005a:060b) takes record bytes 0x1E + 1 .. 0x1E + 0x53: its first slot byte (0x1E) is not read.
+            // Curse (tpov_005a:060b) takes record bytes 0x1E + 1 .. 0x1E + 0x53: its first slot byte (0x1E) is not read, so
+            // the computer never casts that spell. Original bug, mended here for every game (s239): ours begins at 0x1E.
             // SotSB (tpov_0090:0544) the same loop over its 75 slots, 0x1E + 1 .. 0x1E + 0x4A: the layout's count.
             // CoK (tpov_005b:0613) the same loop over its 58 slots, 0x1E + 1 .. 0x1E + 0x39 (s219 lane K seam).
-            int first = f.Program == FightProgram.Cotab ? 1 : 0,
+            int first = SpellListAsProgram && f.Program == FightProgram.Cotab ? 1 : 0,
                 end = f.Sotsb || f.Cok ? FightSpells.SlotCount(c) : f.Program == FightProgram.Cotab ? CotabSpellsEnd : SpellsCount;
             for (int i = first; i < end; i++)
                 if (c[SpellsFirst + i] is > 0 and < 0x80)

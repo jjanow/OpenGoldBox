@@ -41,8 +41,12 @@ public static partial class DqkTextCatalog
         new(CokTextCatalog.RobeKey, 0x5CDD2, 1, 3), new(QuestItemKey, 0x43D27, 0, 30),
     ];
 
+    /// <summary>The word of the fight's debugging switch, key 0xD7 (<see cref="Core.Game.FightMenu.DqkGodsAllowed"/>).</summary>
+    public const string AltXWordKey = "Fight.DqkAltXWord";
+
     public static readonly IReadOnlyDictionary<string, Message> Messages = new Dictionary<string, Message>
     {
+        ["Fight.DqkAltXWord"] = new(0x37CA4), // copied to DS:AE28 at start-up
         ["CombatMsg.AbortSpell"] = new(0x57E93, 2), ["CombatMsg.AiMagicOff"] = new(0x23001),
         ["CombatMsg.AiMagicOn"] = new(0x22FEF), ["CombatMsg.AiMoveLeft"] = new(0x2350D, 2),
         ["CombatMsg.AlreadyTargeted"] = new(0x26EDC), ["CombatMsg.AlreadyUsing"] = new(0x5E7A5, 2),

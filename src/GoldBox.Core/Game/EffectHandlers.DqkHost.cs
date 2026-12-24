@@ -79,7 +79,6 @@ public sealed partial class EffectHandlers
         var f = _fight;
         PodIn(p, f);
         p.Current = CurrentCharacter?.Invoke();
-        unit.HitsMade = f?.HitsMade[1] ?? 0;
         unit.AttackPhase = f?.AttacksMade[1] ?? 0;
         _podDepth++;
         try
@@ -160,6 +159,12 @@ public sealed partial class EffectHandlers
         {
             if (Spells is { } s)
                 fx.PodFaceTarget(c, s);
+        }
+
+        public void Burst(EclCharacter c, byte rings, byte set)
+        {
+            if (Map is { } m && m.OnMap(c))
+                Spells?.DqkBurst(c, rings, set, m);
         }
 
         public sbyte StrengthToHit(EclCharacter c) => PodRecalc.StrHit(c.Pools);

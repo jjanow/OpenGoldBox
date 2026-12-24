@@ -197,6 +197,8 @@ public sealed partial class PodEffects(IPodEffectCalls calls)
     public byte MultiTarget { get => Cell(0xA7DC); set => SetCell(0xA7DC, value); }
     /// <summary>DS:A7DE, the attack roll.</summary>
     public byte AttackRoll { get => Cell(0xA7DE); set => SetCell(0xA7DE, value); }
+    /// <summary>Tests: Dark Queen's program (0x4EBC5) reads a weapon's plus without its sign, so a cursed -1 counts as 255 (original-bugs.md).</summary>
+    public bool UnsignedPlus { get; set; }
     /// <summary>DS:A7E1, the morale.</summary>
     public byte Morale { get => Cell(0xA7E1); set => SetCell(0xA7E1, value); }
     /// <summary>DS:A7E6, the saving-throw type.</summary>

@@ -876,7 +876,7 @@ start"); ported in `FightPlacement` (`FightPlacement.Sotsb.cs`, taken when `Figh
   and no icon colours**: PoR's loader draws five 1d6 there, SotSB draws nothing. Engine: `SotsbNpcLoader` (lane R); the level
   in `PorGame.WireSotsbEncounter` (before s156 the host loaded PoR's 285-byte records).
 - **The AI's cast** `tpov_0090:0544`: casts only while combat +0x16 and +1 are set and the creature has no effect
-  0x44; lists the memorised bytes 0x1E + 1 .. 0x1E + 0x4A (75 slots, slot 0 not read); an empty list sets +0x16 = 0
+  0x44; lists the memorised bytes 0x1E + 1 .. 0x1E + 0x4A (75 slots, slot 0 not read; ours reads it since s239, `original-bugs.md`); an empty list sets +0x16 = 0
   and returns before the 1d7 (Curse draws 1d7 always). Ported by lane C (`MonsterAi.Sotsb`); the fight start here sets
   +0x16 = 1 (`CombatRecord.Sotsb16`). View's spell test and the item handler's slot count use the layout's count
   (SotSB's own routines: View is Part B of the G9 gate; the item handler's is `SotsbItemHandler`).
@@ -1254,7 +1254,7 @@ on `BaseItemTable` (`WithSotsbTypes`); every branch is taken on `Fight.Sotsb` (t
   and the creature carries no Feeblemind (`tpov_0151:28c8(c, 0x44)`). The combat record is **23 bytes** in SotSB (the
   fight start `tpov_0097:09bf`: GetMem(0x17)) and sets +0x16 = 1 for every creature (`CombatRecord.SotsbMayCast`,
   kept apart from PoR's 22 bytes; `Fight.Run` sets it until SotSB's fight start is ported). The list is the memorised
-  bytes of slots **1..0x4A** (0x1F..0x68; slot 0 is not read, as Curse's); an **empty list clears +0x16** (the creature is
+  bytes of slots **1..0x4A** (0x1F..0x68; slot 0 is not read, as Curse's; ours reads it since s239); an **empty list clears +0x16** (the creature is
   not looked at again this fight) and returns, still with no dice. Then Curse's: 1d7 passes, priority 7, 6, …, up to
   three tries of 1d(count), for an NPC (0xFF &gt; 0x7F) or with quick magic, and enemies left (DS:87CC[side]); the pick is
   cast by `tpov_00c9:2558` (ai = 1). Pending spells: the s50 fix (original-bugs.md).

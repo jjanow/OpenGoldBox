@@ -52,4 +52,14 @@ public class CotabAltXWordTests
         Assert.False(ExploreScreen.AltXAllowed(null, "X HELM", "Helm")); // Pascal's = on strings: case counts
         Assert.False(ExploreScreen.AltXAllowed(null, null, "Helm"));
     }
+
+    [Fact]
+    public void DqkAltXNeedsTheThirdWord()
+    {
+        // 0x28D4B: argv(3) against DS:AE28, by the comparison that takes capitals and small letters alike.
+        Assert.True(GoldBox.Core.Game.FightMenu.DqkGodsAllowed("X Y word", "Word"));
+        Assert.False(GoldBox.Core.Game.FightMenu.DqkGodsAllowed("X Word", "Word"));
+        Assert.False(GoldBox.Core.Game.FightMenu.DqkGodsAllowed(null, "Word"));
+        Assert.False(GoldBox.Core.Game.FightMenu.DqkGodsAllowed("X Y", null));
+    }
 }

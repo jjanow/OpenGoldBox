@@ -101,11 +101,11 @@ public sealed partial class PodEffects
     /// <summary>PoD tpov_007c:1536(level), the magic-weapon test: the current character's missile (tpov_007c:0f85) with a
     /// bonus (+0x32, signed) below the level does no damage; without one, a monk-like class byte 6 (+0xAD) at a level
     /// (+0x138) of at least (level − 1)·2 + 5 still hits, anyone else does no damage.</summary>
-    private void MagicWeapon1536(byte level)
+    private void MagicWeapon1536(byte level) // hers 0x4EBC5
     {
         if (Missile0F85(Current!) is { } w)
         {
-            if ((sbyte)w[0x32] < level)
+            if ((UnsignedPlus ? w[0x32] : (sbyte)w[0x32]) < level)
                 Damage = 0;
         }
         else if (Current!.Pools.IsCreature)

@@ -276,8 +276,7 @@ public sealed class PodGameHost(PodGame game) : IEclHost
             ? "  " + member.NameInText + T("Msg.DamageDies")
             : "  " + member.NameInText + T("Msg.DamageHitFor") + dmg.ToString(System.Globalization.CultureInfo.InvariantCulture)
               + T("Msg.DamagePoints");
-        P.PrintReturn();
-        P.PrintIn(line, false, 15);
+        P.HitLine(line);
         Core.Game.EffectHandlers.PodInflictDamage(member, dmg, null);
         if (game.IsDqk && member.PoolsRecord[0x1ED] == 5)
             member.PoolsRecord[0x1ED] = 4; // 0x41810: one left dying is only out cold

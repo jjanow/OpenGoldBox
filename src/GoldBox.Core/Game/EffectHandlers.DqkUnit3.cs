@@ -16,7 +16,7 @@ public sealed partial class DqkEffects
                     Calls.RemoveEffect(t, 171, null);
                     if (t.Record[InPlay] == 0 || t.Record[Side] != EnemySide(c))
                         continue;
-                    int modifier = (more.SideCount(t.Record[Side]) < 6 ? 1 : 0) + (t.Record[Race] == 6 ? 2 : 0);
+                    int modifier = (more.SideCount(t.Record[Side]) >= 6 ? 1 : 0) + (t.Record[Race] == 6 ? 2 : 0);
                     byte saved = Bit(Calls.Save(t, 0, (byte)modifier));
                     Calls.AddEffectText(t, Hold, Calls.Dice(1, 4), 12, 0, 1, saved, T("84b9"));
                 }
@@ -272,6 +272,8 @@ public sealed partial class DqkEffects
             {
                 Calls.Message(c, Named("8532", t, tail: true), 10, 1);
                 Calls.RemoveItem(t, item);
+                if (Faithful)
+                    break; // the program follows the link 0x0AFB2 has just cleared
             }
         }
         if (any)
@@ -396,6 +398,7 @@ public sealed partial class DqkEffects
             {
                 Calls.Message(c, T("8772", word), 10, 1);
                 more.Fly(c);
+                Calls.Panel(c);
                 foreach (var t in more.Targets.ToList())
                 {
                     if (t is null)
@@ -427,6 +430,7 @@ public sealed partial class DqkEffects
                 cells.ElementMask = 0x20;
                 Calls.Message(c, T(id == 204 ? "871b" : "872a"), 10, 1);
                 more.Fly(c);
+                Calls.Panel(c);
                 foreach (var t in more.Targets.ToList())
                     if (t is not null)
                     {
@@ -453,6 +457,7 @@ public sealed partial class DqkEffects
         {
             Calls.Message(c, T("85aa"), 10, 1);
             more.Fly(c);
+            Calls.Panel(c);
             foreach (var t in more.Targets.ToList())
             {
                 if (t is null)
@@ -480,6 +485,7 @@ public sealed partial class DqkEffects
         {
             Calls.Message(c, T("8548"), 10, 1);
             more.Fly(c);
+            Calls.Panel(c);
             foreach (var t in more.Targets.ToList())
                 if (t is not null && !Calls.Save(t, 1, 0))
                     Calls.CombatLine(t, 7, T("8551"));
@@ -497,6 +503,7 @@ public sealed partial class DqkEffects
         {
             Calls.Message(c, T("8606"), 10, 1);
             more.Fly(c);
+            Calls.Panel(c);
             foreach (var t in more.Targets.ToList())
             {
                 if (t is null)

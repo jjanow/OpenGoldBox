@@ -21,6 +21,7 @@ public sealed class DqkClientTests
         Assert.Null(PodModule.Open(ClientOptions.Parse(args), null, Path.GetTempPath()));
         var module = DqkModule.Open(ClientOptions.Parse(args), null, Path.GetTempPath())!;
         Assert.Equal(GameProfiles.Dqk, module.Content.Game);
+        Assert.Equal("Special", ClientResources.Load(module.Content).LevelName(0)); // the deity's spells in the cast list, not "LEVEL 0"
         var none = Path.Combine(Path.GetTempPath(), "goldbox-tests", "no-saves");
         module.Attach(null);
         var save = module.SavePath("A", none);

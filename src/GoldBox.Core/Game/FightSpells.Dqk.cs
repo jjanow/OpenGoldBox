@@ -307,6 +307,13 @@ public sealed partial class FightSpells
         }
     }
 
+    /// <summary>A handler's burst (0x249BF) on the creature's own square.</summary>
+    internal void DqkBurst(EclCharacter c, byte rings, byte set, CombatMap map)
+    {
+        var (x, y) = map.Position(c);
+        PodBurstAt(rings, set, x, y);
+    }
+
     // ---- Who casts what, and at what level ------------------------------------------------------------------------------
 
     /// <summary>

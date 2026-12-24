@@ -24,13 +24,6 @@ public static partial class PodHostScreens
             else
                 g.Player.Refused("VIEW");
         };
-        hooks.Cast ??= g =>
-        {
-            if (g.IsDqk)
-                Cast(g);
-            else
-                g.Player.Refused("CAST");
-        };
         hooks.FightView ??= (g, c) => g.IsDqk && FightView(g, null, c);
         hooks.FightUse ??= (g, c) => g.IsDqk && FightItems(g, null, c);
     }

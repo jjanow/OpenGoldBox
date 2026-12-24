@@ -150,7 +150,7 @@ public class SotsbAiProgramTests
             k.Fight.State.TeamCount[0] = (byte)teams[0].GetInt32();
             k.Fight.State.TeamCount[1] = (byte)teams[1].GetInt32();
             k.Fight.State.QuickMagic = c.GetProperty("quick").GetInt32() != 0;
-            bool r = new MonsterAi(Kit.Value.AiSteps).CastSpell(k.Fight, k.All[0]);
+            bool r = new MonsterAi(Kit.Value.AiSteps) { SpellListAsProgram = true }.CastSpell(k.Fight, k.All[0]);
             var log = Log(c);
             var asked = log.Where(e => e[0].GetString() == "should").Select(e => e[1].GetInt32());
             int want = log.Where(e => e[0].GetString() == "cast").Select(e => e[1].GetInt32()).FirstOrDefault();
@@ -202,6 +202,7 @@ public class SotsbAiProgramTests
             var said = new List<string>();
             var ai = new MonsterAi(Kit.Value.AiSteps)
             {
+                SpellListAsProgram = true,
                 Message = (_, m) => said.Add(m == AiMessage.Surrenders ? "surrender" : m == AiMessage.ForcedToFlee ? "message" : m.ToString()),
             };
             bool done = ai.CheckMorale(k.Fight, k.All[0]);
@@ -464,6 +465,7 @@ public class SotsbAiProgramTests
             var log = new List<string>();
             var ai = new MonsterAi(Kit.Value.AiSteps)
             {
+                SpellListAsProgram = true,
                 ItemHandler = (_, _, removed) => log.Add($"handler {(removed ? 0 : 1)}"),
                 PanelRedrawn = _ => log.Add("panel"),
             };

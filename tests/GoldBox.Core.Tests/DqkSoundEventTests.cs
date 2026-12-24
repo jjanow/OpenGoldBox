@@ -133,6 +133,71 @@ public sealed class DqkSoundEventTests
         Assert.Equal([5], words);
     });
 
+    /// <summary>Faerie Fire's targets after the first get a cast's flight each (0x5C0ED).</summary>
+    [DqkFact]
+    public void Each_further_target_of_a_hold_sounds() => Fought(1, (f, words) =>
+    {
+        var spells = (FightSpells)f.Spells!;
+        var foes = f.List.Where(c => c[FightRules.Hostile] == 1).ToList();
+        Assert.True(foes.Count >= 2);
+        spells.CastNow(f, Member(f), 79, () =>
+        {
+            spells.Targets.Clear();
+            spells.Targets.AddRange(foes);
+            spells.Aim = ((CombatMap)f.Geometry!).Position(foes[^1]);
+            return true;
+        });
+        Assert.Equal(foes.Count, words.Count(w => w == 3));
+    });
+
+    /// <summary>The handlers that speak: snakes (0x537B9) and confusion (0x53AEF), whatever it does this time.</summary>
+    [DqkFact]
+    public void The_handlers_lines_sound() => Fought(1, (f, words) =>
+    {
+        var fx = (EffectHandlers)f.Effects;
+        fx.PodRun(3, Foe(f), [3, 0, 0, 200, 0, 0, 0, 0, 0], false);
+        Assert.Equal([5], words);
+        for (int k = 0; k < 20; k++)
+        {
+            words.Clear();
+            fx.PodRun(35, Foe(f), null, false);
+            Assert.Contains(5, words);
+        }
+    });
+
+    /// <summary>A creature that stands up again (0x093B1) is heard, and so is a draconian that goes off (0x0993F).</summary>
+    [DqkFact]
+    public void Standing_up_and_a_blast_sound() => Fought(1, (f, words) =>
+    {
+        var fx = (EffectHandlers)f.Effects;
+        Assert.True(fx.CokEnterFight(Foe(f), 20, "CombatMsg.RisesAgain"));
+        Assert.Equal([5], words);
+        words.Clear();
+        fx.DqkWaitingBlasts[1].Add(Foe(f));
+        f.DqkBursts();
+        Assert.Equal(12, words[0]);
+    });
+
+    private sealed class Missing(Fight fight) : PodAttackCalls(fight)
+    {
+        public override bool Roll(EclCharacter att, EclCharacter def, byte defense) => false;
+    }
+
+    /// <summary>Attacks that all miss end with one 10 (0x2652F), those with ammunition with none: the missile was heard.</summary>
+    [DqkFact]
+    public void A_miss_sounds_once() => Fought(1, (f, words) =>
+    {
+        var (me, foe) = (Member(f), Foe(f));
+        foreach (byte[]? ammo in new[] { null, new byte[63] })
+        {
+            words.Clear();
+            (me[FightRules.AttacksLeft + 1], me[FightRules.AttacksLeft + 2]) = (1, 0);
+            f.PodCalls = new Missing(f);
+            f.RollAttacksPod(me, foe, false, ammo);
+            Assert.Equal(ammo is null ? [10] : [], words);
+        }
+    });
+
     /// <summary>What both programs do: <paramref name="heals"/> are the two healing item powers.</summary>
     internal static void OwnLines(Fight f, List<int> words, int[] heals, int word)
     {

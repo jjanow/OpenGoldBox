@@ -14,7 +14,8 @@ namespace GoldBox.Core.Game;
 /// </summary>
 public sealed partial class MonsterAi
 {
-    /// <summary><c>tpov_0090:0544</c> lists the memorised bytes 0x1E + 1 .. 0x1E + 0x4A (slot 0 not read, as Curse's).</summary>
+    /// <summary><c>tpov_0090:0544</c> lists the memorised bytes 0x1E + 1 .. 0x1E + 0x4A (slot 0 not read, as Curse's;
+    /// ours reads it, original-bugs.md, <see cref="SpellListAsProgram"/>).</summary>
     public const int SotsbSpellsLast = 0x4A;
     /// <summary>Feeblemind (<c>tpov_0151:28c8(c, 0x44)</c>): a creature carrying it casts nothing in an AI turn.</summary>
     public const byte SotsbFeeblemind = 0x44;
@@ -37,7 +38,7 @@ public sealed partial class MonsterAi
         if (c.HasEffect(SotsbFeeblemind))
             return false;
         var spells = new List<byte>();
-        for (int i = 1; i <= SotsbSpellsLast; i++)
+        for (int i = SpellListAsProgram ? 1 : 0; i <= SotsbSpellsLast; i++)
             if (c[SpellsFirst + i] is > 0 and < 0x80)
                 spells.Add(c[SpellsFirst + i]);
         if (spells.Count == 0)

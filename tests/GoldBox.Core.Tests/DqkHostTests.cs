@@ -113,6 +113,34 @@ public sealed class DqkHostTests(ITestOutputHelper output)
         Assert.DoesNotContain(fx.Diagnostics, d => d.Contains("not built"));
     }
 
+    /// <summary>0x4FFE2 (133): the burst is drawn on the carrier's square before anybody is hurt; 0x4E5FE (41): a dodge takes one off
+    /// the hits made (DS:BCDF).</summary>
+    [DqkFact]
+    public void The_fire_shadows_burst_and_the_dodged_hit()
+    {
+        var (_, f) = Build();
+        var fx = (EffectHandlers)f.Effects;
+        var c = f.List[^1];
+        var map = (CombatMap)f.Geometry!;
+        PodBurstPicture? shown = null;
+        int hp = f.List.Sum(x => x.Hp), then = 0;
+        f.State.Burst = p => (shown, then) = (p, f.List.Sum(x => x.Hp));
+        fx.CallHandler(133, c, new byte[9], false);
+        Assert.NotNull(shown);
+        var (x, y) = map.Position(c);
+        Assert.Equal(((int)x, (int)y), (shown.X, shown.Y));
+        Assert.Equal(hp, then);
+
+        var shooter = f.List.First(m => m[FightRules.Hostile] == 0 && m[FightRules.InPlay] != 0 && f.PodCalls.Weapon(m) is not null);
+        foreach (var item in shooter.Items)
+            item[0x32] = 0; // no plus: it can be avoided
+        f.State.Current = shooter;
+        f.State.HitsMade[1] = 2;
+        f.State.PendingDamage = 5;
+        fx.CallHandler(41, c, new byte[9], false);
+        Assert.Equal((1, 0), (f.State.HitsMade[1], f.State.PendingDamage));
+    }
+
     [DqkFact]
     public void Every_handler_ends_without_reading_a_field_she_lacks()
     {

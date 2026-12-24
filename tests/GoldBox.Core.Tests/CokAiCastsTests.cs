@@ -20,7 +20,7 @@ public class CokAiCastsTests(ITestOutputHelper output)
         {
             var x = new CokFightFixture(monster: 4, count: 3, seed: seed);
             var fight = x.Create();
-            int Slots() => x.Monsters.Sum(m => Enumerable.Range(1, FightSpells.SlotCount(m) - 1).Count(i => m[0x1E + i] is > 0 and < 0x80));
+            int Slots() => x.Monsters.Sum(m => Enumerable.Range(0, FightSpells.SlotCount(m)).Count(i => m[0x1E + i] is > 0 and < 0x80));
             int before = Slots();
             Assert.True(before > 0, "the Bozak has no spells");
             var spells = Assert.IsType<FightSpells>(fight.Spells);

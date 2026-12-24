@@ -33,6 +33,17 @@ public sealed partial class ClientPlayer : IPodPlayer
         Text.Print(text, clearFirst, colour);
     }
 
+    /// <summary>As <see cref="DamageReport"/> does it: from the last column, so the wrap starts the new row and pages a full window (s239:
+    /// a row begun below the window went to its top over the text there).</summary>
+    void IPodPlayer.HitLine(string line)
+    {
+        bool full = Text.Row > TextWindow.Bottom;
+        if (full)
+            Text.Pause?.Invoke();
+        Text.MoveTo(TextWindow.Right, full ? TextWindow.Top : Text.Row);
+        Text.Print(line, full, 15);
+    }
+
     void IPodPlayer.PrintAt(int column, int row, string text, byte colour)
     {
         Text.MoveTo(column, row);

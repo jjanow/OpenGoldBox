@@ -7,10 +7,11 @@ Backlog step 6: nothing that changes play may stay unread. Every `[?]` of `dqk-*
 
 Result: **outside the effects no point that changes play is left open.** The game is not flipped to Playable here. Still to do:
 
-- **The Effects rows** of `dqk-routine-ledger.md`: 211 at B (built, not proved), one at W (151). Their oracle (`dqk_effects_oracle.py`) is written and has not been run. They
-  include the ids a Death Knights party can bring along (dqk-effects.md section 6). None of the oracle runs in this document touches them.
-- **The live rechecks in the Client.** The keyboard pass is done in part (s237); the mouse and pad passes, the ending from its script and the new $003D squares are not.
-  Worth a visit: a place of scripts 14, 15, 34, 46, 50, 52, 62 or 65, whose $003D compares behave differently since s237.
+- **The Effects rows** of `dqk-routine-ledger.md`. s239: `dqk_effects_oracle.py` has run and `DqkEffectHandlerTests` replays it: 193 of 208 ids agree in every case, 91, 117 and 124
+  by an oracle of their own. Fifteen ids still differ in some cases, each traced to a fault of the script that is mended since; the next run has to confirm it. On main the ledger
+  still has the 211 rows at B; branch `s239-final` has 195 of them at W.
+- **The live rechecks in the Client.** s239: keyboard, mouse and pad passes done, with the ending from its script and a square that asks $003D. Left: a fight past column 15
+  (script 14 or 62), and the LEVEL 0 headings in the fight's cast list.
 
 Without the effects the ledger has no row at B, P or U: 546 rows, 454 W, 92 N.
 
@@ -42,8 +43,8 @@ Without the effects the ledger has no row at B, P or U: 546 rows, 454 W, 92 N.
 
 ## Presentation or not play
 
-- Sound (sound.md section 16): the nibble order of the speaker's effects, what the words 3, 5, 7, 9, 10, 12, 14 and 15 stand for, the title song's pause.
-- Colour 0 behind the 3D view; the case of texts; DELAY's unit; German hot keys; names of program texts matched by likeness.
+- Sound (sound.md section 16): the nibble order of the speaker's effects, the title song's pause (what the words stand for: section 16.2).
+- Colour 0 behind the 3D view; the case of texts; DELAY's unit; German hot keys (listed in dqk-program-tables.md section 6); names of program texts matched by likeness.
 - LOAD's "Game not saved" question: one camp's save answers for that camp, in the program too (0x47B9F).
 - The library's text decoder, the compiler, the copy protection's headings: no rule.
 - DQK-B8's colour: the ready flag is compared; a hall that teaches none of the ready classes turns it off.

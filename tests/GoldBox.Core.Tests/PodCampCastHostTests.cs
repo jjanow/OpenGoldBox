@@ -19,6 +19,12 @@ public class PodCampCastHostTests
         public Queue<ushort> Answers { get; } = new();
         public int? Pick { get; set; } = 0;
         public void Print(string text, bool clearFirst) => Log.Add("print " + text);
+        public List<string> At { get; } = [];
+        public void PrintAt(int column, int row, string text, byte colour)
+        {
+            At.Add($"{column},{row} {colour}: {text}");
+            Print(text, false);
+        }
         public void PrintReturn() { }
         public void ClearText() => Log.Add("clear");
         public void Pause(int milliseconds) => Log.Add("pause");
@@ -100,6 +106,35 @@ public class PodCampCastHostTests
         {
             restore();
         }
+    }
+
+    /// <summary>The slots left before Memorize (0x44EEB, <c>tpov_006b:05c9</c>): each line has its class's name, and a level without slots stays blank.</summary>
+    [PodFact]
+    public void Slot_lines_name_their_class()
+    {
+        if (Start() is not { } s)
+            return;
+        var (g, p, restore) = s;
+        try
+        {
+            PodHostScreens.ShowSlots(g, [new(0, ["2", " ", "11", " ", " ", " ", " ", " ", " "]), new(DqkCamp.DeityClass, ["1"]), new(PodSlotRow.Moon, ["3"])]);
+            Assert.Equal(["1,18 10:     Cleric : 2     11", "1,19 10:    Special : 1", "1,20 10:      Bonus : 3"], p.At);
+            Assert.Equal(["key", "clear"], p.Log[^2..]);
+        }
+        finally
+        {
+            restore();
+        }
+    }
+
+    [Fact]
+    public void The_title_line_fits_the_screen()
+    {
+        string[] words = ["Play", "Demo"];
+        string wide = "Version 9.9" + new string(' ', 8) + "Month 11,22"; // 30 characters: just fits
+        Assert.Equal(wide, PodGameFlow.FitTitle(wide, words));
+        Assert.Equal(wide, PodGameFlow.FitTitle(wide.Replace("Month", " Month"), words));
+        Assert.Equal("Short", PodGameFlow.FitTitle("Short ", words));
     }
 
     /// <summary>Restoration (102) from the camp gives a lost level back (<see cref="PodRestoration"/>); until s236 only the fight's

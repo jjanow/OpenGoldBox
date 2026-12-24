@@ -7,7 +7,8 @@ Usage: python3 -P -E dqk_turn_oracle.py FLAT.EXE GAMEDIR OUT.json.gz [COUNT] [--
 The scene is dqk_fight_oracle.py's (its Program); here every creature may also carry a weapon, arrows and bolts, and the dead may lie
 as bodies or statues. Kinds, by file offset of DQK.EXE: arms 0x2488F, 0x248CE and 0x24C93; menu 0x22CCF (with 0x230D7, 0x23B91);
 one 0x22B8B; loop 0x2299D (with 0x2336C, 0x27751, 0x22847); ally 0x2784F; bump 0x239A3; move 0x23499; cast 0x272A3; aim 0x2853D
-(with 0x278C0, 0x27AA6, 0x27BFC, 0x281C5, 0x28426); sweep 0x2A044; near 0x2A215; worthy 0x294E9; ray 0x29C92.
+(with 0x278C0, 0x27AA6, 0x27BFC, 0x281C5, 0x28426); sweep 0x2A044; near 0x2A215; worthy 0x294E9; ray 0x29C92; gods 0x28D4B
+(alone, or by key 0xD7 through the computer's 0x2EE60; the third start word is one of the case's, the word itself set up by 0x37CA0).
 The player's keys are drawn from the words the program offers and kept with the case. Trapped: what dqk_fight_oracle.py traps, the
 menus, the questions, and per kind the routines named in ON (each logged). The output holds made-up creatures and the game's answers,
 nothing from its files. About a minute.
@@ -25,8 +26,11 @@ import dqk_fight_oracle as F  # noqa: E402
 from unicorn import UC_HOOK_CODE  # noqa: E402
 from unicorn.x86_const import UC_X86_REG_AX, UC_X86_REG_CS, UC_X86_REG_IP, UC_X86_REG_SP  # noqa: E402
 
-KINDS = ['arms', 'menu', 'one', 'loop', 'ally', 'bump', 'move', 'cast', 'aim', 'sweep', 'near', 'worthy', 'ray']
+KINDS = ['arms', 'menu', 'one', 'loop', 'ally', 'bump', 'move', 'cast', 'aim', 'sweep', 'near', 'worthy', 'ray', 'gods']
 STACK, DS = F.STACK, F.DS
+# the fight oracle's silent ones the switch needs: the text copy and 'is a key down' (0 to every kind that doesn't name them)
+SILENT = {0x056D4, 0x107EB}
+F.QUIET = [a for a in F.QUIET if a not in SILENT]
 RACE_KENDER = 5
 # drawing and waits the player's side adds
 QUIET = [0x0A43F, 0x1321A, 0x2A404, 0x12E60, 0x0E554, 0x0E587, 0x0F5CE, 0x23CAF, 0x275E8, 0x1F5EA, 0x12D5D, 0x23BD5, 0x18B6E, 0x1642C,
@@ -43,7 +47,8 @@ class Turns(F.Program):
         self.segments.update({F.linear(at): 0x4100 for at in (0x2336C, 0x23499, 0x239A3)})
         self.on = {}
         spots = {0x0F745, 0x0FFD9, 0x0FA12, 0x0E5D4, 0x2853D, 0x5DAF1, 0x5D6BC, 0x272A3, 0x25E77, 0x2DE10, 0x23A6C, 0x23499, 0x28D4B,
-                 0x5B73B, 0x230D7, 0x22CCF, 0x22B8B, 0x24D64, 0x2DAC7, 0x29B32, 0x061AD, 0x09507, 0x07F9B, 0x2252F, 0x22401, 0x5C360}
+                 0x5B73B, 0x230D7, 0x22CCF, 0x22B8B, 0x24D64, 0x2DAC7, 0x29B32, 0x061AD, 0x09507, 0x07F9B, 0x2252F, 0x22401, 0x5C360,
+                 0x12DA8} | SILENT
         for at in QUIET:
             self.uc.hook_add(UC_HOOK_CODE, self.hook, lambda *_: 0, F.linear(at), F.linear(at))
         for at in spots:
@@ -51,11 +56,11 @@ class Turns(F.Program):
 
     def maybe(self, uc, _a, _s, at):
         """A routine trapped only by the kinds that name it; a trap answering None lets it run."""
-        if at not in self.on:
+        if at not in self.on and at not in SILENT:
             return
         sp = STACK * 16 + uc.reg_read(UC_X86_REG_SP)
         ip, cs, *args = struct.unpack('<12H', uc.mem_read(sp, 24))
-        ax = self.on[at](*args)
+        ax = self.on.get(at, lambda *_: 0)(*args)
         if ax is None:
             return
         uc.reg_write(UC_X86_REG_AX, ax & 0xFFFF)
@@ -545,6 +550,32 @@ class Turns(F.Program):
         self.uc.mem_write(reach, struct.pack('<H', 0xFFFF))
         self.call(0x29C92, c['fresh'], reach, me, blocked)
         c['out'] = [self.r(blocked)[0], self.target(me)]
+
+    def do_gods(self, c, rng, me, last):
+        """The switch: 'word' says how the third start word stands to the program's own (none: fewer words given)."""
+        self.on = {0x056D4: lambda *_: None}
+        self.call(0x37CA0)
+        own = bytes(self.r(DS * 16 + 0xAE28, 32)).split(b'\0')[0]
+        assert own, 'no word'
+        c['word'] = rng.choice(['same', 'same', 'lower', 'upper', 'longer', 'shorter', 'none'])
+        third = {'lower': own.lower(), 'upper': own.upper(), 'longer': own + b'x', 'shorter': own[:-1]}.get(c['word'], own)
+        words = [b'DQK', b'a', b'b', third][:3 if c['word'] == 'none' else 4]
+        table = self.take(16)
+        for k, w in enumerate(words):
+            at = self.take(32)
+            self.uc.mem_write(at, w + b'\0')
+            self.wp(table + 4 * k, at)
+        self.wfar(0xA7C0, table)
+        self.uc.mem_write(DS * 16 + 0xA7BA, struct.pack('<H', len(words)))
+        for i, q in enumerate(self.combs):
+            self.uc.mem_write(q + 3, struct.pack('<h', rng.randrange(1, 9)))
+        c['inits'] = [self.r(q + 3)[0] for q in self.combs]
+        log = []
+        self.spy = {F.linear(0x0B11C): lambda *_: log.append('line')}
+        c['computer'] = rng.choice([0, 1])
+        self.on = {0x056D4: lambda *_: None, 0x107EB: lambda *_: 1, 0x12DA8: lambda *_: 0xD7}
+        c['answer'] = self.call(0x2EE60 if c['computer'] else 0x28D4B, *([me] if c['computer'] else [])) & 255
+        c['log'], c['out'] = log, self.state()
 
     def run(self, rng, kind):
         c = self.scene(rng, kind)

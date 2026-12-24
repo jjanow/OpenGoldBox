@@ -191,6 +191,7 @@ public class CokAiProgramTests
             int notices = 0;
             var ai = new MonsterAi(kit.AiSteps)
             {
+                SpellListAsProgram = true,
                 ReadyNotice = (_, _, _) => notices++,
                 ReadKey = () => keys.TryDequeue(out int k) ? (byte)k : (byte)0,
                 AltX = () => { log.Add("gods"); return false; },

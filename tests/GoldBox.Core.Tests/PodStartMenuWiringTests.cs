@@ -185,6 +185,31 @@ public class PodStartMenuWiringTests
         return (g, p, new PodStartMenuHost(g, files, PodProgram.Open(PodData.Dir!)));
     }
 
+    /// <summary>The adventure menu's Cast opens the camp's list, with Pools' game folder and without it (the module has the spells' names):
+    /// it was refused, then "NO PROGRAM DATA".</summary>
+    [PodFact]
+    public void Cast_needs_no_game_folder()
+    {
+        var lists = new List<string>();
+        foreach (bool folder in new[] { true, false })
+        {
+            var p = new KeyPlayer();
+            var g = new PodGame(GameModule.OpenContent(PodGameTests.Module()), p, 1);
+            g.LoadSave(Path.Combine(PodGameTests.Module(), "saves", "a.json"));
+            PodHostScreens.AttachItems(g.Hooks, folder ? PodProgram.Open(PodData.Dir!) : null);
+            var caster = g.Memory.Party!.Members.First(c => c[CreatureField.Status] == 0
+                && Enumerable.Range(1, 0x7F).Any(id => c.Record[c.Layout.Offset(CreatureField.SpellsMemorised) + id - 1] != 0));
+            g.Memory.Party.SetCurrent(caster);
+            g.MenuCommand(GoldBox.Core.Explore.AreaCommand.Cast);
+            Assert.DoesNotContain(p.Log, l => l.StartsWith("refused", StringComparison.Ordinal));
+            var names = g.Content.ModuleSpellNames()!;
+            string list = p.Log.First(l => l.StartsWith("menu ", StringComparison.Ordinal));
+            Assert.True(names.Count(n => n.Length > 0 && list.Contains(n, StringComparison.OrdinalIgnoreCase)) >= 3, list);
+            lists.Add(list);
+        }
+        Assert.Equal(lists[0], lists[1]);
+    }
+
     /// <summary>Train on the menu: the experience above one level is cut, or with the player option kept; then the same
     /// menu counts only what the program would have left, and the next one the whole total (original-bugs.md).</summary>
     [PodFact]

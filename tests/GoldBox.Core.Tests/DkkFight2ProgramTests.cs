@@ -300,6 +300,7 @@ public sealed partial class DkkFight2ProgramTests
         var keys = new Queue<int>(Ints(c, "keys"));
         var ai = new MonsterAi(kit.AiSteps)
         {
+            SpellListAsProgram = true,
             ReadKey = () => keys.TryDequeue(out int k) ? (byte)k : (byte)0,
             AltX = () => { s.Log.Add("gods"); return false; },
             ItemHandler = (_, _, _) => { },

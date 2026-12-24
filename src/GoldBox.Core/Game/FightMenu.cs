@@ -438,6 +438,10 @@ public sealed partial class FightMenu
         }
     }
 
+    /// <summary>The Dark Queen's test for it (0x28D4B): the third start word is the program's, in capitals or not (0x0564C).</summary>
+    public static bool DqkGodsAllowed(string? tail, string? word) =>
+        word is { Length: > 0 } && string.Equals(CotabTitle.ParamStr(tail, 3), word, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// [Test seam] Replaces the sub-routine a main-menu command calls (Move 0xA1E6, View 0x21AED, Aim 0x15D53, Use
     /// 0x21F32, Cast 0x14C0F, Turn 0x13965; Guard, Delay, Bandage, Speed and End stand for the Done menu 0xA64C the

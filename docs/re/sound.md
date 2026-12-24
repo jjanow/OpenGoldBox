@@ -2366,6 +2366,12 @@ effect add with a line (0x0921C), a dead creature standing up again (0x093B1), 0
 `tpov_00e2:20fc` and `:2293` (every far call in the image). Ours was silent at the effect add and at the spells' own lines until s237
 (`DqkSoundEventTests`).
 
+Every caller compared with ours (s239, `DqkSoundEventTests`, `DqkSoundTests`, `DqkClientSoundTests`): 3 at the cast and at each further target of a hold,
+5 at the effect add, standing up, snakes (0x537B9), confusion (0x53AEF) and the spells' own lines, 10 at a thrown missile and once at an attack that
+only misses, 12 at the bursts of the casts and of a draconian's blast (0x0993F), 14 and 15 at a step in the fight and in the 3D walk. By reading only:
+5 at the stench (0x50221) and 12 at spell 124's burst (0x59259). Effect 133,
+the fire around its carrier (0x4FFE2), starts with a burst of one ring, her picture 0x19 (Pools' 0x17), word 12, on the carrier's square (built s239).
+
 ### 16.3 Engine
 
 The drivers aren't ported: `RealModeCpu` interprets their 8086 code and `AilMusic` calls their functions in the program's order (100

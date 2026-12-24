@@ -43,7 +43,7 @@ public sealed partial class DqkEffects
                 SetLong(t, ExperienceHighest, Long(t, Experience));
             if (t.HpMaxBeforeDrain <= t.HpMax)
                 t.HpMaxBeforeDrain = t.HpMax;
-            int low = best > 2 ? Calls.LevelXp(t, (byte)(best - 1), (byte)cls) : 0, high = best != 1 ? Calls.LevelXp(t, best, (byte)cls) : 0;
+            int low = best > 2 || Faithful && best == 0 ? Calls.LevelXp(t, (byte)(best - 1), (byte)cls) : 0, high = best != 1 ? Calls.LevelXp(t, best, (byte)cls) : 0;
             SetLong(t, Experience, (uint)((high - low) / 2 + low));
             if (r[Levels + cls] > 0)
                 r[Levels + cls]--;

@@ -177,7 +177,7 @@ public sealed class DkkFightProgramTests
             return SpellInfo.From(e);
         }), 0x80);
         var asked = new List<int>();
-        foreach (byte s in MonsterAi.SpellOrderDkk(c, table))
+        foreach (byte s in MonsterAi.SpellOrderDkk(c, table, asProgram: true))
             if (asked.Count == 0 || asked[^1] != s)
                 asked.Add(s);
         var want = Ints(k, "asked");

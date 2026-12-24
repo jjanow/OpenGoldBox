@@ -10,7 +10,11 @@ public sealed partial class EffectHandlers
     /// and the casting level <c>tpov_00ec:2d90</c>(0, spell) (<see cref="FightSpells.CasterLevel"/>, no cap), 0x4F's
     /// budget in <see cref="PodAim.Pick"/>'s mode 5 (wired s215).</summary>
     internal static PodAim PodPickAim(Fight f, FightSpells s) =>
-        new(f, s.Table) { RangeSeam = s.Range, CastLevelSeam = s.CasterLevel };
+        new(f, s.Table)
+        {
+            RangeSeam = s.Range, CastLevelSeam = s.CasterLevel,
+            AreaShape = f.PodAim?.AreaShape, GlobalByte21 = f.PodAim?.GlobalByte21, // the kit's tables: without them an area has no width
+        };
 
     /// <summary>[Test seam] The fight pick (spells, spell) → found; the oracle answers it from the case.</summary>
     internal Func<FightSpells, int, bool>? PodSpellPickSeam { get; set; }

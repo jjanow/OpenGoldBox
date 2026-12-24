@@ -6,6 +6,7 @@ using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 using GoldBox.Core.Shell;
 using GoldBox.Data.Cotab;
+using GoldBox.Data.Dqk;
 using GoldBox.Data.Games;
 using GoldBox.Data.Por;
 
@@ -130,7 +131,10 @@ public sealed class ExploreScreen : IScreen
             // CoK's (tpov_0088:41e2) compares ParamStr(2) with DS:896A, SotSB's (tpov_00c9:3e2d) with DS:A5E6, Death Knights'
             // (tpov_0089:3efb) with DS:DB8E. Only PoR's content has a Program(); the others' words are in the texts.
             var secondWord = SecondAltXWord(game.Content);
-            kit.AltXEnabled = () => AltXAllowed(program, player.ProgramWord, secondWord);
+            // The Dark Queen's (0x28D4B) compares the third word after DQK, in any case of letters.
+            var dqkWord = game.Content.ModuleTexts()?.GetValueOrDefault(DqkTextCatalog.AltXWordKey);
+            kit.AltXEnabled = dqkWord is null ? () => AltXAllowed(program, player.ProgramWord, secondWord)
+                : () => FightMenu.DqkGodsAllowed(player.ProgramWord, dqkWord);
         }
         _adventure = AdventureRulesOf(game, player);
     }

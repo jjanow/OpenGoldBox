@@ -28,7 +28,7 @@ public sealed class DqkTextTests
         Assert.Equal("", texts["PodCombat.AimPrompt"]); // the program's own: no prompt before the Aim menu's words
         Assert.All(DqkTextCatalog.Messages.Keys.Where(k => k != "PodCombat.AimPrompt"), k => Assert.False(string.IsNullOrWhiteSpace(texts.GetValueOrDefault(k)), k));
         Assert.All(texts, t => Assert.DoesNotContain('%', t.Value));
-        Assert.Equal((606, 1111), (DqkTextCatalog.Messages.Count, texts.Count));
+        Assert.Equal((607, 1113), (DqkTextCatalog.Messages.Count, texts.Count));
 
         // The spaces are the ones the shell's joins expect, whatever the program's format strings have.
         Assert.Matches("^[a-z]+ $", texts["CombatMsg.Takes"]);
@@ -38,7 +38,9 @@ public sealed class DqkTextTests
         Assert.Equal((17, 8, 9, 9), (Named("PartyMsg.Class"), Named("PartyMsg.Race"), Named("PartyMsg.Alignment"), Named("PartyMsg.Status")));
         Assert.Contains('/', texts["PartyMsg.Class8"]);
         Assert.DoesNotContain('/', texts["PartyMsg.Class7"]);
-        Assert.True(Hash(texts) == "B6B7B373FF813ECA", Hash(texts));
+        Assert.Matches("^[A-Za-z]+$", texts[DqkTextCatalog.AltXWordKey]);
+        texts.Remove(DqkTextCatalog.AltXWordKey); // the hashes are of the rest
+        Assert.True(Hash(texts) == "68D5160730F36685", Hash(texts));
         var others = texts.Where(t => !t.Key.StartsWith("PodFx.", StringComparison.Ordinal)).ToDictionary(); // all but the lines of effects (130) and spells (61)
         Assert.True((others.Count, Hash(others)) == (919, "7779EC192D4385AB"), $"{others.Count} {Hash(others)}");
 

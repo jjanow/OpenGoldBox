@@ -249,8 +249,8 @@ public sealed partial class DqkFightProgramTests
     /// <summary>Her combat record's bytes without the initiative's high byte and the target.</summary>
     private static int[] Raw(Func<int, int> at) => [.. new[] { 0, 1, 2, 3, 5, 6, 7, 8, 9, 0xA, 0xF, 0x10, 0x11, 0x12, 0x13 }.Select(at)];
 
-    /// <summary>The leaders before it, the bursts after each turn and the clean-up behind it are other tests' (0x29B32, 0x097A8,
-    /// 0x22401); here the order of all the rest.</summary>
+    /// <summary>The order of everything in it, with the bursts after each turn and the clean-up at the end; what those do, and the leaders
+    /// before it, are other tests' (0x097A8, 0x22401, 0x29B32).</summary>
     [OracleFact]
     public void The_round_loop_2299D_2336C() => Each("loop", s =>
     {
@@ -270,6 +270,12 @@ public sealed partial class DqkFightProgramTests
         f.PodRoundCloudTick = () => l.Log.Add("clouds 0");
         f.PartyMemberDying = () => l.Log.Add("line");
         f.PodRoundStartSeam = c => l.Log.Add($"start {Index(s, c)}");
+        f.DqkBurstsSeam = () => l.Log.Add("blasts");
+        f.PodDropSeam = c =>
+        {
+            if (c == f.List[0])
+                l.Log.Add("clean");
+        };
         int turns = 0;
         f.PodTurnSeam = c =>
         {
@@ -300,7 +306,7 @@ public sealed partial class DqkFightProgramTests
             Assert.True(!log[i].StartsWith("turn") || log[i + 1] == "blasts");
         // The program sets the leaders once, before all else (ours: FightKit.Create, before the fight), and cleans up once, last.
         Assert.Equal((0, 0, log.Count - 1), (log.IndexOf("leads"), log.LastIndexOf("leads"), log.IndexOf("clean")));
-        return string.Join("; ", log.Where(x => x is not ("leads" or "blasts" or "clean"))) + " " + k.GetProperty("out").GetRawText();
+        return string.Join("; ", log.Skip(1)) + " " + k.GetProperty("out").GetRawText();
     });
 
     [OracleFact]
@@ -469,4 +475,42 @@ public sealed partial class DqkFightProgramTests
         PodRays.Search(new RayHost(s.Fight.PodAim!), s.Map, s.Me, s.Fight.Record(s.Me), s.Int("fresh") != 0, ref d, ref blocked);
         return J(blocked, Index(s, s.Fight.Record(s.Me).Other));
     });
+
+    /// <summary>The debugging switch: it works with the program's word as the third start word, in any case of letters, from the turn's
+    /// menu and in the computer's turn (0x2EE60), and does nothing otherwise.</summary>
+    [OracleFact]
+    public void The_gods_28D4B() => Each("gods", first =>
+    {
+        const string Word = "Debug";
+        string tail = "a b " + first.Case.GetProperty("word").GetString() switch
+        {
+            "lower" => "debug", "upper" => "DEBUG", "longer" => "Debugx", "shorter" => "Debu", "none" => "", _ => Word,
+        };
+        bool works = FightMenu.DqkGodsAllowed(tail, Word), done;
+        (Kit.Value.AiKey, Kit.Value.AltXEnabled) = (() => 0x2D, () => works);
+        try
+        {
+            var s = Turn(new Scene(first.Case)); // the kit hands both to the fight it makes
+            var inits = s.Ints("inits");
+            for (int i = 0; i < s.All.Count; i++)
+                s.Fight.Record(s.All[i]).InitiativeValue = (sbyte)inits[i];
+            s.Fight.State.Current = s.Me;
+            int lines = 0;
+            var ai = ((FightKit.AllQuickController)s.Fight.Controller).Ai;
+            ai.Message = (_, m) => lines += m == AiMessage.GodsIntervene ? 1 : 0;
+            if (s.Int("computer") != 0)
+                done = Ai(s).Keys(s.Me);
+            else
+            {
+                var p = new Player(s);
+                done = new PodMenuCalls(new FightMenu(s.Fight, s.Me, p) { CheatEnabled = works }).Gods();
+                lines = p.Notices.Count(n => n == FightNotice.GodsIntervene);
+            }
+            return $"{J(done ? 1 : 0, lines)} {State(s)}";
+        }
+        finally
+        {
+            (Kit.Value.AiKey, Kit.Value.AltXEnabled) = (null, null);
+        }
+    }, k => $"{J(k.GetProperty("answer").GetInt32(), k.GetProperty("log").GetArrayLength())} {k.GetProperty("out").GetRawText()}");
 }

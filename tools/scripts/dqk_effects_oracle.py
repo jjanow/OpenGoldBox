@@ -33,8 +33,9 @@ CELLS = [0xB2E7, 0xB181, 0xBEBD, 0xB182, 0xB184, 0xAE55, 0xB7F4, 0xBEC5, 0xAE66,
          0xB7F2, 0xB7F3, 0xB7F5, 0xB7FB, 0xB257, 0xC6F2, 0xC6F3, 0xC2EB]
 FIELDS = [0x58, 0x5C, 0x64, 0x66, 0x79, 0x7B, 0x7D, 0x7F, 0x81, 0x83, 0x87, 0x89, 0x90, 0x91, 0x92, 0x9B, 0xAA, 0xBE, 0xC7, 0xC8, 0xC9, 0x18B, 0x18C, 0x18D,
           0x18E, 0x18F, 0x190, 0x192, 0x194, 0x196, 0x198, 0x199, 0x19D]
-NATIVE = {lin(a) for a in (0x05916, 0x05CD9, 0x12D45, 0x05BE2, 0x057AC, 0x056D4, 0x10883)}
+NATIVE = {lin(a) for a in (0x05916, 0x05CD9, 0x12D45, 0x05BE2, 0x057AC, 0x056D4, 0x10883, 0x2488F)}  # the last: has a ranged weapon (reads the item's type)
 PICK = 0xF0000  # where the pick pointer DS:C6ED leads
+WINDOW = 0x0CD31  # text in a window: seven bytes and the text (called by 116 at 0x4FE8F)
 
 
 def table():
@@ -61,6 +62,8 @@ class Oracle(Dqk):
         rnd = random.Random(7)
         self.type_bytes = bytes(rnd.choice([0, 1, 1, 2, 2, 2, 5, 128]) for _ in range(16 * 128))
         self.wb(self.types, self.type_bytes)
+        spells = self.rb(self.ds(0x27E9), 0x16 * 141)  # a word of class and a byte of level each
+        self.castable = [k for k in range(1, 0x7F) if struct.unpack_from('<H', spells, 0x16 * k)[0] <= 3 and 1 <= spells[0x16 * k + 2] <= 9]
         self.wb(PICK, b'\xcb')
         self.name = {}
         for k, c in enumerate(self.creatures):
@@ -69,14 +72,16 @@ class Oracle(Dqk):
             self.name[c] = 'i%d' % k
         self.name[self.nodes[0]], self.name[self.nodes[1]] = 'node', 'found'
         self.seen = set()
-        self.uc.hook_add(UC_HOOK_BLOCK, lambda _u, a, _s, _d: self.seen.add(a), None, UNIT, UNIT_END)
+        self.uc.hook_add(UC_HOOK_BLOCK, self._inside, None, UNIT, UNIT_END - 1)
         self.uc.hook_add(UC_HOOK_CODE, self._outside, None, 0, UNIT - 1)
-        self.uc.hook_add(UC_HOOK_CODE, self._outside, None, UNIT_END, DS * 16 - 1)
+        self.uc.hook_add(UC_HOOK_CODE, self._outside, None, UNIT_END, STACK * 16 - 1)  # the overlays lie above DS; an end below the start would mean every address
         self.answers()
 
     def _outside(self, uc, a, _s, _u):
         """Code outside the unit: a trap, one of the runtime's routines (let through until it returns), or a call nobody has named."""
         if a in self.traps:
+            return
+        if self.img[a] == 0xEA:  # the overlay manager's far jump to the routine: judged where it lands
             return
         if self.native is not None:
             if a == self.native:
@@ -91,7 +96,9 @@ class Oracle(Dqk):
         self.stray = self.stray or '%05X' % a
         uc.emu_stop()
 
-    def _inside(self):
+    def _inside(self, _uc, a, _s, _u):
+        """A block of the unit: note it; a runtime routine let through has returned."""
+        self.seen.add(a)
         self.native = None
 
     # ---- arguments
@@ -121,7 +128,7 @@ class Oracle(Dqk):
         return (lo if r < .15 else hi if r < .3 else self.rnd.randint(lo, hi)) & 0xFF
 
     def random(self, n):
-        v = self.rnd.randrange(n)
+        v = self.rnd.randrange(n) if n else 0
         self.add('random', n, v)
         return v
 
@@ -226,8 +233,9 @@ class Oracle(Dqk):
         self.on(0x2AE99, index)
 
         def near(_):
-            c = self.square.index((self.arg(0), self.arg(1)))
-            found = [c] + r().sample([k for k in range(5) if k != c], r().randrange(5))
+            c = self.square.index((self.b(0), self.b(1)))
+            least = int(self.b(2) == 0xFF)  # the whole field: the callers read the second creature unasked
+            found = [c] + r().sample([k for k in range(5) if k != c], r().randrange(least, 5))
             for k, o in enumerate(found):
                 self.set(0xC2F3 + 3 * (k + 1), [o + 1, k, 0])
             self.set(0xC2DD, [len(found)])
@@ -246,16 +254,17 @@ class Oracle(Dqk):
             return found
 
         def pick(_uc, _a, _s, _u):
-            found = int(r().random() < .85)
+            chosen = targets()
+            found = int(bool(chosen) and r().random() < .85)
             self.wb(self.farg(2), [found])
             self.set(0xBD2C, [44])
             self.set(0xBD49, [22])
             assert self.b(1) == 1
-            self.add('pick', self.b(0), found, targets())
+            self.add('pick', self.b(0), found, chosen)
         self.uc.hook_add(UC_HOOK_CODE, pick, None, PICK, PICK)
 
         def cone(_):
-            c = self.square.index((self.arg(0), self.arg(1)))
+            c = self.square.index((self.b(0), self.b(1)))
             assert (self.b(2), self.b(3)) == (44, 22)
             self.add('cone', 'c%d' % c, self.b(4), self.b(5), targets())
         self.on(0x5BCDF, cone)
@@ -263,9 +272,10 @@ class Oracle(Dqk):
         def unlink(c, i):
             prev, p = c + 8, self.far(c + 8)
             while p and p != i:
-                prev, p = p + 0x24, self.far(p + 0x24)
+                prev, p = p, self.far(p)  # an item's first four bytes lead to the next
             if p:
-                self.wb(prev, self.rb(p + 0x24, 4))
+                self.wb(prev, self.rb(p, 4))
+                self.wb(p, bytes(4))
 
         def remove(_):
             self.add('drop', self.who(0), self.who(2))
@@ -277,13 +287,14 @@ class Oracle(Dqk):
             b = self.rb(i, 0x39)
             self.add('take', self.who(0), [b[k] for k in ITEM_FIELDS])
             new = self.pool[9]
-            self.wb(new, b[:0x24] + bytes(4) + b[0x28:])
+            self.wb(new, bytes(4) + b[4:])
             p, last = self.far(c + 8), c + 8
             while p:
-                last, p = p + 0x24, self.far(p + 0x24)
+                last, p = p, self.far(p)
             self.wb(last, self.ptr(new))
         self.on(0x0B08A, give)
-        for quiet in (0x2B9FD, 0x2ACCB, 0x23CAF, 0x23C23, 0x249BF, 0x0D369):
+        self.on(0x249BF, lambda _: self.add('burst', self.get(0xBD2C), self.get(0xBD49), self.b(0), self.b(1), self.b(2)))
+        for quiet in (0x2B9FD, 0x2ACCB, 0x23CAF, 0x23C23, 0x0D369, 0x0B245):  # drawing, sound, waits; the last clears the text window
             self.on(quiet, lambda _: 0)
 
         def window(_):
@@ -351,15 +362,26 @@ class Oracle(Dqk):
                 for a in range(0xCE, 0x157):
                     rec[a] = pick([0, 0, 0, 1, 2, 3, 15, 28, 0x81, 0x9C, rnd.randrange(1, 100)])
                 rec[0x167:0x18B] = bytes(pick([0, 1, 2, 5]) for _ in range(36))
+            if id_ in (101, 102):  # the drain counts the spells anew (0x4F41D): only what a creature can have
+                for a in range(0xCE, 0x157):
+                    if rec[a] & 0x7F and rec[a] & 0x7F not in self.castable:
+                        rec[a] = rec[a] & 0x80 | pick(self.castable)
+                if not any(levels):
+                    rec[0xA5], rec[0x9E] = 7, 7
+                if not rec[0xAA]:
+                    rec[0x167 + 18:0x167 + 27] = bytes(9)
             rec[0x68:0x6B] = b'N%d\0' % k
             before.append(bytes(rec))
             mine = [free.pop() for _ in range(rnd.randrange(3)) if free]
-            hand = pick(mine) if mine and rnd.random() < .8 else None
+            armed = id_ == 131 and k == 0  # without a weapon its bonus is whatever the stack holds
+            if armed and not mine:
+                mine = [free.pop()]
+            hand = pick(mine) if mine and (armed or rnd.random() < .8) else None
             packed = bytearray(rec)
             packed[0x0C:0x10] = self.ptr(self.pool[hand]) if hand is not None else bytes(4)
             packed[8:12] = self.ptr(self.pool[mine[0]]) if mine else bytes(4)
             for a, n in zip(mine, mine[1:] + [None]):
-                self.wb(self.pool[a] + 0x24, self.ptr(self.pool[n]) if n is not None else bytes(4))
+                self.wb(self.pool[a], self.ptr(self.pool[n]) if n is not None else bytes(4))
             packed[0x40:0x44] = self.ptr(self.combat[k])
             packed[0:4] = self.ptr(self.creatures[k + 1]) if k < 4 else bytes(4)
             self.wb(p, packed)
@@ -387,10 +409,10 @@ class Oracle(Dqk):
         elif not reads_other(id_):
             pass
         else:
-            for k in (0,):
+            for k in {0, current} if id_ == 212 else (0,):
                 if creatures[k]['other'] is None:
-                    creatures[k]['other'] = 1
-                    self.wb(self.combat[k] + 0xB, self.ptr(self.creatures[1]))
+                    creatures[k]['other'] = 0 if k else 1
+                    self.wb(self.combat[k] + 0xB, self.ptr(self.creatures[creatures[k]['other']]))
         self.seen.clear()
         c, n = self.ptr(self.creatures[0]), self.ptr(self.nodes[0])
         a = lin(at)
@@ -411,7 +433,7 @@ class Oracle(Dqk):
             items, q = [], self.far(p + 8)
             while q:
                 items.append(self.name[q])
-                q = self.far(q + 0x24)
+                q = self.far(q)
             hand = self.far(p + 0xC)
             out.append({'rec': {a: rec[a] for a in range(REC) if a not in skip and rec[a] != before[k][a]}, 'items': items, 'hand': self.name.get(hand),
                         'fight': [fight[0], fight[1], fight[2], fight[3], fight[7], fight[0x11]], 'other': self.name.get(o)})
@@ -426,7 +448,7 @@ class Oracle(Dqk):
 
 
 ITEM_FIELDS = [0x28, 0x2A, 0x2B, 0x30, 0x31, 0x32, 0x34, 0x37, 0x38]
-READS_OTHER = {32, 65, 75, 170, 184, 211, 132, 155, 139, 64, 88, 105, 199, 186}
+READS_OTHER = {32, 65, 75, 170, 184, 211, 132, 155, 139, 64, 88, 105, 199, 186, 86, 129, 131, 147, 201, 206, 212}
 
 
 def reads_other(id_):

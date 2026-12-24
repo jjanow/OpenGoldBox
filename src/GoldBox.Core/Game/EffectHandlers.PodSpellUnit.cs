@@ -152,7 +152,8 @@ public sealed partial class EffectHandlers
     {
         if (s.Targets.Count == 0 || s.Targets[0] is not { } to || Geometry is not CombatMap map || !map.OnMap(c) || !map.OnMap(to))
             return;
-        F.Record(c)[CombatRecord.Facing] = (byte)map.DirectionTowardSotsb(c, to); // PoD's :17f9 is the same (PodCombatSquares.Direction)
+        int facing = map.DirectionTowardSotsb(c, to);
+        F.Record(c)[CombatRecord.Facing] = Dqk && _attached is { } f ? f.DqkFacing(c, facing) : (byte)facing; // hers: a rooted one (0xD5) keeps to 2 (0x2ACCB); PoD's :17f9 is the same (PodCombatSquares.Direction)
         F.Posed?.Invoke(c);
     }
 
@@ -201,6 +202,8 @@ public sealed partial class EffectHandlers
             return;
         Cells.MultiTarget = 1;
         F.DamageFlags = 0x10;
+        PodLine(c, new PodText("tpov_00bb:6b5e").CatalogueKey); // :6bab, row 10, pause 1 (hers 0x549C3)
+        PodFaceTarget(c, s); // :6bc2, :6bde
         Cells.Spell = 0x0A;
         s.Routine(0x0A, c);
         Cells.MultiTarget = 0;
