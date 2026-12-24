@@ -82,6 +82,10 @@ public sealed record PorRulesProfile(string Name, IReadOnlyList<string> Required
     /// <summary>Rows of the experience increments (default <see cref="Classes"/>).</summary>
     public int IncrementRows { get => incrementRows ?? Classes; init => incrementRows = value; }
     private readonly int? incrementRows;
+    /// <summary>Where Curse's program (or Gateway's) has the class table and the item handler's magic-user slot rows
+    /// (<c>rules/levelStats.json</c> must name these offsets for <see cref="Cotab.CotabFight"/>).</summary>
+    public int ClassLevelsDs { get; init; } = Core.Game.CotabAbilities.ClassLevelsDs;
+    public int MageSlotRowsDs { get; init; } = Core.Game.CotabItemHandler.MageSlotRowsDs;
 }
 
 public static class PorRulesProfiles
@@ -109,9 +113,13 @@ public static class PorRulesProfiles
         ThiefLastLevel = 12, CombatMap = CombatMapOffsets.Cotab13,
     };
 
-    /// <summary>Gateway to the Savage Frontier DOS v1.2: Curse's shapes (docs/re/survey-gtsf.md section 5); the combat map's places are not
-    /// located yet.</summary>
-    public static PorRulesProfile Gtsf12 { get; } = Cotab13 with { Name = "gtsf-1.2" };
+    /// <summary>Gateway to the Savage Frontier DOS v1.2: Curse's shapes at Gateway's places (docs/re/gtsf-tables.md), with an
+    /// experience increment for each of classes 0..6 above level 12.</summary>
+    public static PorRulesProfile Gtsf12 { get; } = Cotab13 with
+    {
+        Name = "gtsf-1.2", CombatMap = CombatMapOffsets.Gtsf12, IncrementRows = GoldBox.Data.Gtsf.GtsfProgram.IncrementRows,
+        ClassLevelsDs = GoldBox.Data.Gtsf.GtsfProgram.ClassLevels, MageSlotRowsDs = GoldBox.Data.Gtsf.GtsfProgram.MageSlotRows,
+    };
 
     /// <summary>
     /// Secret of the Silver Blades DOS v1.3: the tables located so far (docs/re/sotsb-program-tables.md): 117 spell ids,
@@ -818,6 +826,11 @@ public static class PorRulesTables
         {
             w.Count("classLevels", cl.Levels.Length, shape.ClassLevelCount);
             w.U8s(cl.DsOffset, cl.Levels, "classLevels");
+        }
+        if (l.TrainingLimits is { } tl)
+        {
+            w.Count("trainingLimits", tl.Levels.Length, GoldBox.Data.Gtsf.GtsfProgram.IncrementRows);
+            w.U8s(tl.DsOffset, tl.Levels, "trainingLimits");
         }
         var gainShape = PorRulesProfiles.ForRules(l.Profile);
         foreach (var t in l.SlotGains ?? [])

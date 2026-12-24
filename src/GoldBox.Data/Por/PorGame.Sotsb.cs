@@ -22,7 +22,7 @@ public sealed partial class PorGame
     /// <summary>On SotSB, LOADMON's level is the game's own word $4CF4 (<c>tpov_0050:046f</c>), not the DIFFICULTY option;
     /// null for the other games.</summary>
     private static Func<Core.Game.DifficultyLevel>? SotsbDifficulty(IGameContent content, EclMemory memory) =>
-        content.Game == GameProfiles.Sotsb
+        content.Game == GameProfiles.Sotsb || content.Game == GameProfiles.Gtsf // Gateway tpov_0040:0469: the same cell
             ? () => Module.ModuleFeatures.Of(content).Level((Core.Game.DifficultyLevel)SotsbSaveGame.Stored(memory, SotsbLevelCell))
             : null;
 

@@ -32,7 +32,7 @@ public static class GtsfImporter
             report.Areas++;
         }
         im.Records(PorRecordFields.CotabCreature);
-        Program(game, im, detected);
+        Program(game, im);
         Art(game, im);
         Sound(game, im);
         Amiga(amigaDir, outDir, im);
@@ -62,8 +62,7 @@ public static class GtsfImporter
     }
 
     /// <summary>The item table ITEMS.1, the program's rules tables, texts and view tables.</summary>
-    private static void Program(GtsfGameDirectory game, DaxImport im, GameDetection detected) =>
-        im.Report.Notes.Add("the program's tables, texts and ITEMS.1 are not imported yet");
+    private static void Program(GtsfGameDirectory game, DaxImport im) => GtsfProgramImport.Run(game, im);
 
     /// <summary>The DOS art (five-plane and EGA blocks).</summary>
     private static void Art(GtsfGameDirectory game, DaxImport im) => im.Report.Notes.Add("the art is not imported yet");

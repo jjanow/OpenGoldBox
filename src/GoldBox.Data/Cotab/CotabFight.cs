@@ -98,16 +98,16 @@ public static class CotabFight
 
     /// <summary>The item handler's magic-user slot rows DS:44AB (<see cref="FightKit.CotabMageSlotRows"/>) from
     /// <c>rules/levelStats.json</c>'s <c>mageSlotRows</c>; null without it, under another profile, or when it is not
-    /// the 641 bytes at DS:44AB.</summary>
+    /// the 641 bytes at the profile's place (Curse DS:44AB).</summary>
     public static byte[]? MageSlotRows(LevelStatsDocument? stats, PorRulesProfile profile) =>
-        stats is { MageSlotRows: { } t } && stats.Profile == profile.Name && t.DsOffset == CotabItemHandler.MageSlotRowsDs
+        stats is { MageSlotRows: { } t } && stats.Profile == profile.Name && t.DsOffset == profile.MageSlotRowsDs
             && t.Bytes.Length == CotabItemHandler.MageSlotRowsLength && t.Bytes.All(v => v is >= 0 and <= 255)
             ? [.. t.Bytes.Select(v => (byte)v)] : null;
 
     /// <summary>The class table DS:3EBB (<see cref="FightKit.CotabClassLevels"/>) from <c>rules/levelStats.json</c>'s
-    /// <c>classLevels</c>; null without it, under another profile, or when it is not 8 bytes at DS:3EBB.</summary>
+    /// <c>classLevels</c>; null without it, under another profile, or when it is not 8 bytes at the profile's place (Curse DS:3EBB).</summary>
     public static byte[]? ClassLevels(LevelStatsDocument? stats, PorRulesProfile profile) =>
-        stats is { ClassLevels: { } t } && stats.Profile == profile.Name && t.DsOffset == CotabAbilities.ClassLevelsDs
+        stats is { ClassLevels: { } t } && stats.Profile == profile.Name && t.DsOffset == profile.ClassLevelsDs
             && t.Levels.Length == CotabAbilities.ClassLevelsLength && t.Levels.All(v => v is >= 0 and <= 255)
             ? [.. t.Levels.Select(v => (byte)v)] : null;
 }

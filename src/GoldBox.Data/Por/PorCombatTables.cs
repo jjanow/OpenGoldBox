@@ -19,6 +19,9 @@ public sealed record CombatMapOffsets(int DirDx, int Terrain, int IconDelta, int
     /// <summary>Curse DS:0354: the wilderness feature class per area kind (<see cref="CombatTables.WildClassCount"/>
     /// bytes); null for PoR.</summary>
     public int? WildClass { get; init; }
+    /// <summary>The y directions when they do not follow the nine x directions at once (Gateway: a pad byte between).</summary>
+    public int? DirDy { get; init; }
+    public int DirDyAt => DirDy ?? DirDx + 9;
 
     /// <summary>Pool of Radiance DOS v1.3 (fixed: the code reads these offsets).</summary>
     public static CombatMapOffsets Por13 { get; } = new(PorCombatTables.DirDx, PorCombatTables.Terrain,
@@ -34,6 +37,12 @@ public sealed record CombatMapOffsets(int DirDx, int Terrain, int IconDelta, int
         0x0310, null)
     {
         TerrainCount = 66, FeatureSteps = 0x034C, WildClass = 0x0354,
+    };
+
+    /// <summary>Gateway to the Savage Frontier DOS v1.2: Curse's tables at Gateway's places (docs/re/gtsf-tables.md section 3).</summary>
+    public static CombatMapOffsets Gtsf12 { get; } = new(0x319C, 0x31AC, 0x32AC, 0x03B4, 0x03C4, 0x03D4, 0x03D8, 0x03E0, 0x03E8, null)
+    {
+        DirDy = 0x31A6, TerrainCount = 66, FeatureSteps = 0x0424, WildClass = 0x042C,
     };
 
     /// <summary>
@@ -110,7 +119,7 @@ public static class PorCombatTables
                 throw new FormatException($"START.EXE: DS:{off:X4} + {n} is past the image");
             return img.AsSpan(off, n).ToArray();
         }
-        var dirs = Bytes(at.DirDx, 18);
+        byte[] dirs = [.. Bytes(at.DirDx, 9), .. Bytes(at.DirDyAt, 9)];
         for (int i = 0; i < 9 && checkDirections; i++)
             if ((sbyte)dirs[i] != CombatTables.DirDx[i] || (sbyte)dirs[9 + i] != CombatTables.DirDy[i])
                 throw new FormatException($"START.EXE: no direction table at DS:{at.DirDx:X4} (another program version?)");

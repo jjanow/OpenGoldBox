@@ -40,7 +40,7 @@ the vault, the difficulty levels, the digitized sound and a few screens are new 
 | Title | `TITLE` 1–5 | 40,050 each | five planes |
 | Monsters | `MON2–6` `CHA` 15 / 13 / 10 / 14 / 20, `ITM` 12 / 8 / 5 / 4 / 13, `SPC` 3 / 6 / 5 / 7 / 13 | 422 / n × 63 / n × 9 | Curse's sizes |
 | Items | `ITEM2–6` | loot blocks; one block recurs in `ITEM2–5` and is Curse's | Curse |
-| | `ITEMS.1` 3,074 | 2 + 192 × 16; Curse's `ITEMS` is 2 + 128 × 16 | same row size, contents differ widely |
+| | `ITEMS.1` 3,074 | 2 + 128 × 24; Curse's `ITEMS` is 2 + 128 × 16 | the first 16 bytes of a row are Curse's; six types differ (`gtsf-tables.md`) |
 | Sound | `MUSIC` 0 (driver, 12,540), 1 (3,502, one song) | | PoD's format |
 | | `ZOUNDS` 2, 4, 5, 7–12 | raw digitized samples | PoD's kind, 1 shared |
 | Shipped party | 6 characters, `.GUY` 422, `.SWG` n × 63, `.FX` n × 9 | roster files, no saved game | Curse's sizes and extensions |
@@ -93,11 +93,12 @@ loop `:3d17`. VM core `tpov_0053`: operand loader `:0000`, script start `:01c6`,
 - **24 COMBAT without monsters** picks a venue: $4CFC = 1 vault (`tpov_0044:0076`, new), $7F6C shop, $7EE2 temple, else after-combat.
 - **0B LOADMON** scales enemies' (rec 0x197 = 1) hit points by the **difficulty level $4CF4** (0–4): HP × (level + 2) / 4, at least 1.
 - **27 TREASURE**: 8 operands, seven money words and the item block (below 0x80 a file block, from 0x80 that many random items, 0xFF none).
-- **38 PROGRAM**: 0 start menu, 3 stop flag, 6 `tpov_00cb:0000(3)`, 8 the ending (`tpov_00bd:03ab`), 9 camp and then EXIT, 0x11 clear the screen, 0x12 `:33f9` `[?]`.
+- **38 PROGRAM**: 0 start menu, 3 stop flag, 6 `tpov_00cb:0000(3)`, 8 the ending (`tpov_00bd:03ab`; the script goes on), 9 camp and then EXIT, 0x11 clear the screen, 0x12 heal the party (`:33f9`).
 - **3C PROTECT** calls the journal-word check (`tpov_0047:00d1`); no shipped script uses it.
 - Never used by the scripts: 0D, 14, 15, 1D, 1E, 22, 23, 26, 28, 29, 2C, 31, 3C, 3F.
 - **CALL (2D)**, uses in the scripts: $0809 (458), $2E10 view refresh (125), $080C (81), $C01E a step (41), $080F `tpov_00cb:0000(3)` (26). Handled but
-  unused: $8000, $8001, $B200 (sound), $C01A (wall ahead), $6803 (next picture frame). What $0809 and $080C show is not read `[?]`.
+  unused: $8000, $8001, $B200 (sound), $C01A (wall ahead), $6803 (next picture frame). $0809 waits for Return, $080C is a yes / no
+  question (`gtsf-scripts.md` section 3).
 
 ### 3.3 Memory
 
@@ -117,7 +118,7 @@ A word for each cell, as in Curse. $4B00–$4EFF globals (DS:5D68), $7A00–$7BF
 The view's character cells ($7C00 + n) read and write the record: n 0x14–0x19 abilities (rec 0x11, step 2), 0x20–0x70 rec 0x1E on, 0x72 / 0x73
 rec 0x74 / 0x75, 0xA5–0xAC thief skills, 0xBB–0xC7 (odd) the seven coins (rec 0xFB on), 0xC9–0xD0 class levels, 0xF7 rec 0x13C, 0x100
 health (rec 0x195, 0x196), 0x10C side and control (rec 0x197, 0x198), 0x2B1 / 0x2B4 place in the party, 0x2CF a value by rec 0x1B, 0x312, 0x33E.
-Writing 0x322, 0x324, 0x326 above 0x80 loads wall set 1, 2, 3. Whether each equals Curse's is to be compared in G2.
+Writing 0x322, 0x324, 0x326 above 0x80 loads wall set 1, 2, 3. Where they differ from Curse's: `gtsf-scripts.md` section 4.
 
 ## 4. Art and sound
 
@@ -146,7 +147,7 @@ Spell table changes (field = byte of the 16, Curse → GtSF): 35 Strength 11: 0 
 
 **New: experience for the levels above 12**, seven longs at DS:4B1C, one a class (cleric 225,000, druid 750,000, fighter 250,000, paladin 350,000, ranger 325,000,
 magic-user 375,000, thief 220,000). `tpov_010f:14e9` gives the experience a level needs: the table's row up to level 12, from 13 to 40 the row of
-level 12 plus (level − 12) × that long, and "never" from 41. What limits a class's level in training is not read `[?]`.
+level 12 plus (level − 12) × that long, and "never" from 41. Training stops at the level per class at DS:1498, then at race limits in code (`gtsf-tables.md`).
 
 The races include the half-orc; the classes are Curse's. Difficulty: five levels.
 
@@ -250,7 +251,7 @@ compared block by block with DOS.
 ## 8. Work list, in order
 
 - **G2, ECL profile** (small): Curse's profile with 32, 40 and 41, the venues of 24, the difficulty in 0B, the cells of 3.3 against Curse's, the CALL ids.
-- **G3, records and tables** (small): Curse's readers; `ITEMS.1` with 192 rows; experience above level 12; the level limits; the spell changes.
+- **G3, records and tables** (small): Curse's readers; `ITEMS.1` with 128 rows of 24 bytes; experience above level 12; the level limits; the spell changes.
 - **G4, import, saves and the vault** (as Curse): the save of section 6, checked on saves made by the program.
 - **G5, art and sound** (larger than Curse's): the five-plane decoder with palettes, `ZOUNDS`, the song.
 - **G6, ledger and host** (the main part): 641 of 1,077 routines have a Curse pair to start from. Read first: 00b6 creation and training, 0097 combat turn, 00b0, 00c0, 00cb, 0044.
@@ -264,6 +265,5 @@ compared block by block with DOS.
 
 ## Open
 
-The level limits in training; which rules in 006a, 00d3 and 0097 changed; CALL $0809 and $080C; PROGRAM 0x12; the character cells against
-Curse's; the vault file's layout; the name list in the save; the meaning of `ITEMS.1`'s changed rows; palette expansion and colours 16–17 (`dos-graphics-survey.md`);
+Which rules in 006a, 00d3 and 0097 changed; the vault file's layout; the name list in the save; the meaning of bytes 15 to 23 of an `ITEMS.1` row; palette expansion and colours 16–17 (`dos-graphics-survey.md`);
 units 0149, 0150, 0157, 0168, 016d; how the debug menu is reached; the Amiga blocks against DOS; what v1.2 changed in the program.

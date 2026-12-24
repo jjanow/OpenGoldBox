@@ -128,6 +128,9 @@ public sealed record LevelStatsDocument : IRulesDocument
     /// thief, monk): the level from which a class gains no more Constitution hit points (the ability recalculation
     /// <c>tpov_00e3:18d9</c>, training, the temple's Raise Dead). Null for PoR (its routine has no such table).</summary>
     public ClassLevelTable? ClassLevels { get; init; }
+    /// <summary>Gateway's training limits DS:1498 (classes 0..6): at this level a class trains no further
+    /// (<c>tpov_010f:1580</c>, before the race limits). Null for the other games.</summary>
+    public ClassLevelTable? TrainingLimits { get; init; }
     /// <summary>Curse's spell-slot tables (the level-stats routine <c>tpov_00fe:000f</c>): per casting class the slots
     /// gained at each level (DS offset + level × 5 + spell level 1..5; the routine adds the rows of every level up to
     /// the class level to the record's slot counts). Null for PoR (its tables are totals: <see cref="ClericSlots"/>).

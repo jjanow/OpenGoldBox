@@ -135,18 +135,19 @@ public static class PorModuleCodec
 
     /// <summary>
     /// The <c>ITEMS</c> file → item types: <paramref name="headerSize"/> bytes of header (PoR's 2, never read by the
-    /// program; PoD's file has none: 2,048 bytes read whole), then 16-byte entries.
+    /// program; PoD's file has none: 2,048 bytes read whole), then 16-byte entries
+    /// (<paramref name="entrySize"/>: Gateway's 24, whose first 16 bytes are the fields; the raw bytes keep the rest).
     /// </summary>
-    public static ItemTypesDocument ItemTypes(byte[] file, int headerSize = 2)
+    public static ItemTypesDocument ItemTypes(byte[] file, int headerSize = 2, int? entrySize = null)
     {
         var codec = PorRecordFields.ItemType;
-        int size = codec.RecordSize, head = Math.Min(headerSize, file.Length);
+        int size = entrySize ?? codec.RecordSize, head = Math.Min(headerSize, file.Length);
         int whole = (file.Length - head) / size * size;
         var types = new List<ItemTypeDocument>();
         for (int k = 0; k < whole; k += size)
         {
             var raw = file[(head + k)..(head + k + size)];
-            types.Add(new ItemTypeDocument { Type = k / size, Fields = codec.Decode(raw), Raw = raw });
+            types.Add(new ItemTypeDocument { Type = k / size, Fields = codec.Decode(raw[..codec.RecordSize]), Raw = raw });
         }
         return new ItemTypesDocument
         {
@@ -161,6 +162,10 @@ public static class PorModuleCodec
     /// <summary>The original <c>ITEMS</c> file bytes.</summary>
     public static byte[] ItemsFile(ItemTypesDocument d) =>
         [.. d.Header ?? [], .. d.Types.OrderBy(t => t.Type).SelectMany(t => t.Raw), .. d.Trailing ?? []];
+
+    /// <summary>The types' first 16 bytes in order, without header: the engine's table (<see cref="Core.Game.BaseItemTable"/>).</summary>
+    public static byte[] ItemTable(ItemTypesDocument d) =>
+        [.. d.Types.OrderBy(t => t.Type).SelectMany(t => t.Raw[..PorRecordFields.ItemType.RecordSize])];
 
     // ---- overland (§6, §12) ------------------------------------------------------------------------------------------
 

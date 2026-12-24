@@ -9,7 +9,7 @@ public readonly record struct EclDamageReport(EclCharacter Target, int Damage, b
 /// party list (<see cref="EclParty.Members"/>, which also holds the creatures LOADMON appended) and draw their dice
 /// from <see cref="Random"/> (Turbo Pascal Random(n), 0..n−1), in the program's order.
 /// </summary>
-public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
+public sealed partial class EclPartyRules(EclMemory memory, Func<int, int> random)
 {
     /// <summary>VM cell holding the party size (DS:49D6 + 0x67C).</summary>
     public const ushort PartySizeCell = 0x6E3E;
@@ -43,6 +43,7 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
 
     /// <summary>Curse's handlers (docs/re/cotab-ecl.md section 5), which branch off PoR's where they differ.</summary>
     private bool Cotab => Memory.Profile.Handlers == Profiles.EclHandlerSet.Cotab;
+    private bool Gtsf => Profiles.EclProfiles.IsGtsf(Memory.Profile);
 
     /// <summary>SotSB's handlers (docs/re/sotsb-party.md), which branch off PoR's and Curse's where they differ.</summary>
     private bool Sotsb => Memory.Profile.Handlers == Profiles.EclHandlerSet.Sotsb;
@@ -519,11 +520,17 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         var members = party.Members;
         int saved = party.CurrentIndex;
         WholeDamage = b > 0xFF;
+        // Gateway (tpov_0040:2b03): n's bit 0x80 takes the current character (its place in the list) instead of the
+        // member die, which is then not rolled; the dice count is n AND 0x7F.
+        bool currentOnly = Gtsf && (n & 0x80) != 0;
+        if (Gtsf)
+            n &= 0x7F;
+        int Target() => currentOnly ? (saved < 0 ? members.Count : saved) + 1 : Dice(1, PartySize);
         int d = Dice(n, s) + b;
         bool wholeParty = (f & 0x40) != 0;
         int r = 0;
         if (!wholeParty)
-            r = Dice(1, PartySize);
+            r = Target();
         if ((f & 0x80) != 0)
         {
             int bonus = f & 0x1F, type = t & 7;
@@ -547,7 +554,7 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         {
             for (int k = 1; k <= f; k++)
             {
-                r = Dice(1, PartySize);
+                r = Target();
                 if (MemberFromHead(r) is { } m && Hits(m, t))
                     Apply(m, d);
                 d = Dice(n, s) + b;

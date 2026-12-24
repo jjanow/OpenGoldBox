@@ -126,7 +126,7 @@ public abstract class DaxGameDirectory : IGameContent
         return b is null ? null : Records(b, ItemRecordSize);
     }
 
-    public BaseItemTable? ItemTypes() =>
+    public virtual BaseItemTable? ItemTypes() =>
         Find("ITEMS") is { } path && File.ReadAllBytes(path) is { Length: > 2 } bytes
             ? Game == Games.GameProfiles.Sotsb ? BaseItemTable.FromItemsFile(bytes).WithSotsbTypes()
             // PoD's ITEMS has no header: 2048 bytes, type 0 at offset 0, read whole into DS:94D6 (tpov_0079:0837)

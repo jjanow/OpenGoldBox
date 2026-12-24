@@ -13,7 +13,7 @@ public sealed class PorStartExe
 {
     /// <summary>DS:0C8C − DS:0C26: the sky-colour list sits 102 bytes before the piece table.</summary>
     private const int SkyListBefore = 0x0C8C - 0x0C26;
-    private const int LayoutBytes = 3 * 10 + 2 * 20;
+    internal const int LayoutBytes = 3 * 10 + 2 * 20;
 
     public ViewLayout Layout { get; }
 

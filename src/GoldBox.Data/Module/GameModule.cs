@@ -252,7 +252,7 @@ public sealed class GameModule : IGameContent
         {
             _itemTypesRead = true;
             if (ItemTypesDocument() is { } d)
-                _itemsFile = PorModuleCodec.ItemsFile(d);
+                _itemsFile = Game == GameProfiles.Gtsf ? [.. d.Header ?? [0, 0], .. PorModuleCodec.ItemTable(d)] : PorModuleCodec.ItemsFile(d);
         }
         if (_itemsFile is not { Length: > 2 } f)
             return null;

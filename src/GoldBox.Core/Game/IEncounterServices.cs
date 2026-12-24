@@ -116,6 +116,9 @@ public interface ICombatRunner
     void SotsbVault(EncounterState state) { }
     /// <summary>Death Knights' vault ($4D00 was 1; the host has cleared it). Default: nothing (headless).</summary>
     void DkkVault(EncounterState state) { }
+    /// <summary>Gateway to the Savage Frontier's vault ($4CFC was 1; the host has cleared it) (<c>tpov_0044:0076</c>). False: not
+    /// written for this runner, which <see cref="EncounterHost"/> reports in its diagnostics. Default: not written yet.</summary>
+    bool GtsfVault(EncounterState state) => false;
 }
 
 /// <summary>

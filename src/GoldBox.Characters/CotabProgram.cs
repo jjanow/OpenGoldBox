@@ -62,6 +62,26 @@ public sealed class CotabProgram
         return new CotabProgram(ds, table, creationTables: false);
     }
 
+    /// <summary>
+    /// Gateway to the Savage Frontier's tables for the same rules: each copied from its place in Gateway's data segment to
+    /// Curse's (<see cref="GoldBox.Data.Gtsf.GtsfProgram.CharacterTables"/>), so every reader keeps Curse's offsets; the rest reads
+    /// 0. <paramref name="items"/>: <c>ITEMS.1</c>'s table. What Gateway's own routines do differently is not here.
+    /// </summary>
+    public static CotabProgram FromGateway(GoldBox.Data.Gtsf.GtsfProgram gateway, GoldBox.Core.Game.BaseItemTable? items = null)
+    {
+        var from = gateway.Program.Ds;
+        var ds = new byte[0x4800];
+        foreach (var (curse, at, length) in GoldBox.Data.Gtsf.GtsfProgram.CharacterTables)
+            from.Slice(at, length).CopyTo(ds.AsSpan(curse));
+        byte[]? table = null;
+        if (items is not null)
+        {
+            table = new byte[0x810];
+            items.Raw.CopyTo(table);
+        }
+        return new CotabProgram(ds, table, creationTables: true);
+    }
+
     public CotabProgram(byte[] startExe, byte[]? itemsFile = null)
     {
         if (itemsFile is { Length: > 2 })

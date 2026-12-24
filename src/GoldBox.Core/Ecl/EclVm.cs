@@ -987,6 +987,9 @@ public sealed partial class EclVm
                 Memory.Write(Profile.Cells.SurpriseResult, (ushort)result);
                 return null;
             }
+            case EclOpcodes.FindItem when GtsfHandlers:
+                DoFindItemGtsf(); // tpov_0040:29bd (EclVm.Gtsf.cs)
+                return null;
             case EclOpcodes.FindItem:
             {
                 // P (0x33B0): all flags cleared and "≠" set; "=" (and "≠" cleared) if any party member carries an
@@ -1280,7 +1283,8 @@ public sealed partial class EclVm
                 }
                 if (PartyRulesFor("SPELL"))
                 {
-                    var (index, count) = CotabHandlers ? PartyRules.CotabSpell(spell)
+                    var (index, count) = GtsfHandlers ? PartyRules.GtsfSpell(spell) // tpov_0040:3038
+                        : CotabHandlers ? PartyRules.CotabSpell(spell)
                         : CokHandlers ? CokRules.Spell(spell) // tpov_003e:318b: slots +0x1E..+0x57
                         : SotsbHandlers ? PartyRules.SotsbSpell(spell)
                         : PartyRules.Spell(spell, Policy.SpellFoundResidue);
@@ -1359,6 +1363,8 @@ public sealed partial class EclVm
             case EclOpcodes.Call:
             {
                 var routine = DestWord(1); // raw address picks the routine (P ids); each id's effect is the host's, read per id
+                if (GtsfHandlers && CallGtsf(routine))
+                    return null;
                 HostCall("Call", [JsonlTraceWriter.Hex(routine)], null, () => Host.Call(routine));
                 return null;
             }
@@ -1372,11 +1378,13 @@ public sealed partial class EclVm
                 // CoK's 9 (OVR 0x3E20): vector 2, the camp, vector 3 when it returns a flag (cok-ecl.md).
                 if ((PorHandlers || CotabHandlers || CokHandlers) && v == 9)
                     HostCall("Program", [Num(v)], null, ProgramCamp);
+                else if (GtsfHandlers && ProgramGtsf((byte)v))
+                    return null;
                 else
                     HostCall("Program", [Num(v)], null, () => Host.Program(v));
                 if (Profile.AreaLoop.LeaveAreaProgramId == v)
                     LeaveArea = true; // DS:4FE0 := 1
-                if (CotabHandlers && v == 8)
+                if (CotabHandlers && !GtsfHandlers && v == 8) // Gateway's 8 (tpov_0040:349f) is the ending's pages alone: the script goes on
                 {
                     if (!Memory.EndGameTrainFree) // a host that ran the hall and the save question has done them already
                         Game.CotabEndGame.Finish(Memory); // tpov_003c:30fe after 111c: DS:8B89, $4CFD, $7EA8, HP to max, status
@@ -1430,6 +1438,12 @@ public sealed partial class EclVm
                 Flags[has ? FlagEq : FlagNe] = true;
                 return null;
             }
+            case EclOpcodes.DestroyItems when GtsfHandlers:
+                DoDestroyItemsGtsf(); // tpov_0040:361f
+                return null;
+            case EclOpcodes.AddEp when GtsfHandlers:
+                DoAddEpGtsf(); // tpov_0040:3767
+                return null;
             case EclOpcodes.DestroyItems when CokHandlers:
                 DoDestroyItemsCok(); // tpov_003e:35a3
                 return null;
@@ -1907,12 +1921,15 @@ public sealed partial class EclVm
     {
         var o = Values(1, 3);
         int o1 = o[0] & 0xFF, o3 = o[2] & 0xFF;
-        if (o1 is not (255 or 127) && ReadMem(Profile.Cells.ViewFlag) != 0)
+        // Gateway tpov_0040:0de0: no $4BE6 test, and no big-picture load for o3.
+        if (o1 is not (255 or 127) && (GtsfHandlers || ReadMem(Profile.Cells.ViewFlag) != 0))
         {
             Memory.Write(Profile.Cells.MapId, (ushort)o1);
             HostCall("LoadMap", [Num(o1)], null, () => Host.LoadMap(o1));
             Memory.Write(Profile.Cells.MapLoadedClear, 0);
         }
+        if (GtsfHandlers)
+            return;
         // tpov_003c:0c41: the big-picture load tpov_0110:080c(0x79) (load only; the redraw draws it), unless PIC 80 is
         // the loaded PIC (DS:72A4 = 0x50; cotab-ecl.md section 5b).
         if (o3 != 255 && ReadMem(Profile.Cells.ViewFlag) == 0 && Memory.LoadedPicture != Explore.CotabPictures.KeepsScreen)

@@ -371,8 +371,41 @@ public static class EclProfiles
     {
         Name = Gtsf12Name,
         Opcodes = EclOpcodes.Gtsf,
+        // CALL tpov_0040:3150 compares field - 0x7FFF; the raw field values are listed (docs/re/gtsf-scripts.md section 3).
+        CallIds = new Dictionary<ushort, string>
+        {
+            [0x0809] = "a one-word menu that waits for Return, the answer dropped; the text window cleared",
+            [0x080C] = "a yes / no menu: 0 or 1 stored in $7F79, the text window cleared, the flags set by comparing it with 1",
+            [0x080F] = "the current character's coins changed up (tpov_00cb:0000(3); PROGRAM 6 is the same)",
+            [0x2E10] = "view refresh (event byte read again; redraw and wall ahead read again when DS:56A4 and a redraw flag are set)",
+            [0x6803] = "the PIC set's current frame drawn at (3, 3), the index one further, then the message delay",
+            [0x8000] = "tpov_0053:1cb8(1) (PoR's $8000 mirror duel)",
+            [0x8001] = "tpov_0053:1cb8(0) (PoR's $8001 solo fight)",
+            [0xB200] = "sound: $03DE below 0x80 an effect (tpov_017b:0000), else music (tpov_0160:0027, value AND 0x7F)",
+            [0xC01A] = "wall ahead read again (tpov_0123:0000), with no $4BE6 test; Curse's $C018 is no id here",
+            [0xC01E] = "one square forward (tpov_0053:1c37)",
+        }.ToFrozenDictionary(),
+        // PROGRAM tpov_0040:349f compares the operand's low byte; 3 and 9 end with EXIT, as Curse's.
+        ProgramIds = new Dictionary<ushort, string>
+        {
+            [0] = "tpov_00b6:03b9 (the start menu on the running game)",
+            [3] = "DS:5D96 = 1 (the area loop ends), then EXIT",
+            [6] = "the current character's coins changed up (tpov_00cb:0000(3))",
+            [8] = "the ending's pages tpov_00bd:03ab; the script goes on (no Curse party reset, save question or halt)",
+            [9] = "camp (tpov_0040:33af), then EXIT",
+            [0x11] = "the whole screen cleared (tpov_0157:100a)",
+            [0x12] = "every member not at full HP or out of play put back in play at full HP (tpov_0040:33f9); \"=\" when there was one",
+        }.ToFrozenDictionary(),
         AreaLoop = Cotab13.AreaLoop with
         {
+            // DS:6B4E = 2 at the start (root) and at Begin (tpov_00b6:03b9): scripts 1 and 82 are ECL2's; there is no ECL1.
+            NewGameDisks = (2, 2),
+            // DS:5D8A holds 3 in the whole area loop (entry tpov_0040:3d17, COMBAT's end tpov_0040:1976) and the $4BE6 writer
+            // has no mode case. The engine numbers that one mode 4, Curse's with a step and a command line (3 is
+            // Curse's overland, which Gateway has not); a save's byte is 3.
+            ViewFlagGameModes = null,
+            EntryGameModes = (4, 4),
+            CombatEndGameModes = (4, 4),
             StitchedScripts = new Dictionary<int, bool>(), // Curse's own scripts
             StitchedLevels = new Dictionary<int, StitchedLevelCell>(),
         },

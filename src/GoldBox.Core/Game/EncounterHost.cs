@@ -9,7 +9,7 @@ namespace GoldBox.Core.Game;
 /// everything else (text, other menus, files, random numbers). Player-facing parts go to <see cref="IEncounterUi"/>,
 /// the fight, shops and temples to <see cref="ICombatRunner"/>. Headless: no graphics, no game text.
 /// </summary>
-public sealed class EncounterHost : IEclHost
+public sealed partial class EncounterHost : IEclHost
 {
     /// <summary>
     /// VM cells the encounter opcodes use (Lee 12.4.2 names; uses P), at PoR's addresses. Another dialect has them at
@@ -66,6 +66,8 @@ public sealed class EncounterHost : IEclHost
         Ui = ui;
         CombatRunner = combat;
         Data = data;
+        if (IsGtsf)
+            Difficulty = () => (DifficultyLevel)Memory.Cells4900[GtsfDifficultyCell - 0x4B00]; // LOADMON reads the cell itself
         memory.ScriptInitialised += () => State.IconSlot = EncounterState.FirstMonsterIconSlot;
     }
 
@@ -104,7 +106,8 @@ public sealed class EncounterHost : IEclHost
     /// <summary>Problems met (missing data files, …), for tools and tests.</summary>
     public List<string> Diagnostics { get; } = [];
 
-    private bool Outdoors => Memory.Read(Memory.Profile.Cells.ViewFlag) == 0; // PoR $49E6, Curse $4BE6
+    // PoR $49E6, Curse $4BE6; Gateway's encounter and COMBAT handlers have no such test (its scripts only write 1)
+    private bool Outdoors => !IsGtsf && Memory.Read(Memory.Profile.Cells.ViewFlag) == 0;
 
     /// <summary>
     /// The view routine 0x7955 for the party's square and facing. Outdoors it also stores $6DC1 = 2 itself, as the
@@ -363,6 +366,8 @@ public sealed class EncounterHost : IEclHost
         }
         else
             first = LoadMonsterRecord((byte)monster);
+        if (IsGtsf)
+            GtsfHostileRecord(first); // tpov_0040:0469, before the scaling
         DifficultyRules.ScaleMonster(first, Difficulty(), DifficultyRecord.For(first));
         int n = (byte)count == 0 ? 1 : (byte)count;
         Ui.LoadCombatIcon((byte)picture, State.IconSlot);
@@ -493,6 +498,11 @@ public sealed class EncounterHost : IEclHost
                 Memory.WriteByteAt(DkkVaultCell, 0);
                 CombatRunner.DkkVault(State);
             }
+            else if (IsGtsf && Memory.Cells4900[GtsfVaultCell - 0x4B00] == 1) // tpov_0040:1976: $4CFC, before the shop's test
+            {
+                Memory.Cells4900[GtsfVaultCell - 0x4B00] = 0;
+                RunGtsfVault();
+            }
             else if (Get(ShopFlag) == 1)
             {
                 Set(ShopFlag, 0);
@@ -514,7 +524,9 @@ public sealed class EncounterHost : IEclHost
         else
         {
             int view = ViewDistance();
-            if (view < Get(Distance))
+            if (IsGtsf)
+                GtsfFightDistance(view);
+            else if (view < Get(Distance))
                 Set(Distance, (ushort)view);
             StartFight();
             if (FightBuilder?.Invoke(State) is { } fight)
@@ -773,6 +785,12 @@ public sealed class EncounterHost : IEclHost
                     var p = Memory.Position;
                     p.WallAhead = (byte)EncounterRules.WallAt(Map, (sbyte)p.X, (sbyte)p.Y, p.Facing, CurrentBlock(), NoWrapOffMap);
                 }
+                break;
+            case CallWallAhead when IsGtsf:
+                Inner.Call(routine); // no such id in tpov_0040:3150 (its own is $C01A): nothing happens
+                break;
+            case CallWallAheadGtsf when IsGtsf:
+                GtsfWallAhead();
                 break;
             case CallWallAhead:
                 // 0x3AFA: in the 3D view (DS:49FA = 1) the wall type ahead DS:6AB0 is read again (0x2ED72).

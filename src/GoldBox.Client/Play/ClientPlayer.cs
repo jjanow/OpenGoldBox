@@ -947,6 +947,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     {
         switch (program)
         {
+            // Gateway (tpov_0040:349f): its start menu and its ending (tpov_00bd:03ab) are not written yet; Curse's must not run
+            case 0 when IsGtsf(): Refused("the training hall"); break;
+            case 8 when IsGtsf(): Refused("the ending"); break;
+            case not 9 when IsGtsf(): break;
             // SotSB's PROGRAM 0 (tpov_0050:3596): its start menu tpov_00ef:01a1 on the running game (PartyMenuFlow.Sotsb)
             case 0 when IsSotsb() && SotsbHall is not null: RunHall(SotsbHall); break;
             case 0 when IsSotsb(): Refused("the training hall"); break;
@@ -992,6 +996,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     /// <summary>Curse's save question after the end game and the hall (<c>tpov_003c:31dd</c>, then <c>tpov_00a1:3f5e</c> on Y).</summary>
     public Action? CotabEndSave { get; set; }
+
+    private bool IsGtsf() => GoldBox.Core.Ecl.Profiles.EclProfiles.IsGtsf((Game()?.Memory ?? memory()).Profile);
 
     private bool IsCotab() => Game()?.Memory is { } gm && GoldBox.Core.Explore.CotabPictures.Applies(gm);
 

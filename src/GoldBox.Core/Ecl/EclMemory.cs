@@ -50,6 +50,7 @@ public sealed partial class EclMemory
     private readonly bool _sotsb;
     /// <summary>Curse's handler set (docs/re/cotab-ecl.md): its own $7C00 view, PoR's special cells.</summary>
     private readonly bool _cotab;
+    private readonly bool _gtsf;
     /// <summary>CoK's handler set (docs/re/cok-ecl.md): SotSB's reader specials, Curse's writer list.</summary>
     private readonly bool _cok;
     /// <summary>SotSB and Curse store texts with a 0-word terminator and skip the copy for an empty text. CoK's
@@ -299,6 +300,7 @@ public sealed partial class EclMemory
         Profile = profile ?? EclProfiles.Default;
         _sotsb = Profile.Handlers == EclHandlerSet.Sotsb;
         _cotab = Profile.Handlers == EclHandlerSet.Cotab;
+        _gtsf = EclProfiles.IsGtsf(Profile);
         _cok = Profile.Handlers == EclHandlerSet.Cok;
         _dqk = Profile.Handlers == EclHandlerSet.Dqk;
         _pod = _dqk || Profile.Handlers == EclHandlerSet.Pod;
@@ -536,6 +538,7 @@ public sealed partial class EclMemory
                 return (_sotsb || _cok) && _cells4900[Profile.Cells.ViewFlag - _globals.Start] == 0
                     ? Position.Facing
                     : (ushort)(Position.Facing / 2);
+            case 0x03B2 when _gtsf: return (ushort)(Position.Facing / 2); // Gateway's second name for $C04D
             case 0xC04E: return Position.WallAhead;
             case 0xC04F: return Position.EventByte;
             // P: the 8-way facing byte DS:6AAF (0, 2, 4, 6), unsigned.
@@ -603,6 +606,8 @@ public sealed partial class EclMemory
         ushort old;
         // The writer's redraw flags (0x814A): $C04B–$C04D set DS:84E6 (0x823F, 0x8258, 0x82A9), $C059 / $C05F DS:84E5
         // (0x82BB, 0x82CD); CALL $2C90 clears them after its redraw.
+        if (_gtsf && a == 0x03B2)
+            a = 0xC04D; // Gateway tpov_0053: one case for both addresses
         if (a is 0xC04B or 0xC04C or 0xC04D)
             ViewRedrawFlags |= ViewRedraw.Position;
         else if (a is 0xC059 or 0xC05F)
@@ -1066,6 +1071,8 @@ public sealed partial class EclMemory
     {
         v = 0;
         int k = a - _view.Start;
+        if (_gtsf && GtsfViewReads(k))
+            return TryRedirectReadGtsf(a, k, out v); // EclMemory.Gtsf.cs
         switch (k)
         {
             case 0x312: // OVR 0x8BF5: the disk byte DS:5C08
@@ -1178,6 +1185,11 @@ public sealed partial class EclMemory
     private void WriteSideEffectsCotab(ushort a, ushort value)
     {
         int k = a - _view.Start;
+        if (_gtsf && GtsfViewWrites(k))
+        {
+            WriteSideEffectsGtsf(a, k, value);
+            return;
+        }
         switch (k)
         {
             case 0:

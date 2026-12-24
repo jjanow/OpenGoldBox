@@ -323,6 +323,24 @@
         "levels"
       ]
     },
+    "trainingLimits": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "dsOffset": {
+          "type": "integer"
+        },
+        "levels": {
+          "$ref": "#/properties/classLevels/properties/levels"
+        }
+      },
+      "required": [
+        "dsOffset",
+        "levels"
+      ]
+    },
     "slotGains": {
       "type": [
         "array",
