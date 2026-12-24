@@ -26,6 +26,9 @@ public sealed class PodGameHost(PodGame game) : IEclHost
     public void Print(string text, bool clearFirst) => P.Print(text, clearFirst);
     public void PrintReturn() => P.PrintReturn();
     public void ClearBox() => P.ClearText();
+    /// <summary>Dark Queen's HMENUWIN (0x422B7): DS:7791 at the text cursor, the window kept.</summary>
+    public void MenuQuestion() =>
+        P.Print(game.Content.ModuleTexts()?.GetValueOrDefault(GoldBox.Core.Game.EncounterHost.MenuQuestionKey) is { Length: > 0 } t ? t : "what do you do?", false);
     /// <summary>CLEARTEXT (PoD 0x23): the text window cleared (<c>tpov_0108:167d</c>).</summary>
     public void ClearTextWindow() => P.ClearText();
     /// <summary>DELAY (opcode 0x3A, PoD <c>tpov_0040:176a</c>): PC + 1, then Crt.Delay(600) (<c>root:76ac</c>): 600 ms,
@@ -166,7 +169,7 @@ public sealed class PodGameHost(PodGame game) : IEclHost
             p.WallAhead = PodExplore.Wall(map, script, (sbyte)p.X, (sbyte)p.Y, p.Facing);
     }
 
-    /// <summary>PROGRAM (PoD <c>tpov_0040:1f1f</c>): 0 the start menu (hook), 1 save to slot Z and quit (Dark Queen: the ending film), 2 quit.</summary>
+    /// <summary>PROGRAM (PoD <c>tpov_0040:1f1f</c>): 0 the start menu (hook), 1 save to slot Z and quit (Dark Queen: the ending film), 2 quit; Dark Queen's 3 takes a level.</summary>
     public void Program(ushort program)
     {
         switch (program & 0xFF)
@@ -179,6 +182,10 @@ public sealed class PodGameHost(PodGame game) : IEclHost
                 break;
             case 1 when game.IsDqk:
                 P.Animation("ending"); // 0x3878B; no save, and the script goes on (0x328CF)
+                break;
+            case 3 when game.IsDqk: // 0x4F66D: the coffin's vampire takes two levels (script 0x3D)
+                if (game.Memory.Party?.Current is { } bitten)
+                    game.Effects.DqkScriptDrain(bitten);
                 break;
             case 1:
                 H.AutoSave?.Invoke(game);

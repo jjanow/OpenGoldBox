@@ -1,0 +1,26 @@
+# Lane C (s237): the player's turn, aim and round loop. W = live caller and the program's own run (tools/scripts/dqk_turn_oracle.py, turn.json.gz,
+# 3000 cases that carry items; DqkFightProgramTests.Turn.cs). A row that shares a kind names it. N = drawing, or no caller of ours where the program has one.
+0x2299D|W|Fight.StartRoundsPod, RoundPod|live: Fight.cs:241, 263; The_round_loop_2299D_2336C (rounds, order of turns, end; leadership once and first, clean-up once and last, blasts after every turn are checked on the program's side only: ours FightKit.cs:213, Fight.Pod.cs:168)
+0x22B8B|W|Fight.TurnSotsb|live: Fight.Pod.cs:166; One_turn_22B8B
+0x22CCF|W|FightMenu.PodRun|live: FightMenu.cs:239; The_turn_menu_22CCF_230D7
+0x230D7|W|FightMenu.PodEntries|live: FightMenu.Pod.cs:186; The_turn_menu_22CCF_230D7 (the words offered are compared)
+0x2336C|W|Fight.EndOfRoundPod|live: Fight.Pod.cs:144; The_round_loop_2299D_2336C
+0x23499|W|FightMenu.MoveCotab, UndoMove|live: FightMenu.cs:456, 641, 753; The_walk_23499 (450 cases; breaking the rooted facing on purpose fails 24)
+0x239A3|W|FightMenu.AttackByMove|live: FightMenu.cs:802; Attack_by_moving_239A3
+0x23B91|W|FightMenu.MakeQuick|live: FightMenu.Pod.cs:226, 278; The_turn_menu_22CCF_230D7 (Quick)
+0x248CE|W|PodCombatRows.HasThrowableWeapon|live: FightKit.PodWiring.cs:298, PodAimHostBase.cs:55; Arms_2488F_248CE_24C93
+0x24C93|W|Fight.PodFindAmmo|live: FightKit.PodWiring.cs:301, FightMenu.PodAim.cs:107; Arms_2488F_248CE_24C93
+0x272A3|W|PodCast.Cast|live: FightMenu.PodAim.cs:63; Cast_272A3, Under_water_the_player_is_told_why
+0x275E8|D|FlightAnimation.MissileCok|drawing only: picks and flies the missile's picture, no rule (Fight.cs:580)
+0x27751|W|Fight.UpdateHostileHpPercentPod|live: Fight.Pod.cs:211; The_round_loop_2299D_2336C (creatures of status 9 in 74 of 150 cases)
+0x2784F|W|Fight.PodCanAttack, PodFightRules.AllyAttackOk|live: FightMenu.cs:881, PodAim.PlayerAim.cs:428; Attacking_an_ally_2784F
+0x278C0|W|PodAim.AimMenu|live: PodAim.PlayerAim.cs:120; The_aim_2853D
+0x27AA6|W|PodAim.AimAttack|live: PodAim.PlayerAim.cs:144, 166; The_aim_2853D
+0x27BFC|W|PodAim.AimWalk|live: PodAim.PlayerAim.cs:133; The_aim_2853D (breaking the statue's rule on purpose fails 9)
+0x281C5|W|PodAim.AimStep|live: PodAim.PlayerAim.cs:110, 129; The_aim_2853D
+0x28426|W|PodAim.AimList|live: PodAim.PlayerAim.cs:109; The_aim_2853D
+0x2853D|W|PodAim.PlayerAimRun|live: FightMenu.PodAim.cs:24, 43; The_aim_2853D (450 cases)
+0x294E9|W|PodAim.AreaWorth|live: PodAi.cs:280 by PodAiCalls.cs:80; A_spell_worth_casting_294E9
+0x29C92|W|PodRays.Search|live: PodRays.cs:74, 115 from EffectHandlers.PodRays.cs:28 (effect 0x75); The_next_ray_29C92
+0x2A044|D|SweepAttack.Try|equal to the program with a budget written in by hand (The_sweep_2A044), but never made in play: the record is made all zero (0x4BFBE) and no write to byte 6 follows any load of its pointer. The program asks on the computer's turn (0x2A044's one caller); PodAi does not, ours asks in the player's walk (FightMenu.cs:861), always no
+0x2A215|D|FightSearch.EnemiesNear|equal to the program (Enemies_near_2A215), but only the sweep calls it, behind the budget that is always 0: never reached in play

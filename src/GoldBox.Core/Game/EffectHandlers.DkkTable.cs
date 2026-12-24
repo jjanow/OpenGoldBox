@@ -56,6 +56,12 @@ public sealed partial class EffectHandlers
             Diag($"DKoK effect handler {id}: outside the table DS:BE7E (ids 1..121); nothing done");
             return true;
         }
+        if (id == DkkFeeblemindEffect && !DkkFeeblemindAsProgram)
+        {
+            if (!removed)
+                CotabFeebleminded(c); // empty in the program (docs/re/original-bugs.md)
+            return true;
+        }
         var e = DkkHandlers[id];
         switch (e.Kind)
         {

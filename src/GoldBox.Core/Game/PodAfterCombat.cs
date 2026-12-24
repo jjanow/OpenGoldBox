@@ -254,6 +254,8 @@ public sealed partial class PodAfterCombat(EclParty party, Func<EclCharacter, Co
         state.TypesText = 1;
         var g = G;
         g[0] = 0;
+        if (state.Dqk)
+            g[0x2D] = 0; // 0x4AC3F clears it before the results; a won fight's surprise byte
         g[0x2E] = 0;
         g[0x1B] = 0;
         g[GNoItems] = 0;
@@ -652,17 +654,20 @@ public sealed partial class PodAfterCombat(EclParty party, Func<EclCharacter, Co
         item.Length > 0 && item[0] is > 0 and <= 0x28 && item.Length > item[0]
             ? System.Text.Encoding.Latin1.GetString(item, 1, item[0]) : "";
 
+    private const byte DqkDetectMagic = 0x3C;
+
     /// <summary>
     /// PoD <c>tpov_004f:107c</c>'s Detect test: only while the pool holds items, the current member's bytes +0x1E..+0xAA
     /// walked for the first 5, 0x0B or 0x4D (the three Detect Magic spells) while the member is in play (+0x1EE); its id
-    /// is the spell Detect casts, 0 none.
+    /// is the spell Detect casts, 0 none. The Dark Queen's 0x4B67C walks her 137 places and takes her deity's Detect Magic too.
     /// </summary>
     public static int DetectSpell(EclCharacter? current, bool items)
     {
         if (!items || current is null)
             return 0;
-        for (int k = 0; k <= 0x8C; k++)
-            if (current.Pools[Spells + k] is 5 or 0x0B or 0x4D && current.Pools[InPlay] != 0)
+        bool dqk = current.PoolsRecord.IsDqk;
+        for (int k = 0; k < (dqk ? 137 : 0x8D); k++)
+            if ((current.Pools[Spells + k] is 5 or 0x0B or 0x4D || (dqk && current.Pools[Spells + k] == DqkDetectMagic)) && current.Pools[InPlay] != 0)
                 return current.Pools[Spells + k];
         return 0;
     }

@@ -17,7 +17,7 @@ public sealed partial class DqkFightProgramTests
         foreach (var c in s.Case.GetProperty("cells").EnumerateArray())
             s.Map.Arena[c[0].GetInt32() % 50, c[0].GetInt32() / 50] = c[1].GetByte();
         if (s.Case.TryGetProperty("lure", out var lure))
-            s.Fight.State.SotsbLure = s.All[lure.GetInt32()];
+            s.Fight.State.SotsbLure = lure.GetInt32() < 0 ? null : s.All[lure.GetInt32()];
         if (s.Case.TryGetProperty("other", out var other))
             s.Fight.Record(s.Me).Other = other.GetInt32() < 0 ? null : s.All[other.GetInt32()];
     }

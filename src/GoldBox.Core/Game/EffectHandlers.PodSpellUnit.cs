@@ -34,7 +34,7 @@ public sealed partial class EffectHandlers
                 PodThrownLightning(c, node);
                 return true;
             case 0x7C: // PoD tpov_00bb:6b64
-                Pod7C(c);
+                PodNested(() => Pod7C(c)); // its cells are the engine's, kept after it
                 return true;
             case 0x75: // PoD tpov_00a1:4c33, the eye rays (the combat unit; EffectHandlers.PodRays.cs), on the engine's cells
                 PodNested(() => PodEyeRays(c));
@@ -204,5 +204,7 @@ public sealed partial class EffectHandlers
         Cells.Spell = 0x0A;
         s.Routine(0x0A, c);
         Cells.MultiTarget = 0;
+        if (!MirrorAsProgram)
+            Cells.Spell = 0; // the program leaves it, and weapon blows pass for a spell (original-bugs.md)
     }
 }

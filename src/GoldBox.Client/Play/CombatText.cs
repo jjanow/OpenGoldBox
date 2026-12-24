@@ -63,7 +63,7 @@ public enum CombatMsg
     // s30: the revive 0x2C753 (by the hostile byte: enemy, party side), handler 103's put-out-of-play (0x2BDF0), and the
     // handler texts 87 (0x110E0), 73 (0x16240), 77 (0x10629), 75 (0x10485), 131 (0x11CB1), 40 (0xF9A4), 135 (0x11DCA).
     StatusRevivedEnemy, StatusRevived, StatusEscapes, HandlerDiseased, HandlerRakes, HandlerHeldFast, HandlerSucksBlood,
-    HandlerStronger, HandlerAirClears, HandlerNeedsGiantStrength,
+    HandlerStronger, HandlerAirClears, HandlerBladesEnd, HandlerAcidDrains, HandlerNeedsGiantStrength,
     // s60: the effect handlers' other own texts, each START 0x16EC(creature, text, row 10, pause 1): 4 (0xEDFB), 7
     // (0xEEAF), 21 (0xF39A), 23 (0xF55D), 28 (0xF668), 30 (0xF6F0), 39 (0xF8E7), the missile dodge (0xFC5F), 43
     // (0xFD81); and the paralysing hit's START 0x2B8B(target, effect frames, text) (0x10294).
@@ -82,6 +82,8 @@ public enum CombatMsg
     CokWrongOrder, CokKenderOnly, DkkThiefLevel, CokWantsToKill, CokExplodes,
     // DKoK's leadership page before a fight (tpov_0089:4acf): heading, knight + this + the led member + this, the key.
     DkkLeadership, DkkLeads, DkkLeadsEnd, DkkLeadershipKey, DkkBank,
+    // Dark Queen under water: a spell that fizzles (0x272A3), a weapon that shoots (0x239A3).
+    DqkNoEffectUnderwater, DqkCannotUseUnderwater,
 }
 
 /// <summary>
@@ -257,6 +259,8 @@ public sealed class CombatText
         [CombatMsg.DkkBank] = "THE BANK",
         [CombatMsg.DkkLeads] = " COMMANDS ",
         [CombatMsg.DkkLeadsEnd] = ".",
+        [CombatMsg.DqkNoEffectUnderwater] = "THAT SPELL FAILS IN WATER",
+        [CombatMsg.DqkCannotUseUnderwater] = "IT WILL NOT SHOOT IN WATER",
         [CombatMsg.DkkLeadershipKey] = "PRESS ENTER TO GO ON",
         [CombatMsg.PartiallyHealed] = "FEELS BETTER",
         [CombatMsg.HandlerDiseased] = "IS SICKENED",
@@ -265,6 +269,8 @@ public sealed class CombatText
         [CombatMsg.HandlerSucksBlood] = "DRINKS BLOOD",
         [CombatMsg.HandlerStronger] = "GAINS MIGHT",
         [CombatMsg.HandlerAirClears] = "THE CLOUD THINS",
+        [CombatMsg.HandlerBladesEnd] = "THE WHIRLING BLADES ARE GONE", // Dark Queen's own, as the next
+        [CombatMsg.HandlerAcidDrains] = "THE ACID SEEPS AWAY",
         [CombatMsg.HandlerNeedsGiantStrength] = "NEEDS A GIANT'S MIGHT",
         [CombatMsg.HandlerStartsTraining] = "BEGINS TO PRACTISE",
         [CombatMsg.HandlerHardier] = "GROWS TOUGHER",
@@ -569,9 +575,10 @@ public sealed class CombatText
         CombatMsg.SotsbWillYouDeposit, CombatMsg.SotsbScrollOops,
     };
 
-    /// <summary>Keys only the Krynn programs have (<c>CokTextCatalog</c>, <c>DkkTextCatalog</c>): the others find none.</summary>
+    /// <summary>Keys only the Krynn programs have (<c>CokTextCatalog</c>, <c>DkkTextCatalog</c>, <c>DqkTextCatalog</c>): the others find none.</summary>
     public static readonly IReadOnlySet<CombatMsg> CokOnly =
-        Enum.GetValues<CombatMsg>().Where(m => m.ToString() is var n && (n.StartsWith("Cok", StringComparison.Ordinal) || n.StartsWith("Dkk", StringComparison.Ordinal))).ToHashSet();
+        Enum.GetValues<CombatMsg>().Where(m => m.ToString() is var n && (n.StartsWith("Cok", StringComparison.Ordinal) || n.StartsWith("Dkk", StringComparison.Ordinal) ||
+            n.StartsWith("Dqk", StringComparison.Ordinal) || m is CombatMsg.HandlerBladesEnd or CombatMsg.HandlerAcidDrains)).ToHashSet();
 
     /// <summary>How many of the texts came from the game files.</summary>
     public int FromGame => _texts.Count;

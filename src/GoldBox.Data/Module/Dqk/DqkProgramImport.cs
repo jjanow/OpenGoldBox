@@ -7,7 +7,7 @@ namespace GoldBox.Data.Module.Dqk;
 
 /// <summary>
 /// The program part of DQK's import (docs/re/dqk-program-tables.md): <c>text/en.json</c> (spell names, item words, messages
-/// and names), the decoded rules files under <c>dqk-1.1</c> and <c>rules/recalc.json</c> (the tables of
+/// and names), the decoded rules files under <c>dqk-1.1</c> (v1.0's and the German release's tables are the same bytes at other places: <see cref="DqkRelease"/>) and <c>rules/recalc.json</c> (the tables of
 /// <see cref="Windows"/> with no file of their own: creation, level limits, starting kits, spell lists).
 /// </summary>
 public static class DqkProgramImport
@@ -29,7 +29,8 @@ public static class DqkProgramImport
             return; // the missing program is the importer's own warning
         if (program.Offsets is null)
         {
-            report.Notes.Add($"{DqkFiles.Program} is not v1.1's: text/en.json and the program's rules tables not written");
+            report.Warnings.Add($"{DqkFiles.Program} is a release that is not known ({string.Join(", ", DqkRelease.All.Select(r => "v" + r.Version))} are): " +
+                                "its rules tables and messages were not read, so the game cannot be played from this folder");
             return;
         }
         var texts = program.Texts();
@@ -71,7 +72,7 @@ public static class DqkProgramImport
         return new ViewTablesDocument { Start = [], Width = [], Height = [], Column = column, Row = row, SkyColours = [] };
     }
 
-    /// <summary>The decoded rules files; empty when the program is not v1.1's.</summary>
+    /// <summary>The decoded rules files; empty for a release that is not known.</summary>
     public static PorRulesSet Decode(DqkProgram program)
     {
         if (program.Offsets is not { } o)

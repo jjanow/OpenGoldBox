@@ -8,7 +8,7 @@ using GoldBox.Data.Module.Dqk;
 namespace GoldBox.Client.Tests;
 
 /// <summary>Dark Queen's way out for sounds (docs/re/sound.md section 16) and her titles and ending (docs/re/dqk-art.md section 5).</summary>
-public sealed class DqkClientSoundTests
+public sealed class DqkClientSoundTests(Xunit.Abstractions.ITestOutputHelper log)
 {
     private static string Module() => TestImportCache.Import("dqk-module", DqkData.Dir!, importer: (g, o) => DqkImporter.Import(g, o)).Dir;
 
@@ -35,6 +35,76 @@ public sealed class DqkClientSoundTests
         sound.Play(32);
         sound.Play(9);
         Assert.DoesNotContain(sent, s => s.StartsWith("song ") || s.StartsWith("effect "));
+    }
+
+    /// <summary>Pools' numbers and Amiga words on the hooks become her words; a step (0x10236) is 14 where the script's cell 0x3A is 3
+    /// and 15 where it is 6. An effect is its word less 3.</summary>
+    [DqkFact]
+    public void Every_word_of_the_fight_and_the_step_reaches_its_effect()
+    {
+        var sent = new List<string>();
+        int ground = 0;
+        var sound = new DqkClientSound(null, Module(), ClientSoundDevice.AdLib) { Sent = sent.Add, Ground = () => ground };
+        var hooks = new GoldBox.Data.Pod.PodHooks();
+        sound.Attach(hooks);
+        string Of(Action play)
+        {
+            sent.Clear();
+            play();
+            return string.Join(", ", sent);
+        }
+        Assert.Equal("effect 0", Of(() => hooks.Sound!(false, PodSoundWords.Cast)));
+        Assert.Equal("effect 7", Of(() => hooks.Sound!(false, PodSoundWords.Thrown)));
+        Assert.Equal("effect 9", Of(() => hooks.Sound!(false, PodSoundWords.Burst)));
+        Assert.Equal("effect 2", Of(() => hooks.EffectOrAmiga!(6, 5)));
+        foreach (var (cell, effect) in ((int, int)[])[(0, 8), (3, 11), (6, 12), (1, 8)])
+        {
+            ground = cell;
+            Assert.Equal($"effect {effect}", Of(() => hooks.Sound!(false, PodSoundWords.Step)));
+        }
+    }
+
+    /// <summary>Every sound setting a player can choose plays all eight songs: the word reaches a driver and its first ten seconds are
+    /// heard on the chip. The Roland's form of the songs is run but has no synthesizer and no setting.</summary>
+    [DqkFact]
+    public void All_eight_songs_sound_on_every_device()
+    {
+        string module = Module();
+        var songs = DqkSound.Document(module)!.Songs;
+        Assert.Equal(DqkSoundUnit.Songs, songs.Count);
+        foreach (var device in Enum.GetValues<ClientSoundDevice>())
+        {
+            var sent = new List<string>();
+            var sound = new DqkClientSound(null, module, device) { Sent = sent.Add };
+            foreach (var song in songs)
+            {
+                sent.Clear();
+                sound.Play(song.Word);
+                Assert.Contains($"song {song.Word - DqkSoundUnit.FirstSong} {ClientAudio.DqkMusicDevice(device)}", sent);
+            }
+        }
+        // The devices that share a driver and a chip share the sound.
+        var chips = new[] { ClientSoundDevice.Speaker, ClientSoundDevice.Tandy, ClientSoundDevice.TandyEarly, ClientSoundDevice.AdLib };
+        var heard = new System.Collections.Concurrent.ConcurrentDictionary<(ClientSoundDevice Device, int Word), double>();
+        Parallel.ForEach(chips.SelectMany(d => songs.Select(s => (d, s))), new() { MaxDegreeOfParallelism = 4 }, x =>
+        {
+            var driver = ClientAudio.DqkMusicDevice(x.d)!.Value;
+            var player = new AilMusicPlayer(DqkSound.Music(module, driver)!, driver, 44100,
+                x.d == ClientSoundDevice.TandyEarly ? TandyChip.Sn76496 : TandyChip.Ncr8496);
+            Assert.True(player.Play(x.s.File, x.s.Sequence), $"{x.d} {x.s.Word}");
+            var buffer = new float[4410];
+            int loud = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                player.Render(buffer);
+                loud += buffer.Max() - buffer.Min() > 0.01f ? 1 : 0;
+            }
+            Assert.Null(player.Failed);
+            heard[(x.d, x.s.Word)] = loud / 100.0;
+        });
+        foreach (var d in chips)
+            log.WriteLine($"{d}: {string.Join(" ", songs.Select(s => $"{s.Word}={heard[(d, s.Word)]:P0}"))}");
+        Assert.All(heard, h => Assert.True(h.Value > 0.5, $"{h.Key}: heard in {h.Value:P0} of ten seconds"));
     }
 
     [Theory]

@@ -58,7 +58,7 @@ public sealed partial class FightMenu
         var rec = Record;
         var k = PodK;
         var e = new List<byte>();
-        if (rec[CombatRecord.Movement] > 0)
+        if (rec[CombatRecord.Movement] > 0 || Fight.Dqk) // 0x230D7 has no such word: the cursor keys walk at any time, to strike too
             e.Add(PodMove);
         e.Add(PodAim);
         if (WeaponSets is { } sets && sets.FireOffered(Fight, c))

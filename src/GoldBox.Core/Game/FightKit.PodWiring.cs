@@ -40,6 +40,8 @@ public sealed partial class FightKit
                 var r = PodReady.ReadyInFight(c, item, stats, fx);
                 return new ReadyResult(r.Refusal, r.InTheWay, r.Message != PodReady.Message.None);
             };
+        if (Dqk) // a mage's level and range follow the moon (0x0B4E0), also before anybody has cast in this fight
+            (fight.Spells as FightSpells)?.Bind(fight);
         var aim = new PodAim(fight, Spells);
         // PoD tpov_00bb:0d5b, the spell's range the aim reads (the AI's search, the area worth, the player's aim):
         // FightSpells.PodRange on the fight's spell unit (unwired it was 1 for every spell)

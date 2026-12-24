@@ -126,7 +126,7 @@
 42151|-|N|VMENU
 422B7|-|N|HMENU
 43572|-|N|a text and a wait
-43B26|K !|same|a step in the dungeon: over the map's edge to the other side; one time step, two when searching
+43B26|K !|same|a step in the dungeon: over the map's edge to the other side; one minute, ten when searching
 441B3|K !|same|leaves the move menu: takes the step when the way is open
 43DC5|-|N|the move menu: turn, area map, cast, view, encamp, search, look
 @Screens

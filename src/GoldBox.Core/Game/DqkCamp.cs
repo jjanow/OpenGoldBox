@@ -151,10 +151,10 @@ public static class DqkCamp
     /// The scroll lists: 3 what can be scribed and 6 what is marked over the member's items (0x5AD2A), 2 the scroll
     /// <paramref name="one"/>, 7 the scrolls of the bundle <paramref name="one"/>. 0x5ABAB per scroll: cleric scrolls (item class 12)
     /// not in 3 and 6; read magic (effect 0x10), or a cleric on a cleric scroll, identifies it; then each spell the member may cast
-    /// from a scroll.
+    /// from a scroll (<paramref name="inFight"/>: a human mage in body armour may not, 0x5A311 in mode 5).
     /// </summary>
     public static List<CampSpellRow> Scrolls(int mode, EclCharacter c, byte[]? one, Func<int, int> spellClass, Func<int, int> spellLevel,
-        Func<int, int> itemClass, Func<EclCharacter, byte, bool> hasEffect)
+        Func<int, int> itemClass, Func<EclCharacter, byte, bool> hasEffect, bool inFight = false)
     {
         var rows = new List<CampSpellRow>();
         int last = 0;
@@ -170,7 +170,7 @@ public static class DqkCamp
             for (int k = 0; k < 3; k++)
             {
                 byte b = it[PodCampMagic.ScrollBytes + k];
-                if ((pending ? b <= 0x80 : b == 0) || !CanCast(spellClass(b & 0x7F), c, scroll: true, inFight: false))
+                if ((pending ? b <= 0x80 : b == 0) || !CanCast(spellClass(b & 0x7F), c, scroll: true, inFight))
                     continue;
                 int level = spellLevel(b & 0x7F);
                 rows.Add(new CampSpellRow(b & 0x7F, b > 0x7F, it, level != last ? level : null));
@@ -196,6 +196,9 @@ public static class DqkCamp
         }
         return rows;
     }
+
+    /// <summary>0x5ED25: power 0x40 does nothing under water (0 here).</summary>
+    public static byte PowerSpell(byte power, bool underWater) => underWater && power == 0x40 ? (byte)0 : PowerSpell(power);
 
     /// <summary>0x5ED25: the item powers whose numbers are deity spells or empty places of hers are cast as 127 to 137.</summary>
     public static byte PowerSpell(byte power) => power switch

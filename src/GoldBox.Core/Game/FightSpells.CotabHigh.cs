@@ -388,7 +388,8 @@ public sealed partial class FightSpells
     /// <summary>
     /// tpov_00c2:55f2 Feeblemind, on DS:744F: its save against spells +0xE3 is changed for the resolution by its class
     /// byte +0x75 (0 → −1, 5 → +4, else +2) and put back after; the plain resolution; when the target carries
-    /// 0x44 its handler runs with a nil record.
+    /// 0x44 its handler runs with a nil record. Death Knights (<c>tpov_00a3:4a04</c>) gives its own 0x3D in play
+    /// (<see cref="EffectHandlers.DkkFeeblemindAsProgram"/>).
     /// </summary>
     private void CotabFeeblemind(int spell, EclCharacter caster)
     {
@@ -403,8 +404,9 @@ public sealed partial class FightSpells
             _ => (byte)(kept + 2),
         };
         Resolve(spell, 0, false, 0, 0, caster);
-        if (EffectHandlers.FindEffect(t, 0x44) is not null)
-            Effects.CallHandler(0x44, t, null, false);
+        byte effect = Dkk && !Effects.DkkFeeblemindAsProgram ? EffectHandlers.DkkFeeblemindEffect : (byte)0x44;
+        if (EffectHandlers.FindEffect(t, effect) is not null)
+            Effects.CallHandler(effect, t, null, false);
         t[save] = kept;
     }
 }

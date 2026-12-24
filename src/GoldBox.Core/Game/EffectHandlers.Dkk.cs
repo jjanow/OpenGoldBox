@@ -311,7 +311,9 @@ public sealed partial class EffectHandlers
     }
 
     /// <summary><c>tpov_00a3:4fd3</c> (81): the pick (spell 10), "gazes!" (row 10, pause), the flight to the aim (4 frames),
-    /// DS:BE70 = 10 (left set) and Charm Person's routine on the targets picked.</summary>
+    /// DS:BE70 = 10 and Charm Person's routine on the targets picked. The program leaves the cell at 10 until the next cast, so a
+    /// weapon hit passes for a first-level spell: a globe (59) stops it. Cleared here (docs/re/original-bugs.md;
+    /// <see cref="MirrorAsProgram"/> keeps it).</summary>
     private void DkkCharmGaze(EclCharacter c)
     {
         if (CotabSpecialFight(81) is not var (f, s) || !BreathPick(f, s, 10))
@@ -326,6 +328,8 @@ public sealed partial class EffectHandlers
         Cells.Spell = 10;
         if (Current is { } cur)
             s.Routine(10, cur);
+        if (!MirrorAsProgram)
+            Cells.Spell = 0;
     }
 
     /// <summary>

@@ -409,10 +409,6 @@ public static partial class EffectLabels
         return t;
     }
 
-    /// <summary>Pools of Darkness's labels (<see cref="PodTable"/>) while a PoD game runs.</summary>
-    public static void UsePod(IReadOnlyList<GoldBox.Data.Module.SpellEntry>? spells, IReadOnlyList<string>? names) =>
-        _labels = PodTable(spells, names);
-
     /// <summary>
     /// PoD's labels by the routine each id runs (docs/re/pod-effects.md, <c>PodEffects.Handlers*.cs</c>,
     /// <c>EffectHandlers.PodSpellUnit.cs</c>, <c>PodRays</c>). PoD keeps SotSB's numbers for most ids, so those keep SotSB's

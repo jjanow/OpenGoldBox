@@ -134,6 +134,7 @@ public sealed class DqkTownTests(ITestOutputHelper output)
         var v = DqkVault.Read(g.VaultFile!);
         Assert.Equal((1234u, 5u, 6u, 2), (v.Steel, v.Gems, v.Jewelry, v.Items.Count));
         g.Hooks.View!(g);
+        g.Hooks.Cast!(g);
         g.Hooks.Temple!(g);
         g.Hooks.Shop!(g, 1);
         Assert.Empty(player.RefusedWords);
@@ -159,6 +160,31 @@ public sealed class DqkTownTests(ITestOutputHelper output)
         g.Camp.RestTime[CampTime.Hours] = 9;
         rest.Run(new Quiet(), display: false);
         Assert.Equal((3, 15), ((int)Math.Min(r[DqkCamp.Memorised], r[DqkCamp.Memorised + 1]), (int)Math.Max(r[DqkCamp.Memorised], r[DqkCamp.Memorised + 1])));
+    }
+
+    /// <summary>Scribe (0x45613) from a bundle, the rest (0x4525C) and the scroll it leaves (0x59AEE): the spell is in the book, the bundle a single scroll.</summary>
+    [DqkFact]
+    public void A_spell_is_scribed_from_a_bundle_by_resting()
+    {
+        var g = Saved(new WanderingPlayer(0, leaves: true));
+        var c = g.Memory.Party!.Members.First(m => m.Name.StartsWith("ALAR"));
+        g.Memory.Party.SetCurrent(c);
+        foreach (var m in g.Memory.Party.Members)
+            for (int i = 0; i < DqkCamp.MemorisedCount; i++)
+                m.Record[DqkCamp.Memorised + i] &= 0x7F; // nothing else to prepare
+        byte[] a = Scroll(15), b = Scroll(16), bundle = Bundle(a, b);
+        c.Items.Clear();
+        c.Items.AddRange([bundle, a, b]);
+        c.PoolsRecord[PodSpellLists.Book + 15] = 0;
+        var ui = System.Reflection.DispatchProxy.Create<IPodMagicUi, DqkGateProgramTests.Answers>();
+        var picks = new Queue<(int, bool)>([(0, false), (15, true), (0, true), (0, true)]); // no marks yet; the spell; done; the marks, kept
+        ((DqkGateProgramTests.Answers)(object)ui).By["List"] = _ => picks.Dequeue();
+        var magic = new PodCampMagic(g.SpellClass, g.SpellLevel) { Readable = _ => true };
+        new PodCampSpells(g.Memory, magic, ui).RunScribe();
+        Assert.Equal(0x80 | 15, a.Skip(PodCampMagic.ScrollBytes).Take(3).Max());
+        magic.RestForPreparation(PodHostScreens.NewRest(g), new Quiet());
+        Assert.NotEqual(0, c.PoolsRecord[PodSpellLists.Book + 15]);
+        Assert.Same(b, Assert.Single(c.Items));
     }
 
     private sealed class Quiet : ICampRestUi

@@ -133,6 +133,16 @@ public sealed class AreaMap
         return (DoorBarrier)((_planes[3 * Squares + cy * Width + cx] >> shift) & (OneBitBarriers ? 1 : 3));
     }
 
+    /// <summary>Dark Queen (0x610E7): bits 3 and 1 of the square's fourth plane as a number from 0 to 3, the backdrop the square looks at; off
+    /// the map 0, whatever the script. Her scripts read it at $003D as the kind of place the party stands in.</summary>
+    public int BackdropBits(int x, int y)
+    {
+        if (!Contains(x, y))
+            return 0;
+        int v = _planes[3 * Squares + y * Width + x];
+        return (v & 8) >> 2 | (v & 2) >> 1;
+    }
+
     /// <summary>The event byte of a square (plane 2). Bit 7 picks the second sky colour; the rest is the script's.</summary>
     public int Event(int x, int y) => Resolve(x, y) is var (cx, cy) ? _planes[2 * Squares + cy * Width + cx] : 0;
 }

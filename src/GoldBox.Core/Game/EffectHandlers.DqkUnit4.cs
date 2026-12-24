@@ -16,7 +16,7 @@ public sealed partial class DqkEffects
             t.Record[at + i] = (byte)(v >> 8 * i);
     }
 
-    private void Drain(EclCharacter? t, byte count)
+    internal void Drain(EclCharacter? t, byte count)
     {
         if (t is null)
             return;

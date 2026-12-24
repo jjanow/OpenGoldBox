@@ -102,7 +102,7 @@ The Client checks the party on every update while the game logic waits (`PartyWa
 - **Ignore race limits** (`Core/Game/RaceLimitCheat.cs`, s236): the game's highest levels, each class's own table and the ability
   limits stay, and changing class stays for humans, who get no multi-class: from Curse on, two classes mark a human who changed class. A class the race has no starting age for takes the race's age for a fighter
   (ours: the programs' tables have nothing there). Turned off again, characters keep what they have. The games but
-  Death Knights test a race's highest level exactly, so there a character already past it is not stopped afterwards either (as an imported one). The character manager's rules check still names such a character. No race is changed, unlike the race hack.
+  Death Knights test a race's highest level exactly, so there a character already past it is not stopped afterwards either (as an imported one). The character manager's rules check says nothing of what the option allows while it is on; off, it names it and adds that the option allows it (s237: a record has no mark of how it was made). No race is changed, unlike the race hack.
 - Arrows and bolts are the program's ammunition types (START 0x0BA0); darts are type 9 in PoR's ITEMS data. GBC's
   defaults (`Data/Configuration.txt` in GBC 2.65's `gbc.zip`): amount 50, highest plus per game 0 for PoR
   and Curse, 1 for SotSB, 2 for PoD, 0 / 1 / 2 for CoK / DKoK / DQK, 0 / 1 for GtSF / TotSF, 1 for FRUA, none for the

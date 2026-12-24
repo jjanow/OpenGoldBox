@@ -240,7 +240,8 @@ public sealed partial class DqkEffects
         return more.StandUp(c, 20, T(text));
     }
 
-    /// <summary>0x5042D: the aurak's breath and bolts. No class of the program runs it (original-bugs.md).</summary>
+    /// <summary>0x5042D: the aurak's breath and bolts. No class of the program runs it; here class 14 does
+    /// (<see cref="EffectHandlers.DqkAuraksAsProgram"/>, original-bugs.md).</summary>
     private void AurakTurn(EclCharacter c, byte[] node)
     {
         if (cells.CellAE8D == 0)

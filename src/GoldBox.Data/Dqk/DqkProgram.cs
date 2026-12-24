@@ -32,7 +32,7 @@ public sealed record DqkProgramOffsets(int Spells, int SpellNames, int ItemWords
     int ClassesByRace, int LevelLimits, int TurnUndead, int AiSteps);
 
 /// <summary>
-/// The Dark Queen of Krynn DOS v1.1's program tables and names (docs/re/dqk-program-tables.md). Nothing of the program is
+/// The Dark Queen of Krynn DOS's program tables and names, v1.1's and by <see cref="DqkRelease"/> the other two releases' (docs/re/dqk-program-tables.md). Nothing of the program is
 /// in our code. Classes are 0 cleric, 1 knight, 2 fighter, 3 paladin, 4 ranger, 5 mage, 6 thief.
 /// </summary>
 public sealed class DqkProgram
@@ -88,20 +88,26 @@ public sealed class DqkProgram
 
     private readonly byte[] _exe, _ds;
 
-    /// <summary>The tables' offsets, or null when the program is not v1.1's (another size, or an instruction of
-    /// <see cref="Readers"/> is not there).</summary>
+    /// <summary>The tables' offsets in <see cref="Ds"/>, or null when the program is none of <see cref="DqkRelease.All"/> (another size, or an
+    /// instruction of <see cref="Readers"/> is not there).</summary>
     public DqkProgramOffsets? Offsets { get; }
 
+    /// <summary>The data segment by v1.1's offsets: v1.1's own, or another release's tables laid out like it (<see cref="DqkRelease.Shape"/>).</summary>
     public ReadOnlySpan<byte> Ds => _ds;
+
+    /// <summary>The release by the program's length, or null for one that is not known.</summary>
+    public DqkRelease? Release { get; }
 
     public DqkProgram(byte[] exe)
     {
         _exe = exe;
-        _ds = exe.Length > DataSegment ? exe[DataSegment..] : [];
-        if (exe.Length != V11Size)
+        Release = DqkRelease.Of(exe);
+        _ds = Release?.Shape(exe) ?? [];
+        if (Release is not { } release)
             return;
-        var at = Readers.ToDictionary(kv => kv.Key, kv => Imm(exe, kv.Value));
-        if (at.Values.Any(v => v is null) || CombatReaders.Any(r => Imm(exe, r.Reader) != r.Table))
+        int? Named(int reader) => release.Code(reader) is { } own && Imm(exe, own) is { } table ? release.Table(table) : null;
+        var at = Readers.ToDictionary(kv => kv.Key, kv => Named(kv.Value));
+        if (at.Values.Any(v => v is null) || CombatReaders.Any(r => Named(r.Reader) != r.Table))
             return;
         int A(string name) => at[name]!.Value;
         Offsets = new DqkProgramOffsets(A(nameof(DqkProgramOffsets.Spells)), A(nameof(DqkProgramOffsets.SpellNames)),
@@ -131,8 +137,8 @@ public sealed class DqkProgram
     /// <summary>The string a far pointer of the table at <paramref name="table"/> names.</summary>
     private string Name(int table, int index)
     {
-        int at = BinaryPrimitives.ReadUInt16LittleEndian(_ds.AsSpan(table + 4 * index));
-        var s = _ds.AsSpan(at);
+        int at = BinaryPrimitives.ReadUInt16LittleEndian(_ds.AsSpan(table + 4 * index)); // the release's own place
+        var s = _exe.AsSpan(Release!.DataSegment + at);
         return System.Text.Encoding.Latin1.GetString(s[..s.IndexOf((byte)0)]);
     }
 
@@ -151,7 +157,7 @@ public sealed class DqkProgram
     {
         var texts = ItemWords();
         if (Offsets is not null)
-            foreach (var (key, s) in DqkTextCatalog.Read(_exe))
+            foreach (var (key, s) in DqkTextCatalog.Read(_exe, Release!))
                 texts[key] = s;
         return texts;
     }

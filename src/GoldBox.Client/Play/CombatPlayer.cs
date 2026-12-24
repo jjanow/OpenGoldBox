@@ -252,10 +252,14 @@ public sealed class CombatView
     public bool Rebuild(int x, int y, int delta)
     {
         // PoD: the program keeps the origin in the arena (+2 / +3), moved by its own scroll PoD tpov_0135:08bf on the
-        // panels, steps and turns (PodCombatSquares, PodCombatView.Scroll); the view shows that origin (s185 lane E)
+        // panels, steps and turns (PodCombatSquares, PodCombatView.Scroll); the view shows that origin (s185 lane E).
+        // The Core moves it for the menu's panels and the aim; the turn's start (Dark Queen 0x2B615(creature, 2)), the
+        // steps (0x25420), the poses and the flights come through here (s237: they moved nothing, so a turn could start
+        // over an empty part of the map). The slots' screen offsets follow the origin, as in 08bf.
         if (Fight is { Pod: true, Map: CombatMap pm })
         {
-            bool moved = ViewX != pm.Arena.ViewX || ViewY != pm.Arena.ViewY;
+            PodCombatView.Scroll(pm.Arena, (byte)delta, y, x, null, pm.PodSquares.ScreenOffsets);
+            bool moved = delta == 255 || ViewX != pm.Arena.ViewX || ViewY != pm.Arena.ViewY;
             ViewX = pm.Arena.ViewX;
             ViewY = pm.Arena.ViewY;
             return moved;
@@ -692,7 +696,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         // Curse's cast tpov_00c2:12e1 stores DS:7600 = 1 (:14fb) after the target pick, right before this pose
         // (0b3f(0, 1, dir, caster)); not at its message, and not at all when nothing is picked (read s131). The menu's
         // Cast (tpov_008d:276d with 0) has stored it already, before the spell list's choice is announced (:27ef).
-        if (View.Fight is { Program: FightProgram.Cotab })
+        if (View.Fight is { Program: FightProgram.Cotab } or { Pod: true })
             MapShown = true;
         if (Square(c) is not { } sq || !MapShown)
             return;
@@ -755,7 +759,9 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         // else 1; with 0 the turn's centring (tpov_0121:1356), its steps' scrolls and redraws (tpov_008d:0748) and its
         // facing's scroll (tpov_0121:0b3f) are skipped. Set again before each AI step (CotabStepFaced), by an attack
         // (tpov_008d:19db) and by a cast (Posed). s130 DOSBox-X: the demo's dragon walks off-view with the view still.
-        MapShown = View.Fight is not { Program: FightProgram.Cotab } || c[FightRules.Hostile] == 0 || AnyCellInView(c);
+        // Pools and Dark Queen the same (DQK 0x2B615's caller, DS:C3F5).
+        MapShown = View.Fight is not ({ Program: FightProgram.Cotab } or { Pod: true }) || c[FightRules.Hostile] == 0 ||
+                   AnyCellInView(c);
         if (MapShown)
             Centered(c, 2, true);
         // A menu-driven creature's panel is drawn again by the menu loop (0x9B21) right away: it types once there
@@ -858,6 +864,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     {
         View.HitMarker = null;
         _stepView = (View.ViewX, View.ViewY);
+        // Pools and Dark Queen set the flag again before each AI step (PodAi.StepSeen, DQK DS:C3F5), as Curse does in
+        // CotabStepFaced
+        if (View.Fight is { Pod: true } pod)
+            MapShown = pod.State.CotabAttacking > 0 || c[FightRules.Hostile] == 0 || AnyCellInView(c);
         if (Square(c) is not { } old || !MapShown)
             return;
         bool ai = c[CombatRules.AutoCombat] != 0;
@@ -1542,6 +1552,12 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                                 (View.HeldGround ??= []).TryAdd(gone.Cell(i), cmap.Arena[gone.Cell(i).X, gone.Cell(i).Y]);
                 PageSay(t[CombatMsg.HandlerAirClears]);
                 break;
+            case EffectEvent.BladesEnd:
+                PageSay(t[CombatMsg.HandlerBladesEnd]);
+                break;
+            case EffectEvent.AcidDrains:
+                PageSay(t[CombatMsg.HandlerAcidDrains]);
+                break;
             case EffectEvent.NeedsGiantStrength:
                 PageSay(t[CombatMsg.HandlerNeedsGiantStrength]);
                 break;
@@ -2153,6 +2169,9 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             RowActions = new HashSet<int> { 0 },
             Labels = labels,
             Paging = SpellPaging(2),
+            // The Dark Queen's list (0x272A3 passes - 1 each time, 0x100D5 steps down past the headings): on the first spell, as the camp's
+            Selected = menu.Fight.Spells is FightSpells { Dqk: true } ? Math.Max(0, ids.ToList().FindIndex(s => s != 0)) : 0,
+            OpensOnHeadings = menu.Fight.Spells is FightSpells { Dqk: true },
             // Curse in a fight: tpov_00af:347c draws root:1330 alone (no rule under the title)
             Spell = SpellLists.Layout(menu.Creature, Resources().Texts, Msg.InMemory, prompt: true) with
             {
@@ -2184,11 +2203,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         var t = Text;
         // Alt-M (0x9CD1 / 0x9CE7), Alt-X's refusal (0x9DC0) and Alt-X's own message (0x1638E) go through the message
         // routine START 0x1693: row 24 in green, the game-speed pause, row 24 cleared; the panel stays (DOSBox-X s24).
-        if (notice == FightNotice.CampOnlySpell)
+        if (notice is FightNotice.CampOnlySpell or FightNotice.DqkNoEffectUnderwater)
         {
             // 0x14C0F → START 0x2233 (0x1693): row 24 in green over the spell list, the pause, then (ai = 0) the redraw
             // START 0x3728, 0x319D2, START 0x1583 back to the map and the menu (DOSBox-X s49: Find Traps from the list).
-            PageSay(t[CombatMsg.CampOnlySpell]);
+            PageSay(t[notice == FightNotice.CampOnlySpell ? CombatMsg.CampOnlySpell : CombatMsg.DqkNoEffectUnderwater]);
             View.KeptList = null;
             return;
         }
@@ -2268,6 +2287,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         {
             FightNotice.Blocked => t[CombatMsg.Blocked],
             FightNotice.NotWithThatWeapon => t[CombatMsg.NotWithThatWeapon],
+            FightNotice.DqkCannotUseUnderwater => t[CombatMsg.DqkCannotUseUnderwater],
             FightNotice.Bandaged => t[CombatMsg.IsBandaged],
             FightNotice.Sweeps => t[CombatMsg.Sweeps],
             FightNotice.TurnsUndead => t[CombatMsg.TurnsUndead],

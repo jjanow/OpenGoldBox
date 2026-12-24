@@ -77,6 +77,7 @@ public partial class DkkSpellProgramTests
             CotabClassLevels = Kit.Value.CotabClassLevels, SpellTable = Kit.Value.Spells,
             DkkTraining = Kit.Value.CokTraining, DkkClassRecalc = Recalc.Value.Class,
             HealWrapsAsProgram = true, // the maximum HP rebuilt from the rolled ones, as the program
+            DkkFeeblemindAsProgram = true, // the draining touch
         };
         var spells = new FightSpells(Kit.Value.Spells, fx, random.Next)
         {
@@ -307,7 +308,7 @@ public partial class DkkSpellProgramTests
     }
 
     /// <summary>Feeblemind's table row names effect 0x44, here the two-level drain by touch (handler 68), and its own id 0x3D has an
-    /// empty handler: the target's Intelligence and Wisdom never go down, so no save of this game has any to give back
+    /// empty handler: in the program Intelligence and Wisdom never go down, so no save of this game has any to give back; ours: DkkFeeblemindTests
     /// (docs/re/original-bugs.md).</summary>
     [OracleFact]
     public void Feeblemind_leaves_the_mind_alone()

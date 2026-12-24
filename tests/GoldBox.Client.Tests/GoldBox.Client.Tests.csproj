@@ -25,6 +25,7 @@
     <!-- The test caches (keys, pruning) shared with the Core tests. -->
     <Compile Include="..\GoldBox.Core.Tests\Support\TestImportCache.cs" Link="Support\TestImportCache.cs" />
     <!-- The game-data gates (PorFact, CotabFact, PorAmigaFact...) shared with the Core tests: a test without its data is skipped, never silently passed. -->
+    <Compile Include="..\GoldBox.Core.Tests\Support\PatchRig.cs" Link="Support\PatchRig.cs" />
     <Compile Include="..\GoldBox.Core.Tests\Support\PorData.cs" Link="Support\PorData.cs" />
     <Compile Include="..\GoldBox.Core.Tests\Support\CotabData.cs" Link="Support\CotabData.cs" />
     <Compile Include="..\GoldBox.Core.Tests\Support\SotsbData.cs" Link="Support\SotsbData.cs" />

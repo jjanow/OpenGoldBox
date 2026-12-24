@@ -105,8 +105,8 @@ public sealed class CokRulesCheck(byte[] ds, CokRecalc recalc, CokTraining train
             Error("classes", "no player class");
             return issues;
         }
-        if (!CokCharacterCreation.ClassesFor(ds, race, _tables).Contains(cls))
-            Error("classes", $"{classes} is not offered to a {c.Race}");
+        if (RaceLimitCheat.NotOffered(cls, race, 6, Enumerable.Range(0, CokCharacterCreation.RaceCount), k => CokCharacterCreation.ClassesFor(ds, k, _tables)) is { } by)
+            Error("classes", $"{classes} is not offered to a {c.Race}" + by);
         KrynnRecord r = n.Record;
         bool Has(params string[] names) => c.Classes.Any(x => names.Contains(x.Class) && x.Level > 0);
         CheckKrynn(c, r, race, cls, Has("cleric"), Has("magic-user"), Has("knight"), Error, Warn);
@@ -134,9 +134,9 @@ public sealed class CokRulesCheck(byte[] ds, CokRecalc recalc, CokTraining train
                 Error(field, $"level {cl.Level} is above {Game}'s {max}");
             else if (cl.Level > 1 && c.Experience < training.Need(row, cl.Level))
                 Warn(field, $"level {cl.Level} needs {training.Need(row, cl.Level)} experience, the character has {c.Experience}");
-            if (Enumerable.Range(1, Math.Max(0, Math.Min(cl.Level, 40) - 1)).Any(l => training.AtProgramLimit(r, slot, l)))
+            if (Enumerable.Range(1, Math.Max(0, Math.Min(cl.Level, 40) - 1)).Any(l => training.AtLimit(r, slot, l))) // the human's with IGNORE RACE LIMITS
                 (IsDkk && slot == 6 && cl.Level <= ChampionsThief ? (Action<string, string>)Warn : Error)(field, $"level {cl.Level} is above the {c.Race} limit" + (IsDkk ? "" : $" (Strength {r[F.AbilitiesPermanent]})")
-                    + (IsDkk && slot == 6 && cl.Level <= ChampionsThief ? FromChampions : ""));
+                    + (IsDkk && slot == 6 && cl.Level <= ChampionsThief ? FromChampions : race == 6 || RaceLimitCheat.Ignored ? "" : RaceLimitCheat.AllowsIt));
         }
         if (c.HitPoints.Current > c.HitPoints.Max)
             Error("hitPoints.current", $"{c.HitPoints.Current} is above the maximum {c.HitPoints.Max}");

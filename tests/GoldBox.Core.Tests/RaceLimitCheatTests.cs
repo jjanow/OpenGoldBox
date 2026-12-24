@@ -24,7 +24,12 @@ public class RaceLimitCheatTests
     /// <summary>A game: its races, its human, its own class list by race, Create, the record's age, and whether a class at a level
     /// may rise by the hall's own check.</summary>
     private sealed record Game(IReadOnlyList<int> Races, int Human, Func<int, IReadOnlyList<int>> Own, Func<Making> Make,
-        Func<byte[], int> Age, Func<byte[], int> ClassOf, Func<int, int, int, byte, bool> Rises, int Slots = 7);
+        Func<byte[], int> Age, Func<byte[], int> ClassOf, Func<int, int, int, byte, bool> Rises, IRulesCheck Rules, ICharacterCodec Codec, int Slots = 7)
+    {
+        /// <summary>The errors of the character manager's rules check on a made record.</summary>
+        public List<RuleIssue> Errors(byte[] record) =>
+            [.. Rules.Check(Codec.Decode(new NativeCharacter(record, [], []))).Where(i => i.Severity == "error")];
+    }
 
     private static int Word(byte[] r, int at) => r[at] | r[at + 1] << 8;
 
@@ -64,6 +69,16 @@ public class RaceLimitCheatTests
                     var r = make.Finish();
                     Assert.True(g.ClassOf(r) == cls, $"race {race} class {cls}: {g.ClassOf(r)}");
                     Assert.True(g.Age(r) >= 15, $"race {race} class {cls}: age {g.Age(r)}");
+                    // the rules check: silent with the option on; off, it names the option on what the race is not offered
+                    var errors = g.Errors(r);
+                    Assert.True(errors.Count == 0, $"race {race} class {cls}: {string.Join("; ", errors)}");
+                    on = false;
+                    var named = g.Errors(r).Where(i => i.Field == "classes").ToList();
+                    on = true;
+                    if (g.Own(race).Contains(cls))
+                        Assert.Empty(named);
+                    else
+                        Assert.EndsWith(RaceLimitCheat.AllowsIt, Assert.Single(named).Message);
                 }
             }
             foreach (var x in Levels(g))
@@ -113,7 +128,7 @@ public class RaceLimitCheatTests
             c[F.Levels + slot] = (byte)level;
             c[0x10] = ability;
             return level <= 9 && TrainingHall.Scan(c, false, hall, EnoughXp).Ok != 0; // DS:409B holds levels to 10
-        }));
+        }, new PorRulesCheck(content.Program()!), new PorCharacterCodec()));
     }
 
     [CotabFact]
@@ -138,7 +153,7 @@ public class RaceLimitCheatTests
             Set32(r, 0x127, EnoughXp);
             return level <= 12 && CotabTraining.Trainable(r, ds) != 0
                 && CotabTraining.Check(r, ds, 0xFF, free: true) is { Refusal: CotabTraining.Refusal.None, Mask: not 0 };
-        }));
+        }, new CotabRulesCheck(ds), new CotabCharacterCodec()));
     }
 
     [CotabFact]
@@ -166,7 +181,7 @@ public class RaceLimitCheatTests
             r[0x11] = r[0x13] = ability;
             Set32(r, 0x12C, EnoughXp);
             return level <= 17 && training.Check(c, 0xFF, free: false, creating: true).Mask != 0;
-        }));
+        }, new SotsbRulesCheck(ds, recalc), new SotsbCharacterCodec()));
     }
 
     [CotabFact]
@@ -198,7 +213,7 @@ public class RaceLimitCheatTests
             if (slot != 1 && (RaceLimitCheat.Ignored || race == 5)) // no druids in the game: its limit is 0
                 Assert.Equal(rises, training.CanTrain(r)); // the page's flag says the same
             return rises;
-        }));
+        }, new PodRulesCheck(ds), new PodCharacterCodec()));
     }
 
     [CokFact]
@@ -241,6 +256,6 @@ public class RaceLimitCheatTests
             r[F.KnightOrder] = r[F.Robe] = r[F.Deity] = 1;
             r.Xp = EnoughXp;
             return level < CokTraining.TopLevel && training.NextNeed(r, slot, level) is not null && training.Begin(c, 0xFF, creating: true).Trained != 0;
-        }, Slots: 8));
+        }, new CokRulesCheck(ds, recalc, training), layout == CreatureLayout.Dkk ? new DkkCharacterCodec() : new CokCharacterCodec(), Slots: 8));
     }
 }

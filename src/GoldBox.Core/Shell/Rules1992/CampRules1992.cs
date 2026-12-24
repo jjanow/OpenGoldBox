@@ -12,7 +12,7 @@ public static class CampRules1992
     /// <summary>
     /// LOAD from camp: the question <see cref="LoadUnsaved"/> is asked only when a party exists and the game has not been
     /// saved since its last change; No goes back to the camp menu. Otherwise (or on Yes) the load runs, the script stops
-    /// and the camp ends. DQK sets the flag on save; where it is cleared was not read (`[?]`).
+    /// and the camp ends. DQK sets the flag on save and clears it where the camp ends (0x47B9F, DS:AE5B): one camp's save answers for that camp.
     /// </summary>
     public static bool AskBeforeLoad(bool partyExists, bool saved) => partyExists && !saved;
 

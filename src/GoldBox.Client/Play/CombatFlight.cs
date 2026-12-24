@@ -196,7 +196,7 @@ public sealed partial class CombatChooser
             (fixedView, cx, cy) = (true, fromX + (toX - fromX) / 2, fromY + (toY - fromY) / 2);
         else
             (fixedView, cx, cy) = (false, View.ViewX + 3, View.ViewY + 3);
-        FlightScroll(cx, cy, 255);
+        View.Scroll(cx, cy, 255);
 
         int step = 0, subX = 0, subY = 0, frame = 0;
         int px = fromX, py = fromY; // the square the pass starts from (BP+0x0A / +0x08)
@@ -246,7 +246,7 @@ public sealed partial class CombatChooser
                 py = toY;
                 int ox = toX + 3 < 50 ? (toX < 3 ? 3 - toX : 0) : toX - 49;
                 int oy = toY + 3 < 25 ? (toY < 3 ? 3 - toY : 0) : toY - 24;
-                FlightScroll(toX + ox, toY + oy, 255);
+                View.Scroll(toX + ox, toY + oy, 255);
                 int r1 = (toX - View.ViewX) * 3, r2 = (toY - View.ViewY) * 3;
                 step = last;
                 // (b) stack residue: a start inside the target's view would walk the byte index below 0 into the stack
@@ -287,7 +287,7 @@ public sealed partial class CombatChooser
             // :2030: on the target.
             done = true;
             if (!View.InView(toX, toY))
-                FlightScroll(toX, toY, 3);
+                View.Scroll(toX, toY, 3);
             if (a.DelayMs > 0)
                 DrawFlying((toX - View.ViewX) * 3, (toY - View.ViewY) * 3, a.Frames[frame], a.DelayMs);
         }
@@ -308,20 +308,6 @@ public sealed partial class CombatChooser
     /// into the same buffer DS:4A20, so the Client places it as the squares. With delay 0 nothing waits (the program's
     /// Delay(0)); the positions go by within one frame.
     /// </summary>
-    /// <summary>
-    /// The flight's view scroll: Curse's ScrollView; PoD <c>tpov_00ec:1f07</c> calls <c>tpov_0135:0a4d</c>(8, margin,
-    /// y, x) instead, which moves the program's own origin (arena +2 / +3, <see cref="PodCombatView.Scroll"/>, PoD
-    /// <c>tpov_0135:08bf</c>) that the PoD view follows (<see cref="CombatView.Rebuild"/>). Before s188 PoD's flights
-    /// moved nothing (the view's own scroll is a no-op on PoD's path). <c>:0a4d</c> draws the cursor box
-    /// only while the arena's byte +4 is set, which no flight sets, so none is drawn (docs/re/pod-combat.md; DOSBox-X s188).
-    /// </summary>
-    private void FlightScroll(int x, int y, int margin)
-    {
-        if (View.Fight is { Pod: true, Map: CombatMap pm })
-            PodCombatView.Scroll(pm.Arena, (byte)margin, y, x);
-        View.Scroll(x, y, margin);
-    }
-
     /// <summary>The shell's pause after each ring of a PoD burst: the program has none (its pace is the machine's Real
     /// arithmetic between the flushes); ours shows each ring.</summary>
     private const int BurstRingMs = 25;
@@ -334,7 +320,7 @@ public sealed partial class CombatChooser
     internal void Burst(PodBurstPicture b)
     {
         if (!View.InView(b.X, b.Y))
-            FlightScroll(b.X, b.Y, 3);
+            View.Scroll(b.X, b.Y, 3);
         var cells = new List<(int, int, int, bool)>();
         View.Burst = (b.X, b.Y, cells);
         foreach (var ring in b.Rings)

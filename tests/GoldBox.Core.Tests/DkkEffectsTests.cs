@@ -80,6 +80,7 @@ public sealed partial class DkkEffectsTests(ITestOutputHelper output)
         {
             Cotab = true, Cok = true, Dkk = true, InCombat = inCombat, Geometry = new Near(), Session = memory,
             SpellTable = Kit.Value!.Spells, DkkFaithfulBytes = true, CokFaithfulConResidue = 0xEE, CokFaithfulLevelDivide = true, CokFaithfulStenchOnCarrier = true,
+            DkkFeeblemindAsProgram = true, MirrorAsProgram = true,
         };
     }
 

@@ -87,6 +87,8 @@ public sealed class OutsideEffectMessages(TextWindow window, Func<PlayerRequest,
             case EffectEvent.PanelRedrawn: return true;
             case EffectEvent.Escapes: Message(c, t[CombatMsg.StatusEscapes], true); return true;
             case EffectEvent.AirClears: BottomLine(t[CombatMsg.HandlerAirClears]); return true;
+            case EffectEvent.BladesEnd: BottomLine(t[CombatMsg.HandlerBladesEnd]); return true;
+            case EffectEvent.AcidDrains: BottomLine(t[CombatMsg.HandlerAcidDrains]); return true;
             case EffectEvent.NeedsGiantStrength: BottomLine(t[CombatMsg.HandlerNeedsGiantStrength]); return true;
             // START 0x2EEA (00BA:234A): the healed words by HP 0x11B = 0x32, START 0x16EC with the pause, then outside a
             // fight the party list (00BA:23AE). Handlers 50 / 62 and Cure Light Wounds (0x28083).

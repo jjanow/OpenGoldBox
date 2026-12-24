@@ -3,7 +3,7 @@
 
 Reads tools/scripts/ledger/dqk_hand: rows.txt (hand-read rows by area), effects.txt (effect handlers by id), then
 rows-*.txt and effects-*.txt (later readings: a line replaces that of the same routine or id), screens-*.txt (routines
-without a rule), status-*.txt (what our code does: "ADDR or effect ID|W, N or read (handler read twice, not run)|C# method|evidence"; W wins when two files
+without a rule), status-*.txt (what our code does: "ADDR or effect ID|W, N, D (drawing, or never reached: nothing to prove) or read (handler read twice, not run)|C# method|evidence"; W wins when two files
 differ), data.json (sizes, dispatch tables, measured pairs). "--out FILE" writes a trial copy. The C# column comes from the partner's row in pod-routine-ledger.md or
 dkk-routine-ledger.md. Text between <!-- gen:X --> marks is replaced; the rest of the document is kept.
 """
@@ -41,7 +41,7 @@ def statuses():
     out = {}
     for path in sorted(glob.glob(HAND + '/status-*.txt')):
         for line in open(path):
-            m = re.match(r'(?:0x([0-9A-F]{5})|effect (\d+))\|(W|N|read)\|([^|]*)\|', line)
+            m = re.match(r'(?:0x([0-9A-F]{5})|effect (\d+))\|(W|N|D|read)\|([^|]*)\|', line)
             if not m:
                 assert line.startswith('#') or not line.strip(), (path, line)
                 continue
@@ -68,7 +68,8 @@ def row(area, addr, kind, partner, what, verdict, diff, guessed=False, key=None)
     if verdict in ('U', 'N'):
         st, verdict = verdict, 'not read' if verdict == 'U' else 'screen'
     name = '%s %s' % (NAMES[kind], partner or 'not located') if kind else 'none'
-    if kind and (not partner or guessed) and verdict in ('same', 'small change', 'changed'):
+    proved = STATUS.get(key or addr, ('',))[0] in ('W', 'D')  # our method was compared itself: the partner no longer matters
+    if kind and (not partner or guessed) and not proved and verdict in ('same', 'small change', 'changed'):
         verdict += ' `[?]`'
         unlocated += 1
     count.setdefault(area, collections.Counter())[(st, verdict.replace(' `[?]`', ''))] += 1
@@ -77,7 +78,7 @@ def row(area, addr, kind, partner, what, verdict, diff, guessed=False, key=None)
     if key in STATUS:
         used.add(key)
         if st == 'P':
-            st = 'W' if STATUS[key][0] == 'W' else 'B'
+            st = 'W' if STATUS[key][0] == 'W' else 'N' if STATUS[key][0] == 'D' or verdict == 'dead' and STATUS[key][0] == 'N' else 'B'  # dead: nothing to write
         port = STATUS[key][1] or port
     live.setdefault(area, collections.Counter())[st] += 1
     return '| 0x%s | %s | %s | %s | %s | %s | %s | %s |\n' % (
@@ -188,7 +189,7 @@ t += '\n| Area | W | B | P | N |\n|---|---|---|---|---|\n'
 for area, c in live.items():
     t += '| %s | %s |\n' % (area, ' | '.join(str(c[k]) for k in 'WBPN'))
 t += '| **total** | %s |\n' % ' | '.join(str(sum(c[k] for c in live.values())) for k in 'WBPN')
-gen['totals'] = t + '\n%d of them have a partner that was not located or only paired by script (verdict with `[?]`). A routine with several effect ids has a row for each.\n' % unlocated
+gen['totals'] = t + '\n%d of them have a partner that was not located or only paired by script, and no proof of ours (verdict with `[?]`). A routine with several effect ids has a row for each.\n' % unlocated
 screens = dict(m.groups() for m in (re.match(r'([0-9A-F]{5})\|(.*)', x) for x in later('screens')) if m)
 left = {u: [a for a in v if a not in seen and a not in screens] for u, v in sorted(D['norow'].items())}
 gen['norow'] = 'Not read:\n\n' + ''.join('- %s (%d): %s\n' % (u, len(v), ' '.join(v)) for u, v in left.items() if v)

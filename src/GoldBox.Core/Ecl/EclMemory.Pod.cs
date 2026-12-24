@@ -133,7 +133,7 @@ public sealed partial class EclMemory
                     case 0x0032: return Position.WallAhead;   // DS:A9F6 (tpov_012a:05b9)
                     case 0x0034: return (ushort)(sbyte)Position.X;
                     case 0x0035: return (ushort)(sbyte)Position.Y;
-                    case 0x003D when _dqk: return DqkSquareByte; // DS:C9F4
+                    case 0x003D when _dqk: return (ushort)(DqkBackdropBits?.Invoke((sbyte)Position.X, (sbyte)Position.Y) ?? 0); // 0x610E7
                 }
                 if (word && a == 0x0400)
                     Diag("(b) word read at $0400 touches one byte past the global area (a heap neighbour)");

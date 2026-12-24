@@ -1,3 +1,4 @@
+using GoldBox.Core.Game;
 using GoldBox.Core.Ecl;
 using GoldBox.Data.Module;
 
@@ -93,8 +94,9 @@ public abstract class DualClassRulesCheck(byte[] ds) : IRulesCheck
         }
         var r = n.Record;
         // the rows of a race creation does not offer are other tables' bytes
-        if (!imported && !List(At.ClassesByRace + 14 * race, 14).Contains(cls))
-            Error("classes", $"{classes} is not offered to a {c.Race}");
+        if (!imported && RaceLimitCheat.NotOffered(cls, race, At.Human, Enumerable.Range(0, Races.Count).Where(k => k != At.ImportedRace && Races[k] != "monster"),
+                k => List(At.ClassesByRace + 14 * k, 14)) is { } by)
+            Error("classes", $"{classes} is not offered to a {c.Race}" + by);
         int align = CharacterTerms.Code(CharacterTerms.Alignments, c.Alignment);
         if (!List(At.AlignmentsByClass + 10 * cls, 10).Contains(align))
             Error("alignment", $"{c.Alignment} is not offered to a {classes}");
@@ -117,7 +119,7 @@ public abstract class DualClassRulesCheck(byte[] ds) : IRulesCheck
                 Error(field, $"level {cl.Level} is above {Game}'s {max}");
             else if (cl.Level > 1 && c.Experience < ExperienceFor(slot, cl.Level))
                 Warn(field, $"level {cl.Level} needs {ExperienceFor(slot, cl.Level)} experience, the character has {c.Experience}");
-            if (Enumerable.Range(1, Math.Min(cl.Level, 127) - 1).Any(l => AtRaceLimit(r, slot, l)))
+            if (RaceLimitCheat.Stops(Enumerable.Range(1, Math.Min(cl.Level, 127) - 1).Any(l => AtRaceLimit(r, slot, l))))
                 Warn(field, $"level {cl.Level} is above the {c.Race} limit (training does not stop an import)");
         }
         if (c.HitPoints.Current > c.HitPoints.Max)

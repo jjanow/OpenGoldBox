@@ -67,6 +67,7 @@ public static partial class DqkTextCatalog
         ["CombatMsg.FullyHealed"] = new(0xB470), ["CombatMsg.GodsIntervene"] = new(0x28D74),
         ["CombatMsg.GoesDown"] = new(0x25279), ["CombatMsg.GoneForever"] = new(0x5E161), ["CombatMsg.GotAway"] = new(0x25C04),
         ["CombatMsg.Guarding"] = new(0x24852), ["CombatMsg.HandlerAges"] = new(0x4E59C),
+        ["CombatMsg.HandlerBladesEnd"] = new(0x972E), ["CombatMsg.HandlerAcidDrains"] = new(0x9740), // 0x09507
         ["CombatMsg.HandlerAirClears"] = new(0x974E), ["CombatMsg.HandlerAvoids"] = new(0x4E642),
         ["CombatMsg.HandlerBreathes"] = new(0x50538), ["CombatMsg.HandlerCoughing"] = new(0x539D7),
         ["CombatMsg.HandlerGainsItem"] = new(0x4E3B7), ["CombatMsg.HandlerGazeReflected"] = new(0x4EAE3),
@@ -302,44 +303,49 @@ public static partial class DqkTextCatalog
         ["PodTemple.NotPoisoned"] = new(0x4CC79), ["PodTemple.NotStone"] = new(0x4CDED),
     };
 
-    /// <summary>Every text of <paramref name="exe"/> (v1.1's DQK.EXE; <see cref="DqkProgram"/> checks that).</summary>
-    public static Dictionary<string, string> Read(byte[] exe)
+    /// <summary>Every text of <paramref name="exe"/> (DQK.EXE of <paramref name="release"/>; <see cref="DqkProgram"/> checks that); a text the release has not is left out.</summary>
+    public static Dictionary<string, string> Read(byte[] exe, DqkRelease release)
     {
         var texts = new Dictionary<string, string>(StringComparer.Ordinal);
-        ReadEffectLines(exe, texts); // DqkTextCatalog.Effects.cs
+        ReadEffectLines(exe, release, texts); // DqkTextCatalog.Effects.cs
         foreach (var (key, m) in Messages)
         {
-            var piece = Specifier().Split(At(exe, Passed(exe, m.Reader)))[m.Piece].Trim();
+            if (release.Code(m.Reader) is not { } reader)
+                continue;
+            var piece = Specifier().Split(At(exe, release, Passed(exe, release, reader))).ElementAtOrDefault(m.Piece)?.Trim() ?? "";
             var pad = (Pad)m.Spaces;
             if (piece.Length > 0 || key == "PodCombat.AimPrompt") // empty in the program too; left out, the Client's own word would show
                 texts[key] = (pad.HasFlag(Pad.Before) ? " " : "") + piece + (pad.HasFlag(Pad.After) ? " " : "");
         }
         foreach (var t in Tables)
         {
-            int table = DqkProgram.Imm(exe, t.Reader) ?? throw Not(t.Reader);
+            int table = release.Code(t.Reader) is { } at && DqkProgram.Imm(exe, at) is { } own ? own : throw Not(t.Reader);
             for (int i = t.First; i < t.First + t.Count; i++)
-                if (At(exe, Word(exe, DqkProgram.DataSegment + table + 4 * i)) is { Length: > 0 } s)
+                if (At(exe, release, Word(exe, release.DataSegment + table + 4 * i)) is { Length: > 0 } s)
                     texts[t.Key + i] = s;
         }
-        ReadSpellLines(exe, texts); // DqkTextCatalog.Spells.cs
+        ReadSpellLines(exe, release, texts); // DqkTextCatalog.Spells.cs
         return texts;
     }
 
     /// <summary>The DS offset of the string the instruction at <paramref name="at"/> passes.</summary>
-    private static int Passed(byte[] exe, int at) => (exe[at], exe[at + 1]) switch
+    private static int Passed(byte[] exe, DqkRelease release, int at) => (exe[at], exe[at + 1]) switch
     {
         (0xB8, _) => Word(exe, at + 1),
-        (0xFF, 0x36) => Word(exe, DqkProgram.DataSegment + Word(exe, at + 2)),
+        (0xFF, 0x36) => Word(exe, release.DataSegment + Word(exe, at + 2)),
         _ => throw Not(at),
     };
 
     private static int Word(byte[] exe, int at) => BinaryPrimitives.ReadUInt16LittleEndian(exe.AsSpan(at));
 
-    private static string At(byte[] exe, int ds)
+    private static string At(byte[] exe, DqkRelease release, int ds)
     {
-        var s = exe.AsSpan(DqkProgram.DataSegment + ds);
+        var s = exe.AsSpan(release.DataSegment + ds);
         return Encoding.Latin1.GetString(s[..s.IndexOf((byte)0)]);
     }
+
+    /// <summary>The line v1.1 has at <paramref name="place"/>.</summary>
+    private static string LineAt(byte[] exe, DqkRelease release, int place) => At(exe, release, release.Line(place)!.Value);
 
     private static InvalidDataException Not(int at) => new($"DQK.EXE has another instruction at 0x{at:X}");
 

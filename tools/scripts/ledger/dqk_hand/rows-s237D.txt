@@ -1,0 +1,6 @@
+2BD62|P tpov_0065:008d|same|combat map from the dungeon: 1 closed, 3 a wall that can be passed, 0 open; outside the map open only east and west along the party's row. The map's own size, up to 39, where Pools has 16 x 16
+2BDDF|P tpov_0065:010f|same|the wall between two cells from both sides
+2BF75|P tpov_0065:02a5|small change|fight map: the north west corner; no wall north, a door west and both neighbours open give terrain 14, Pools 1
+2C397|P tpov_0065:065f|same|builds the dungeon's combat map from 5 x 13 cells
+2CB2B|P tpov_0065:0e34|small change|builds the wilderness' combat map; the feature class of the ground's kind (global byte 0x1A2), Pools always 15
+2F817|P tpov_0062:02e8|small change|the memorised spells by priority; from slot 0, Pools from slot 1

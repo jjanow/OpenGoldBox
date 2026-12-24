@@ -11,9 +11,9 @@ public sealed partial class EclMemory
 {
     private readonly bool _dqk;
 
-    /// <summary>DS:C9F4, read by $003D: the byte the step 0x41446 and the walk keep for the party's square (its routine is
-    /// the stub 0x1D99:1387; <c>[?]</c> which map plane it reads).</summary>
-    public byte DqkSquareByte { get; set; }
+    /// <summary>What $003D reads (0x40C72, the stub 0x1D99:148B to 0x610E7): the two backdrop bits of the party's square on the
+    /// loaded map (<see cref="Explore.AreaMap.BackdropBits"/>), 0 without a map. The host sets it with each map.</summary>
+    public Func<int, int, int>? DqkBackdropBits { get; set; }
 
     /// <summary>The loaded map's own size (its first two bytes), where CALL 2 wraps.</summary>
     public (int Width, int Height) DqkMapSize { get; set; } = (16, 16);

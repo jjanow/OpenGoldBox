@@ -34,7 +34,11 @@ public sealed partial class FightSpells
                 return true;
             case 37: // 0x2922F Cure Blindness: the first target loses Blindness 0x21 (message) → message
                 if (First is { } t37 && RemoveWithMessage(t37, 0x21))
+                {
+                    if (Pod)
+                        Effects.PodEffectMessageSound(1); // Pools tpov_00bb:2ec3, the Dark Queen's 0x566B6
                     Event?.Invoke(t37, spell, EffectEvent.SpellBlindnessCured);
+                }
                 return true;
             case 38 or 44 or 45 or 61 or 63: // 0x29275, 0x2961C, 0x29655, 0x29FB1, 0x2A042: plain resolution
                 Resolve(spell, 0, false, 0, 0, caster);

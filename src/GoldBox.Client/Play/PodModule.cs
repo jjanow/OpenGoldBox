@@ -491,8 +491,11 @@ public sealed class PodModule
     }
 
     /// <summary>The info panels' effect labels for this module (process-wide, so only the Client's Program calls it).</summary>
-    public void UseEffectLabels() =>
-        EffectLabels.UsePod(Content is GameModule m ? PorRulesTables.Read(m.Modules)?.Spells?.Spells : null, Content.ModuleSpellNames());
+    public void UseEffectLabels() => EffectLabels.Use(EffectLabelTable());
+
+    internal Dictionary<byte, (string Name, EffectKind Kind, bool Resist)> EffectLabelTable() => Content.Game == GameProfiles.Dqk
+        ? EffectLabels.DqkTable()
+        : EffectLabels.PodTable(Content is GameModule m ? PorRulesTables.Read(m.Modules)?.Spells?.Spells : null, Content.ModuleSpellNames());
 
     /// <summary>The engine's save features on <paramref name="player"/>, as every game has them: the save book (the SAVES
     /// options), the autosaves and the journal. Before its game is made (<see cref="NewGame"/> hands a save's sections

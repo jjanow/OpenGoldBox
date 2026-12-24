@@ -42,7 +42,7 @@ Carriers are the monsters of MONCHA.GLB (record id) that have the effect; "-" no
 |---|---|---|---|
 | 149 | 4 | every party member under water (0x2CC6B adds it, game byte 0x3C) | Nothing with effect 150 or without a weapon. A weapon with a range over 1 (type byte 0x0C): damage 0. A weapon whose type byte 7 is not 0 (piercing 1, bashing 128): **damage = the lower of the damage and the damage bonus (record 0x196) + 1**. Slashing: unchanged |
 | 150 | flag | sea dragon 14, 15 to 19, 57, 59, 60 | free action: tested by 149, 176, 208, movement 0x0A63F, haste / hold spells 0x571D1, 0x57EAF, 0x58F4C, 0x5B3D9, 0x5C0ED, effect 42 |
-| 151 | **none** | aurak 77, 91 | Never runs: no class names it, no routine calls it by id, and the data gives it no mark, so its removal is silent too. The list of class 14 has 152 where 151 belongs: Champions of Krynn's class 14 holds the aurak's turn there, and 152 is in class 13 already and does nothing on a living creature. So it is a slip. The handler (0x5042D): param = 3 in round 0; 75%: with a charge left and 1 in 4: breath at the last enemy of Near(1): [8412], save 3: made 10 damage, failed 20 and Give 33 (blind; no duration, no mark) and the turn ends; a charge is used. When it did not breathe: up to two bolts, each aimed as spell 130: [8427], 1d8 + 2; the second goes at the same target if it still stands; the turn ends |
+| 151 | **none** (ours: 14) | aurak 77, 91 | Never runs in the program; ours runs it in class 14 in place of 152 (user, s236). The program: no class names it, no routine calls it by id, and the data gives it no mark, so its removal is silent too. The list of class 14 has 152 where 151 belongs: Champions of Krynn's class 14 holds the aurak's turn there, and 152 is in class 13 already and does nothing on a living creature. So it is a slip. The handler (0x5042D): param = 3 in round 0; 75%: with a charge left and 1 in 4: breath at the last enemy of Near(1): [8412], save 3: made 10 damage, failed 20 and Give 33 (blind; no duration, no mark) and the turn ends; a charge is used. When it did not breathe: up to two bolts, each aimed as spell 130: [8427], 1d8 + 2; the second goes at the same target if it still stands; the turn ends |
 | 152 | 13, 14 | aurak 77, 91 | Only when the status is not 0 (it fell): stands again, status 0, **hit points 20**, [843d], on its own square (0x093B1; nothing more if there is no room). Adds 160, 161, 162 (duration 0, param 255, no mark) and 163 (duration 6, mark). Loses 152. All its memorised spells (record 0xCE, 137 bytes) are cleared |
 | 153 | 13 | - (the baaz of the older games; the data has only 187) | It fell to a weapon (B2EA = 0, no death blast running: DS:B257, C6F2, C6F3 = 0) from within 1 square and 1d20 >= current's Dexterity (0x7F) - 3: [8447], the weapon goes into the pool DS:B415 with its owner (given back after the fight). Not a cursed weapon (item + 0x34), not the Spiritual Hammer (type 6, word 0x79) |
 | 154 | 13 | bozak 78 | Down (record 0x18B = 0): status 10, on the list DS:C282 (count BD4C, at most 20), loses 154. After the attack the blast 0x097A8: for each: [0208], every creature of Near(1) whose status is not 10: **1d6 damage, no save, no element**; then status 6 and off the map |
@@ -99,7 +99,7 @@ Carriers are the monsters of MONCHA.GLB (record id) that have the effect; "-" no
 | 208 | 2, 3 | giant squid 17 | **4 in 10** (1d10 <= 4), then all as 176 with [85f8] |
 | 209 | 14 | eye of the deep 15 | section 4 |
 | 210 | flag | chromatic dragon 74 | makes no free attack on one who walks away (0x25646) |
-| 211 | 2, 3 | giant anemone 16 | the other saves (0, 0); failed: damage + 1d6 **after the blow was dealt: the cell is raised, no hit points are lost** `[?]`, Give 52 for 3d6 (param 12), [830e] |
+| 211 | 2, 3 | giant anemone 16 | the other saves (0, 0); failed: damage + 1d6 **after the blow was dealt: the cell is raised, no hit points are lost**, Give 52 for 3d6 (param 12), [830e] |
 | 212 | 2, 3 of the attacker | giant anemone 16 | who hits it from within 1 square with a damage of at most 15: [863d], 3d4 acid (BEBD = 0x100), no save |
 | 213 | flag | chromatic dragon 74 | does nothing of its own: its turn ends at once under the computer (0x2DE10), it always faces 2 and can't turn (0x2ACCB, 0x26636, 0x2D554), no free attacks (0x25646) |
 | 214 | 4, 11 | - (Dragonlances' item effect) | In a fight. Carrier = current: the other has flag 0x80 of record 0xC8 (a dragon): one with effect 84 (the red dragon's breath): damage + 6; any other: damage **becomes** 3d12 + Strength's bonus + 6. The carrier is attacked by a dragon: the dragon's attack roll **+ 3** |
@@ -128,10 +128,10 @@ Charges of 83, 84, 85, 91, 96, 180 and 202: param = 3 in round 0 or when above 3
 
 ## 5. Original bugs seen here (candidates for original-bugs.md)
 
-- 151 never runs, so auraks have neither breath nor bolts. Class 14 (0x07202) has 152 in its place, a slip (section 3).
+- 151 never runs in the program, so auraks have neither breath nor bolts; ours runs it (`EffectHandlers.DqkTrigger`, s237). Class 14 (0x07202) has 152 in its place, a slip (section 3).
 - 173 rolls 1d8 and heals 8, above the maximum too.
 - 199 rolls 3d6 for the length and gives 10.
-- 202's "cold" breath deals no cold damage (original bug `[?]`).
+- 202's "cold" breath deals no cold damage (original bug).
 - 211's extra 1d6 comes after the damage has been taken off.
 - 179 calls itself again when it ends without a held creature: nothing clears its mark first.
 - 137 (`dqk-routine-ledger.md`) gives its effect to the carrier.
@@ -144,7 +144,8 @@ item with effect 200, monster 119 one with 131. "By code" = the routines that ad
 of items (0x52DC4) and spells (0x5B3D9, 0x5C0ED).
 
 **Nothing carries and nothing applies**: 18, 40, 43, 44, 58, 59, 67, 75, 80 to 83, 87, 99, 104, 107, 109, 114, 116, 128, 129, 136, 139, 142, 144 to 146,
-153, 155, 157, 164, 190 (43 and 44 only add themselves again). A party carried over from Death Knights may bring some of them `[?]`.
+153, 155, 157, 164, 190 (43 and 44 only add themselves again). A party carried over from Death Knights can bring 129, 136, 142, 145 and 146 (from Death Knights' 2, 77, 97, 115, 116) and
+18, 43, 44, 82, 83, 107 and 109 under their own numbers; the number map is compared (dqk-dkk-import.md section 3), the handlers are rows of this file.
 
 | Id | Monsters | Which | Items | Spells | By code |
 |---|---|---|---|---|---|
@@ -330,6 +331,10 @@ of items (0x52DC4) and spells (0x5B3D9, 0x5C0ED).
 | 213 | 1 | 74 | - | - | 0x50F52 |
 | 214 | - | - | 213 | - | - |
 | 215 | - | - | - | - | 0x514B0 0x52D77 |
+
+**The statue effect 140 (0x8C)** as an item's effect is item 219's alone (`ITEM.DAT`, byte 15; `ITEMS.DAT` holds the types, not the items). The
+treasures of scripts 1 and 42 give it; no monster carries or wears it, no spell row and no shop has it. The same in v1.0 and the German release
+(`DqkEffectCarriersTests`). As an effect on a character it marks the day's laying on of hands (0x5FDB0).
 
 ## 7. Corrections to the rows of 1 to 148 (`dqk-routine-ledger.md`)
 

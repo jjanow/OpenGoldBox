@@ -1,0 +1,35 @@
+# Lane B (s237): ADDR|W or N|C# method|evidence (live caller; test). Tests without a file: DqkFightProgramTests.Common.cs (common.json.gz, the program's own output)
+0x07059|W|EffectHandlers.TriggerEffect|live EffectHandlers.Dqk.cs:65, 67; Trigger_classes_07202 (which effects run, in which order, on whom)
+0x07202|W|EffectHandlers.DqkTrigger|live EffectHandlers.PodDispatch.cs:55; Trigger_classes_07202 (the lists; class 14's 151 or 152 either way, lane A)
+0x0975D|W|EffectHandlers.PodImmunity|live EffectHandlers.Dqk.cs:70; Trigger_classes_07202
+0x083D0|W|EffectHandlers.PodWeaponRoll|live PodGameHost.cs:147 from EclVm.Pod.cs:942; A_scripts_attack_on_a_member_083D0; the high mark after a miss is read by nobody
+0x08461|W|Fight.AttackRollPod|live Fight.PodAttack.cs:321, 476; The_attack_roll_08461
+0x0881A|W|FightRules.RemoveInvisibility|live Fight.PodAttack.cs:141, 359; The_attack_roll_08461 (the real 0x08461 calls it; attackers with and without)
+0x08759|W|FightMoves.PutOutOfPlay|live FightMoves.cs:269, FightMoves.Pod.cs:191, PodTurnUndead.cs:141; Out_of_the_fight_08759
+0x08856|W|EffectHandlers.RemoveEffectsHp0Pod, Fight.PodDropEffects|live EffectHandlers.PodRolls.cs:39, Fight.Cotab.cs:50, Fight.PodAttack.cs:512; Effects_that_end_with_the_fall_08856
+0x09507|W|EffectHandlers.PodEndClouds|live Fight.Pod.cs:208, FightSpells.PodRoutines.cs:1029; Clouds_end_09507, with the closing lines of 0x1B and 0x46
+0x09456|W|EffectHandlers.PodRedrawClouds|live EffectHandlers.Clouds.Pod.cs:50; Clouds_end_09507 (the real 0x09507 calls it; overlapping clouds)
+0x0A5F9|W|FightRules.IsHelpless|live Fight.PodAttack.cs:286, 321, 472; Helpless_0A5F9
+0x09BF6|W|PodRecalc.Weapon|live PodRecalc.cs:443 (Stat, from PodHostScreens.Items.cs:320, 394); Weapons_and_armour_worn_0A7C2
+0x09E4E|W|PodRecalc.Armour|live PodRecalc.cs:448 (Stat, from PodHostScreens.Items.cs:320, 394); Weapons_and_armour_worn_0A7C2
+0x0AC2D|W|SotsbRecalc.DexMissile|live PodRecalc.cs:477, EffectHandlers.DqkHost.cs:166; Strength_and_dexterity_0ACA4
+0x0ACA4|W|PodRecalc.StrengthCode|live PodRecalc.cs:440, 441 (StrHit, StrDamage); Strength_and_dexterity_0ACA4
+0x0AD48|W|PodRecalc.StrHit|live PodRecalc.cs:440, 481; Strength_and_dexterity_0ACA4
+0x0ADD9|W|PodRecalc.StrDamage|live PodRecalc.cs:441, 482; Strength_and_dexterity_0ACA4
+0x0AE53|W|PodShop.Allowance|live PodShop.cs:146 (Refuses, from PodHostScreens.Items.cs:280); Strength_and_dexterity_0ACA4
+0x53D69|W|DqkEffects.PoisonHit|live EffectHandlers.DqkUnit1.cs:326, EffectHandlers.DqkUnit2.cs:75; Handlers_over_the_shared_helpers_53775 (64, 86, 139; victims with effect 146; its first test is the combat record, so nothing outside a fight)
+0x4DE90|W|DqkEffects.ParalysingHit|live EffectHandlers.DqkUnit2.cs:23, EffectHandlers.DqkUnit3.cs:124; Handlers_over_the_shared_helpers_53775 (88, 132, 199)
+0x4DF31|W|DqkEffects.Stop, PodEffects|live EffectHandlers.DqkUnit1.cs:272, 309, 380; Handlers_over_the_shared_helpers_53775 (18, 28, 40 and 20 more)
+0x4DF87|W|PodEffects|live EffectHandlers.Dqk.cs:65 (handlers 6, 93); Handlers_over_the_shared_helpers_53775 (6, 93)
+0x4DFAF|W|PodEffects|live EffectHandlers.Dqk.cs:65 (handler 49); Handlers_over_the_shared_helpers_53775 (49)
+0x4E5FE|W|PodEffects|live EffectHandlers.Dqk.cs:65 (handler 41); Handlers_over_the_shared_helpers_53775 (41)
+0x4E664|W|DqkEffects.Weapon|live EffectHandlers.DqkUnit2.cs:139, 218, 293, EffectHandlers.DqkUnit3.cs:102; Handlers_over_the_shared_helpers_53775
+0x4EBC5|W|PodEffects, DqkEffects|live EffectHandlers.Dqk.cs:65 (handlers 60, 103, 125, 193); Handlers_over_the_shared_helpers_53775 (60, 103, 125, 193)
+0x50A0E|W|EffectHandlers.DqkAcidPool|live EffectHandlers.DqkUnit2.cs:318; A_kapaks_acid_50A0E
+0x5ED25|W|PodUse.Use|live PodHostScreens.Items.cs:393; An_item_used_5ED25
+0x5D950|W|DqkItems.CanLetGo|live PodHostScreens.Temple.cs:219; An_item_let_go_5D950; a bundle's marks asked for, original-bugs.md
+0x5E808|W|PodItemTrade.TradeItem|live PodHostScreens.Items.cs:269; An_item_traded_5E808
+0x4F66D|W|DqkEffects.Drain|live EffectHandlers.DqkUnit1.cs:393; PodGameHost.cs:183 (PROGRAM 3; 0x32978 passes DS:AD67 and 1); Levels_drained_4F66D; DqkHostTests.The_vampire_in_the_coffer_takes_two_levels
+0x4F41D|W|DqkEffects.TrimSpells|live EffectHandlers.DqkUnit4.cs:53; Levels_drained_4F66D (spells ready and to learn, moons)
+0x08937|W|PodRecalc.Abilities|live PodHostScreens.Items.cs:380; DqkPartyRulesTests ability (party.json: the real 0x08AEC calls it with varying Strength items and effects)
+0x089BC|W|PodRecalc.Abilities|live PodHostScreens.Items.cs:380; DqkPartyRulesTests ability (party.json: the real 0x08AEC calls it with varying Strength items and effects)

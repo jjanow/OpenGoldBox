@@ -220,7 +220,7 @@ public sealed partial class PodAi
     public byte[] SpellOrder(EclCharacter c)
     {
         var list = new byte[SpellSlots + 1];
-        for (int k = 1; k <= SpellSlots; k++)
+        for (int k = Fight.Dqk ? 0 : 1; k <= SpellSlots; k++) // Dark Queen's 0x2F817 reads the first slot too (her 137; the view gives 0 past them)
         {
             byte s = c.Pools[Spells + k];
             if (s == 0 || s >= 0x80 || SpellRows[s].WhenCast == 0)

@@ -7,7 +7,7 @@ for v1.0 too: same opcodes, but not the same scripts. ECL 4, 5, 10, 18, 23, 26, 
 
 **In one line:** Dark Queen's VM is Pools of Darkness' (`pod-ecl.md`) rewritten in C: the same 66 opcodes in the same
 roles, the same three memory regions. This file lists only what differs. Everything read here is from the disassembly;
-`[?]` marks what is not. A golden trace from the running game confirms it (section 7).
+A golden trace from the running game confirms it (section 7).
 
 ## 1. Memory
 
@@ -29,7 +29,7 @@ Global cells with a rule of their own:
 | $0023, $002D, $0032 | as Pools | plain |
 | $0034, $0035 | party x, y | as Pools |
 | $003A | plain | the terrain look, only below 7 (Pools: 5) |
-| $003D | DS:C9F4, the event byte of the party's square, which the step and the walk fetch with 0x6103B (stub 0x1D99:1387) | plain |
+| $003D | the backdrop bits of the party's square, 0 to 3: bits 3 and 1 of map plane 3 (0x610E7 through the stub 0x1D99:148B); off the map 0. Nineteen compares in eight scripts (rests, the lava, the palace). Corrected s237: it is not the event byte, and ours read 0 | plain |
 
 The stored width follows the operand's type, as in Pools.
 
@@ -65,7 +65,9 @@ The name is a C string at 0x68 (15 characters and a zero).
 
 ## 3. Loading and running
 
-- A new game starts script 4, the demo script 7; PROGRAM 3 (training / level gain, 0x4F66D) `[?]`.
+- A new game starts script 4, the demo script 7.
+- PROGRAM 3 (0x32978) takes one level from the current character (0x4F66D with DS:AD67 and 1, the level drain of effect 101). Script 0x3D
+  runs it twice when the man in the coffer is helped.
 - PROGRAM 1 (0x3878B, called at 0x328CF) plays the ending film; the script goes on after it. It writes no save, where Pools fills slot Z.
 - Loading a script zeroes $0097–$00C8 unless the "loading a save" flag is up. NEWECL clears that flag first (Pools does it
   after the init).
@@ -98,7 +100,7 @@ depends on one.
 | 21 LOADFILES | 0x42F3B | always loads the map; the wall set unless 255 or already loaded |
 | 24 COMBAT | 0x3253B | builds the queue (0x43042), then the terrain's own fighters; $0037 := the smaller of itself and the free squares ahead; the game mode afterwards is 3 only with $0022 = 0 **and** $0024 = 1, else 4 |
 | 2D CALL 2 | 0x41446 | the step wraps at the map's own size: x at map byte 1, y at map byte 0 |
-| 2E DAMAGE | 0x4256C | the "save" branches of "everyone" and "one at random" are swapped (original bug; ours are right) |
+| 2E DAMAGE | 0x4256C | "everyone" and "one at random" with a saving throw: who fails it takes half and who makes it all of the damage (or nothing), the wrong way round; the current member is right (original bug; ours is right; `DqkGateProgramTests`) |
 | 36 ADDNPC | 0x4333F, 0x359E6 | the NPC's id goes to record 0xBD, morale to 0x9B as v2 / 2 with bit 0x80; with a full party the current member is marked as an NPC (Pools' bug, not kept) |
 | 37 FINDCHAR | | compares the C-string name |
 | 3B SPELL | | looks through 137 slots |
@@ -148,7 +150,7 @@ data, flag), 17-byte items, a zero when the length would be odd.
 | 0x405 | 2 | DS:AE67, the previous mode |
 | 0x407 | 2 | DS:AE57, the mode |
 | 0x409 | 2 | DS:CA03, the wall set |
-| 0x40B | 2 | DS:CA05 `[?]` |
+| 0x40B | 2 | DS:CA05: only saving, loading and the start touch it (0x35A58, 0x36307, zeroed at a new game); kept as loaded |
 | 0x40D | 2 | members (at most 8) |
 | 0x40F | | per member: the record with its item count as a dword at 8, the items (17 bytes; a scroll bundle, type 0x49, is followed by "amount" scrolls), the effects (9 bytes with the link at 5: another follows while it is not 0) |
 | then | | filler: the start of the item table in memory (17 bytes of 0xFF, then ITEM.DAT), up to 7,965 bytes in all; a bigger party makes a longer file |
@@ -197,5 +199,5 @@ Sound Blaster START.BAT also passes its port, interrupt and DMA channel (`SB`, `
 INV's names, then checks that all 167 blocks rebuild byte for byte. v1.0, v1.1 and the German release all import; the program's
 hash names the release. Monster 27, the Sahuagin Lord, is 16 bytes short in both
 English releases; the import puts them back (`DqkFiles.MendMonster`, original-bugs.md) and then checks against the repaired block.
-From v1.1 also the program's tables, spell and item names (dqk-program-tables.md). Sound: the AIL drivers, songs and effects as they are (sound.md section 16).
-The shipped save and its vault become `saves/a.json`. Not imported yet: art, the program's messages. The test covers v1.1; v1.0 and the German release were imported by hand (s234).
+From each of the three also the program's tables, spell and item names (dqk-program-tables.md). Sound: the AIL drivers, songs and effects as they are (sound.md section 16).
+The shipped save and its vault become `saves/a.json`. `DqkReleaseTests` imports all three (dqk-program-tables.md section 6).

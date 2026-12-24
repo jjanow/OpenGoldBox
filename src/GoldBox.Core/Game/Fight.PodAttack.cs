@@ -111,10 +111,12 @@ public sealed partial class Fight
 
     /// <summary>
     /// PoD <c>tpov_00a1:2a57</c>(attacker, defender), the move-attack's check (PoD <c>tpov_005f:1530</c>; lane D's
-    /// <see cref="PodFightRules.AllyAttackOk"/>): yes sets DS:AE8C and the global byte 0x35.
+    /// <see cref="PodFightRules.AllyAttackOk"/>): yes sets DS:AE8C and the global byte 0x35. Dark Queen (0x2784F, called by 0x239A3) asks
+    /// for the mover's own autocombat byte, not the target's: a comrade on Quick is not struck without the question.
     /// </summary>
     internal bool PodCanAttack(EclCharacter attacker, EclCharacter defender, Func<bool> ask) =>
-        PodFightRules.AllyAttackOk(attacker, defender, ask, PodAllyAttack);
+        Dqk ? PodFightRules.AllyAttackOk(defender, attacker, ask, PodAllyAttack)
+            : PodFightRules.AllyAttackOk(attacker, defender, ask, PodAllyAttack);
 
     /// <summary>The ally attack accepted (PoD <c>tpov_00a1:2a57</c>'s yes): DS:AE8C := 1 and the global byte 0x35 := 1.</summary>
     internal void PodAllyAttack()

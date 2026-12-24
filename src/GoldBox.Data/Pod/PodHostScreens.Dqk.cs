@@ -24,6 +24,13 @@ public static partial class PodHostScreens
             else
                 g.Player.Refused("VIEW");
         };
+        hooks.Cast ??= g =>
+        {
+            if (g.IsDqk)
+                Cast(g);
+            else
+                g.Player.Refused("CAST");
+        };
         hooks.FightView ??= (g, c) => g.IsDqk && FightView(g, null, c);
         hooks.FightUse ??= (g, c) => g.IsDqk && FightItems(g, null, c);
     }
@@ -32,7 +39,8 @@ public static partial class PodHostScreens
     private static int DqkItemClass(PodGame g, int type) => g.Recalc?.D(PodRecalc.ItemTable + type * 16) ?? 0;
 
     private static List<CampSpellRow> DqkScrolls(PodGame g, int mode, EclCharacter c, byte[]? one = null) =>
-        DqkCamp.Scrolls(mode, c, one, id => SpellClass(g, id), g.SpellLevel, type => DqkItemClass(g, type), (who, id) => who.HasEffect(id));
+        DqkCamp.Scrolls(mode, c, one, id => SpellClass(g, id), g.SpellLevel, type => DqkItemClass(g, type), (who, id) => who.HasEffect(id),
+            g.Memory.GameMode == 5);
 
     /// <summary>What a camp routine asks of an item: her bundles are readable too.</summary>
     private static Func<byte[], bool> ReadableFor(PodGame g) => g.IsDqk ? DqkBundles.Readable : PodScrolls.Readable;

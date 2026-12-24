@@ -374,8 +374,7 @@ public static partial class PodHostScreens
                 DqkTurnsToStone(g, who);
                 return;
             }
-            g.Effects.ItemFlag = 1; // DS:AE80
-            g.Effects.PodRun(item[0x3D], who, item, removed); // PoD tpov_00e2:00bd
+            g.Effects.PodRun(EffectHandlers.PodItemPower, who, item, removed); // DS:AE80 := 1 and PoD tpov_00e2:00bd
         }
         public void Strength(EclCharacter c) => recalc.Abilities(c, 0); // PoD tpov_00e2:186e(0)
         public void RemoveEffect(EclCharacter c, byte id) => recalc.RemoveEffect(c, id);
@@ -401,10 +400,10 @@ public static partial class PodHostScreens
 
         public byte PowerSpell(byte power)
         {
-            if (power != 0x40 || g.Memory.PodGlobals[0x3B] == 0)
-                return DqkCamp.PowerSpell(power);
-            MessageRow(g, PodHostScreens.Text(g, "CombatMsg.NothingHappens", "Nothing happens")); // 0x5ED25
-            return 0;
+            byte spell = DqkCamp.PowerSpell(power, g.Memory.PodGlobals[0x3B] != 0);
+            if (spell == 0)
+                MessageRow(g, PodHostScreens.Text(g, "CombatMsg.NothingHappens", "Nothing happens")); // 0x5ED25
+            return spell;
         }
 
         /// <summary>

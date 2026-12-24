@@ -450,6 +450,8 @@ public sealed partial class PodGame
     public void UseRecalc(PodRecalc? recalc)
     {
         _recalcGiven = recalc;
+        if (IsDqk && recalc is not null)
+            WireDqkRecalc(recalc); // the Client gives its own: without this nobody was slowed under water
         Effects.PodRecalcs = Recalc;
         Effects.PodSeams.Recalc = recalc is null ? null : c => recalc.Stat(c, PartyModifier);
         Effects.PodSeams.ClassRecalc = recalc is null ? null : recalc.Class;
@@ -613,8 +615,12 @@ public sealed partial class PodGame
     public void Load3DMap(int id)
     {
         Loop.Map = LoadMap(id);
-        if (IsDqk && Loop.Map is { } dqk)
-            Memory.DqkMapSize = (dqk.Width, dqk.Height);
+        if (IsDqk)
+        {
+            var dqk = Loop.Map;
+            Memory.DqkMapSize = dqk is null ? (16, 16) : (dqk.Width, dqk.Height);
+            Memory.DqkBackdropBits = dqk is null ? null : dqk.BackdropBits;
+        }
         if (Loop.Map is not null)
             PodMap3D.MarkLoaded(Memory.PodGlobals, id);
     }

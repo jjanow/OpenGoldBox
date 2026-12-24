@@ -136,6 +136,8 @@ public enum EffectEvent
     Stronger,
     /// <summary>Handler 40 (0xF9A4, text CS:0CA8): START 0x1693, row 24 in green with the pause; no creature.</summary>
     AirClears,
+    /// <summary>Dark Queen's 0x09507: a blade barrier ended (DS:01C3), an acid pool ended (DS:01DD); row 24 as <see cref="AirClears"/>.</summary>
+    BladesEnd, AcidDrains,
     /// <summary>Handler 135 (0x11DCA, text CS:311B): START 0x1693, row 24 in green with the pause.</summary>
     NeedsGiantStrength,
     // Spell routines' own messages (docs/re/spells-effects.md "Spell routine messages").
@@ -590,7 +592,11 @@ public sealed partial class EffectHandlers : IFightEffects
         else
             AddEffect(c, id, minutes, param, onRemove);
         if (text is not null)
+        {
+            if (PodRolls)
+                PodEffectMessageSound(1); // Pools tpov_00e2:20fc and the Dark Queen's 0x0921C: the message with flag 1
             EmitLine(c, message ?? EffectEvent.EffectGained, text);
+        }
         else if (message is { } m)
             Emit(c, m);
         return true;

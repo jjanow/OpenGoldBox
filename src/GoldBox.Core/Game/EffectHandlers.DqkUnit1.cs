@@ -111,7 +111,7 @@ public sealed partial class DqkEffects(PodEffects cells, IDqkEffectCalls more)
     /// <summary>Ids 1 to 127 whose routine differs from Pools' (7 and 48 are empty: <see cref="EffectHandlers.DqkEmptied"/>).</summary>
     public static readonly IReadOnlySet<byte> Changed = new HashSet<byte>
     {
-        11, 15, 21, 22, 23, 25, 28, 30, 32, 35, 37, 40, 42, 43, 44, 50, 54, 57, 58, 61, 62, 63, 65, 68, 70, 74, 75, 77, 79, 83, 84, 85, 90, 96, 100, 101, 102, 104, 105, 107, 108,
+        11, 15, 21, 22, 23, 25, 28, 30, 32, 35, 37, 40, 42, 43, 44, 50, 54, 57, 58, 61, 62, 63, 64, 65, 68, 70, 74, 75, 77, 79, 83, 84, 85, 86, 90, 96, 100, 101, 102, 104, 105, 107, 108,
         112, 114, 116, 119, 121, 127,
     };
 
@@ -189,7 +189,7 @@ public sealed partial class DqkEffects(PodEffects cells, IDqkEffectCalls more)
     private bool RunChanged(byte id, EclCharacter c, byte[] node, bool removed)
     {
         var r = c.Record;
-        if (id is 11 or 21 or 30 or 32 or 35 or 37 or 65 or 68 or 75 or 77 or 101 or 102 or 104 or 107 or 108 or 121 && !more.HasCombat(c))
+        if (id is 11 or 21 or 30 or 32 or 35 or 37 or 64 or 65 or 68 or 75 or 77 or 86 or 101 or 102 or 104 or 107 or 108 or 121 && !more.HasCombat(c))
             return true;
         switch (id)
         {
@@ -320,6 +320,10 @@ public sealed partial class DqkEffects(PodEffects cells, IDqkEffectCalls more)
                 cells.SaveRoll += 4;
                 if (!Element(8))
                     Stop(0);
+                return true;
+            case 64 or 86: // poison, 86 saved against at - 2
+                if (!removed)
+                    PoisonHit(c, id == 64 ? 0 : -2);
                 return true;
             case 65:
                 if (!removed && Other(c) is { } stone && !Calls.Save(stone, 1, 0))

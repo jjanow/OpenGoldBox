@@ -451,7 +451,11 @@ public sealed partial class FightSpells
             return;
         byte amount = (byte)(Dice(n, sides) + bonus);
         if (First is { } h && PodHealCall(h, amount, 0))
+        {
+            if (!countTest)
+                Effects.PodEffectMessageSound(1); // :3d31, :4e81 (the Dark Queen's 0x57417, 0x5832E); the others' line is silent
             PodHealedLine(h, spell);
+        }
     }
 
     /// <summary>
@@ -966,6 +970,8 @@ public sealed partial class FightSpells
                 Globals.Ds4844 = chance;
                 return Dice(1, 100) <= chance;
             });
+            if (any)
+                Effects.PodEffectMessageSound(1); // :3154, the Dark Queen's 0x5680E
             if (any && Dqk)
                 DqkSay(t, spell, EffectEvent.SpellMagicDispelled, "879e", false);
             else if (any)
@@ -1056,6 +1062,7 @@ public sealed partial class FightSpells
     {
         if (PodRemoveWithLine(t, 0x2B, spell))
         {
+            Effects.PodEffectMessageSound(1); // :336a, the Dark Queen's 0x56AAF
             Event?.Invoke(t, spell, EffectEvent.SpellCurseLifted);
             return;
         }
@@ -1070,6 +1077,7 @@ public sealed partial class FightSpells
             for (int a = 0; a <= 5; a++)
                 PodRecalcCall(a, t);
         }
+        Effects.PodEffectMessageSound(1); // :342c, the Dark Queen's 0x56AAF
         Event?.Invoke(t, spell, EffectEvent.SpellItemUncursed);
     }
 

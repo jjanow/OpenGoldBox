@@ -95,7 +95,7 @@ public sealed partial class CokTraining
         ? Tables.RaceLimits is { } human && level >= D(human + 8 * 6 + cls)
         : AtProgramLimit(r, cls, level);
 
-    /// <summary>The program's level limit, whatever the option says (the character manager's check).</summary>
+    /// <summary>The program's level limit, whatever the option says.</summary>
     public bool AtProgramLimit(KrynnRecord r, int cls, int level) =>
         Tables.RaceLimits is { } limits ? level >= D(limits + 8 * S(r[F.Race]) + cls) : AtRaceLimit(r, cls, level);
 

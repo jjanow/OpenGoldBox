@@ -55,8 +55,9 @@ public static class PodCombatRows
         Readied(c, items)[FightRules.SlotWeapon] is { } w && items[w[0x2E], BaseItemTable.Range] >= 2;
 
     /// <summary>PoD <c>tpov_00ec:32c3</c>(creature): a ranged weapon (<see cref="HasRangedWeapon"/>) whose flags (byte 14)
-    /// hold both 0x10 and 0x04.</summary>
+    /// hold both 0x10 and 0x04; Dark Queen (0x248CE) also takes the type 0x43 whatever its flags.</summary>
     public static bool HasThrowableWeapon(EclCharacter c, BaseItemTable items) =>
+        ReferenceEquals(c.Layout, CreatureLayout.Dqk) ? CokRecordRules.HasThrowableWeapon(Readied(c, items)[FightRules.SlotWeapon], items) :
         HasRangedWeapon(c, items) &&
         (items[Readied(c, items)[FightRules.SlotWeapon]![0x2E], BaseItemTable.Flags] & 0x14) == 0x14;
 

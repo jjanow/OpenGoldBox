@@ -68,12 +68,13 @@ public sealed partial class FightMenu
     /// <summary><see cref="IPodCastHost"/> on the menu: the spell list is the chooser's
     /// (<see cref="IFightMenuChooser.ChooseSpell"/>), the cast now the menu's (its aim PoD's, <see cref="AimSpell"/>), the
     /// lines the chooser's notices.</summary>
-    private sealed class PodMenuCastHost(FightMenu menu) : IPodCastHost
+    internal sealed class PodMenuCastHost(FightMenu menu) : IPodCastHost
     {
         public byte ChooseSpell() =>
             menu.Chooser.ChooseSpell(menu, menu.Fight.Spells.Castable(menu.Fight, menu.Creature)) is int s and > 0 and < 256
                 ? (byte)s : (byte)0;
         public void CannotCastHere() => menu.Notice(FightNotice.CampOnlySpell);
+        public void FailsUnderWater() => menu.Notice(FightNotice.DqkNoEffectUnderwater);
         public void PlayerCastScreen(EclCharacter caster) { }
         public void CastNow(int spell, byte flag) => menu.CastNow(spell, false);
         public bool AfterCast(EclCharacter caster)

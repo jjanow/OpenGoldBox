@@ -36,6 +36,10 @@ public sealed partial class FightSpells
     /// from animals: <see cref="Resolve"/> shows the line and adds nothing (original-bugs.md; <see cref="CotabAsProgram"/> adds it).</summary>
     public const int DkkInvisibilityToAnimals = 80;
 
+    /// <summary>Feeblemind: its table row still names Curse's effect 0x44, here a draining touch; play gives 0x3D
+    /// (<see cref="EffectHandlers.DkkFeeblemindAsProgram"/>).</summary>
+    public const int DkkFeeblemind = 93;
+
     /// <summary>A byte of the program's data segment by its DS offset, for Restoration's tables: the experience rows DS:7638, the
     /// start value DS:7A6C, the hit-dice levels DS:72A4 and the race limits DS:82D4. The kit sets it
     /// (<see cref="FightKit"/>) and so does the camp; null: spell 17 is not offered.</summary>

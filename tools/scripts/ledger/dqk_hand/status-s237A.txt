@@ -1,0 +1,4 @@
+# Lane A (s237): ADDR|W, N or read|C# method|evidence. Lines are of this branch.
+0x09507|W|EffectHandlers.PodEndClouds|live Fight.Pod.cs:208 (end of round); the blades', acid's and air's lines: DqkAuraksAndCloudsTests.A_clouds_end_says_what_went (played fight), text readers DqkTextTests
+effect 151|W|DqkEffects.AurakTurn|live EffectHandlers.DqkTrigger (class 14 in place of the program's 152, user s236); DqkAuraksAndCloudsTests.An_aurak_breathes_and_throws_bolts (played fight)
+0x07202|W|EffectHandlers.DqkTrigger|live EffectHandlers.PodTrigger; class 14 differs on purpose (151 for 152), the program's list with DqkAuraksAsProgram; DqkAuraksAndCloudsTests

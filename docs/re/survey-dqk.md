@@ -27,7 +27,7 @@ All file offsets are into the unpacked files (`DQK.EXE`, `*.GLB`, `*.TLB`) as th
 The disks hold `INSTALL.EXE`, a quick-start party (`SAVGAMA.QSV`, `VAULTA.DAT`), and two PKZIP self-extracting
 archives (`DQKINST1.EXE`, `DQKINST2.EXE`). Both archives use the Implode method. `7z x` unpacks disk 1, and `unzip`
 unpacks v1.0's DQKINST1.EXE, where 7z reports a headers error. The install keeps three subfolders, `DISK1`–`DISK3`, next to `DQK.EXE`.
-`START.BAT` passes the sound settings to the program as arguments `[?]`.
+`START.BAT` passes the sound settings to the program as arguments (a sound matter: sound.md section 16).
 
 There are no DAX files. Every resource container is an **HLIB library** (section 2), stored in files named
 `.GLB` (data) or `.TLB` (pictures).
@@ -39,9 +39,9 @@ There are no DAX files. Every resource container is an **HLIB library** (section
 | `DISK3/GEO.GLB` | 48,114 | HLIB DATA, directory | 20 3D maps, stored raw (section 4) |
 | `DISK2/MONCHA.GLB` | 14,671 | HLIB DATA, directory | 98 monster records, packed (section 6) |
 | `DISK1/SOUNDS.GLB` | 24,904 | HLIB DIG4 | 13 digitised sound effects for the speaker (sound.md section 16) |
-| `DISK1/ITEM.DAT` | 4,318 | flat | item records `[?]` |
-| `DISK1/ITEMS.DAT` | 2,048 | flat, 128 × 16 | item-type table (the same shape as PoR's ITEMS) `[?]` |
-| `DISK1/GAME.FON` | 1,152 | flat | 8×8 font, 144 glyphs × 8 bytes `[?]` |
+| `DISK1/ITEM.DAT` | 4,318 | flat | 254 items of 17 bytes (dqk-ecl.md section 6) |
+| `DISK1/ITEMS.DAT` | 2,048 | flat, 128 × 16 | item-type table (the same shape as PoR's ITEMS) |
+| `DISK1/GAME.FON` | 1,152 | flat | 8×8 font, 144 glyphs × 8 bytes (drawn by our importer's font) |
 | `DISK1/TITLE.TLB`, `DISK3/FINAL.TLB` | | HLIB of HLIB | title and ending pictures and animations |
 | `DISK2/PICA/PICB/PICC.TLB` | | HLIB of HLIB | encounter pictures (ids 5–116 in PICA, …) |
 | `DISK2/BIGPIC.TLB` | | HLIB of HLIB | 3 big pictures (ids 240–242) |
@@ -90,10 +90,10 @@ offset  size        content (little-endian)
 - **Nesting:** a picture is an entry that is itself an HLIB of kind TILE. Section 5 covers it.
 - The program's library code reports problems by name in its error messages. The names include load, count, type,
   item size and decode, plus insert, delete and resize. So the same code also edits libraries, as Unlimited Adventures
-  does `[?]`.
+  does (not play: the game only reads them).
 - **A text decoder that no file uses yet.** The library code has a static prefix-code text decoder: code lengths are
   3–8 bits, with an alphabet ordered by letter frequency, around `DQK.EXE` 0x1BFC6–0x1C0E1. We found no DQK data file
-  that uses it `[?]`.
+  that uses it: no file of ours needs it.
 
 ## 3. ECL scripts
 
@@ -118,7 +118,7 @@ and AF43. The roles are the same as PoR's (move, search, pre-camp, camp interrup
 - **Camp** (0x3285B): runs vector 2, then the camp menu, then vector 3 if the rest was interrupted.
 
 On load, game bytes 0x2B and 0x2C are cleared (probably the rest-interrupt interval and chance, as PoR's
-$6DD2/$6DD3 `[?]`). Unless a saved game is being loaded, game bytes 0x97–0xC8 (50 bytes) are cleared too. PoR clears
+$6DD2/$6DD3). Unless a saved game is being loaded, game bytes 0x97–0xC8 (50 bytes) are cleared too. PoR clears
 32 cells, $4A00–$4A1F.
 
 ### Operand encoding (P: loader 0x31D33, value fetch 0x31E32)
@@ -142,10 +142,10 @@ text). Their meaning changed in four ways:
   count could come from memory. Every count in the shipped scripts is a type-0 immediate.
 - **Text** uses PoR's packing: 4 codes per 3 bytes, MSB first. Code 0 is skipped, codes 1–31 become 0x41–0x5F, and
   codes 32–63 are kept as they are (unpacker 0x40DA2, character map 0x40614). So scripts only hold upper case. Whether
-  the print path changes case on screen is `[?]`.
+  the print path changes case on screen is presentation; ours shows the shell's case.
 - **String slots** are 40 bytes apart (DS:B45F + 40·k). Slot 1 is DS:B487 and slot 2 is DS:B4AF. Text is appended
   character by character with no length check. Inline texts in the shipped scripts decode to up to 240 characters, so
-  a long text runs on into the next slots `[?]`. A VM must not cut text at 40 characters.
+  a long text runs on into the next slots. Only three shipped instructions have texts after one of 40 or more (VMENU in scripts 22 and 23, scan s237), and VMENU prints its prompt before it loads the entries, so nothing is lost. A VM must not cut text at 40 characters.
 - Use in the 47 scripts: type 0 17,017; type 1 26,955; type 2 68; type 3 419; type 0x80 8,469; type 0x81 518.
 
 ### VM memory (P: classifier 0x40637, reader 0x40B57, writer 0x40992)
@@ -161,9 +161,9 @@ text). Their meaning changed in four ways:
 $9700) or its read/write redirections.
 
 - **Special game-block cells.** The reader handles offsets 0x10, 0x11, 0x23, 0x2D, 0x32, 0x34, 0x35 and 0x3D
-  itself: party x and y, facing (twice, in two encodings), a party-wide test and a map lookup at x, y `[?]`. The
+  itself: party x and y, facing (twice, in two encodings), a party-wide test (effect 5) and the backdrop bits of the square (dqk-ecl.md section 1). The
   writer handles 0x11, 0x1A, 0x22, 0x34, 0x35 and 0x3A. Writing x, y or facing moves the party; the other writes
-  switch indoor and outdoor, among other things `[?]`.
+  switch indoor and outdoor and set the terrain look (0x40992, compared: `DqkGateProgramTests`).
 - **Character region.** Reads go through a translation routine (0x406CD). Offsets 0x1E–0xAA map straight onto the
   record at +0xCE (the memorised-spell area). 58 other offsets are separate cases, computed or remapped
   (0x10–0x1D, 0xAD–0xB2, 0xC8–0xCA, 0x137–0x170, 0x1EB–0x1FC; table at 0x4071A). Writes have their own routine
@@ -176,7 +176,7 @@ $9700) or its read/write redirections.
 
 - The run loop (0x32C66) sets PC (DS:B7F9, a VM address). It stores the opcode at DS:B1C7 (the previous one at
   DS:AE69) and calls the dispatcher. It stops on the stop flag (DS:ACBE) or on three other flags (DS:B7A7, DS:C2DC, and a key check while DS:AE59 is
-  set) `[?]`.
+  set), which are game over, the script switch and the demo's.
 - **Dispatcher:** at 0x32A3E. It is a bound check `opcode ≤ 0x41` and a jump table of **66 entries** at file 0x32A54
   (code segment offset 0xD34). Opcodes ≥ 0x42 hit the default case, which returns without moving the PC. As in PoR,
   the same byte then runs again forever.
@@ -216,19 +216,19 @@ never occur.
 | 02 | GOSUB | 1 | 1 | 1 | 0x31F7B | same | |
 | 03 | COMPARE | 2 | 2 | 2 | 0x31F8D | same | a text compare when either operand is text |
 | 04–07 | ADD SUB DIV MUL | 3 | 3 | 3 | 0x31FE2 | same (detail) | SUB = v2 − v1 as in PoR; **DIV also writes the remainder to game byte 0x29** |
-| 08 | RANDOM | 2 | 2 | 2 | 0x3208A | same (detail) | n = v + 1 unless 255, as in PoR; the generator is the C runtime's, not Turbo Pascal's `[?]` |
+| 08 | RANDOM | 2 | 2 | 2 | 0x3208A | same (detail) | n = v + 1 unless 255, as in PoR; the generator is the C runtime's, not Turbo Pascal's (the sequence is a machine matter; the range is ours too) |
 | 09 | SAVE | 2 | 2 | 2 | 0x320E8 | same | width from the destination's type |
-| 0A | LOADCHAR | 1 | 1 | 1 | 0x32142 | same `[?]` | |
-| 0B | LOADMON | 3 | 3 | 3 | 0x42C63 | same `[?]` | monster from MONCHA.GLB |
-| 0C | SETUPMON | **4** | 3 | 4 | 0x43071 | changed | sprite, distance (game byte 0x38; 16 → 2), picture, 4th value to DS:C2E7 `[?]`; distance clamped by the view into game byte 0x37 |
+| 0A | LOADCHAR | 1 | 1 | 1 | 0x32142 | same | |
+| 0B | LOADMON | 3 | 3 | 3 | 0x42C63 | same | monster from MONCHA.GLB |
+| 0C | SETUPMON | **4** | 3 | 4 | 0x43071 | changed | sprite, distance (game byte 0x38; 16 → 2), picture, 4th value to DS:C2E7, the side the fight starts on (`PodSetup.Extra`); distance clamped by the view into game byte 0x37 |
 | 0D | APPROACH | 0 | 0 | 0 | 0x4310F | same | |
-| 0E | PICTURE | 1 | 1 | 1 | 0x32272 | same `[?]` | |
-| 0F | INPUTNUM | 2 | 2 | 2 | 0x4313C | same `[?]` | |
-| 10 | INPUTSTR | 2 | 2 | 2 | 0x43188 | same `[?]` | |
-| 11 | PRINT | 1 | 1 | 1 | 0x41F93 | same `[?]` | shares a handler with 12 |
-| 12 | PRINTCLR | 1 | 1 | 1 | 0x41F93 | same `[?]` | |
+| 0E | PICTURE | 1 | 1 | 1 | 0x32272 | same | |
+| 0F | INPUTNUM | 2 | 2 | 2 | 0x4313C | same | |
+| 10 | INPUTSTR | 2 | 2 | 2 | 0x43188 | same | |
+| 11 | PRINT | 1 | 1 | 1 | 0x41F93 | same | shares a handler with 12 |
+| 12 | PRINTCLR | 1 | 1 | 1 | 0x41F93 | same | |
 | 13 | RETURN | 0 | 0 | 0 | 0x32289 | same (detail) | **an empty stack runs the EXIT handler** (PoR falls through) |
-| 14 | CMPAND | 4 | 4 | 4 | 0x322DE | same `[?]` | |
+| 14 | CMPAND | 4 | 4 | 4 | 0x322DE | same | |
 | 15 | VMENU | 3+n | 3+n | 3+n | 0x42151 | same (skip fixed) | |
 | 16–1B | IFEQ … IFGE | 0 | 0 | 0 | 0x323C6 | same (skip fixed) | correct skip for every opcode |
 | 1C | CLRMON | 0 | 0 | 0 | 0x3251E | same | |
@@ -239,39 +239,39 @@ never occur.
 | 21 | LOADFILES | **2** | 3 | 2 | 0x420AC | changed | map id → game byte 0x13, map from GEO.GLB; 2nd = wall/backdrop "look", 255 = keep |
 | 22 | YESNO | **0** | 2 | 0 | 0x330E4 | changed | PoR's PSURPRISE is gone; a yes/no question that sets "=" or "≠" |
 | 23 | END | **0** | 4 | 0 | 0x33122 | changed | PoR's SURPRISE is gone; clears the text box, redraws, then runs EXIT (ends the stream) |
-| 24 | COMBAT | 0 | 0 | 0 | 0x3253B | same shape `[?]` | fight, or shop / vault / temple paths |
+| 24 | COMBAT | 0 | 0 | 0 | 0x3253B | same shape | fight, or shop / vault / temple paths |
 | 25 | ONGOTO | 2+n | 2+n | 2+n | 0x326B1 | same (skip fixed) | |
 | 26 | ONGOSUB | 2+n | 2+n | 2+n | 0x326B1 | same (skip fixed) | |
 | 27 | TREASURE | **4+n** | 8 | 4+n | 0x423E7 | changed | the count is the 4th operand (C: one coin type) |
-| 28 | ROB | 3 | 3 | 3 | 0x42BB8 | same `[?]` | |
+| 28 | ROB | 3 | 3 | 3 | 0x42BB8 | same | |
 | 29 | (none) | **0** | 14 | 0 | 0x33169 | changed | **no-op** (PC + 1); PoR's ENCMENU is gone; still used 59 times |
 | 2A | GETTABLE | 3 | 3 | 3 | 0x3245A | same | |
 | 2B | HMENU | 2+n | 2+n | 2+n | 0x422B7 | same (skip fixed) | |
 | 2C | SOUND | **1** | 6 | 1 | 0x33140 | changed | PoR's PARLEY is gone; plays sound or song v (C: songs 0x20–0x27) |
 | 2D | CALL | 1 | 1 | 1 | 0x327DA | same (detail) | **small ids 1, 2, 3**, not machine addresses; others do nothing |
-| 2E | DAMAGE | 5 | 5 | 5 | 0x4256C | same shape `[?]` | C: the saving-throw handling differs |
+| 2E | DAMAGE | 5 | 5 | 5 | 0x4256C | same shape | C: the saving-throw handling differs |
 | 2F | AND | 3 | 3 | 3 | 0x323DE | same | |
 | 30 | OR | 3 | 3 | 3 | 0x323DE | same | |
 | 31 | WHATMENU | **2+n** | 0 | 2+n | 0x422B7 | changed | PoR's SPRITEOFF is gone; HMENU with a fixed prompt box first |
-| 32 | FINDITEM | 1 | 1 | 1 | 0x431FB | same `[?]` | |
+| 32 | FINDITEM | 1 | 1 | 1 | 0x431FB | same | |
 | 33 | PRINTRET | 0 | 0 | 0 | 0x32788 | same | |
-| 34 | CLOCK | **2** | 1 | 2 | 0x32755 | changed | byte + word to the clock routine (unit and amount `[?]`); PoR's uninitialised-index bug is gone; unused |
+| 34 | CLOCK | **2** | 1 | 2 | 0x32755 | changed | byte + word to the clock routine (unit, then amount); PoR's uninitialised-index bug is gone; unused |
 | 35 | SAVETABLE | 3 | 3 | 3 | 0x324C9 | same | |
 | 36 | ADDNPC | 2 | 2 | 2 | 0x4333B | same (skip fixed) | |
 | 37 | FINDNPC | **2** | 3 | 2 | 0x434A8 | changed | PoR's LOADPIECES is gone; finds an NPC party member by name (text), index or 255 → dst; bit 0x80 when record byte 0x18B is 0 |
 | 38 | PROGRAM | 1 | 1 | 1 | 0x328CF | same (detail) | ids 0–3 and 9 act; **1 = ending** (C); 9 = camp, then EXIT when game byte 0x24 = 1; 4–8 nothing (PoR: 0 training, 8 end, 9 camp) |
-| 39 | WHO | 1 | 1 | 1 | 0x432A0 | same `[?]` | |
-| 3A | DELAY | 0 | 0 | 0 | 0x32746 | same (detail) | a fixed 600 (units `[?]`), not scaled by game speed |
-| 3B | SPELL | 3 | 3 | 3 | 0x428CF | `[?]` | not read |
-| 3C | TREASURESET | **1** | 1 | 1 | 0x4361E | changed | PoR's PROTECT is gone; builds the treasure list from a built-in table, tier 1–9 `[?]` |
-| 3D | CLEARBOX | 0 | 0 | 0 | 0x327AD | same `[?]` | |
-| 3E | (select) | 0 | – | 0 | 0x329BB | new | recomputes the selected character and keeps it after EXIT `[?]` |
+| 39 | WHO | 1 | 1 | 1 | 0x432A0 | same | |
+| 3A | DELAY | 0 | 0 | 0 | 0x32746 | same (detail) | a fixed 600 (milliseconds in ours; presentation), not scaled by game speed |
+| 3B | SPELL | 3 | 3 | 3 | 0x428CF | same shape | is a spell memorised: the caster and the slot (compared, `DqkTownRulesProgramTests`) |
+| 3C | TREASURESET | **1** | 1 | 1 | 0x4361E | changed | PoR's PROTECT is gone; builds the treasure list from a built-in table, tier 1–9 (dqk-party.md section 8) |
+| 3D | CLEARBOX | 0 | 0 | 0 | 0x327AD | same | |
+| 3E | (select) | 0 | – | 0 | 0x329BB | new | recomputes the selected character and keeps it after EXIT |
 | 3F | HASEFFECT | 1 | – | 1 | 0x329E5 | new | "=" if the selected character has effect v, else "≠" |
-| 40 | DESTROYITEMS | 1 | – | 1 | 0x433AC | new | removes items of type v & 0x7F from every member; bit 0x80 limits it to items whose byte 0x30 is set `[?]`; unused |
+| 40 | DESTROYITEMS | 1 | – | 1 | 0x433AC | new | removes items of type v & 0x7F from every member; bit 0x80 limits it to items whose byte 0x30 (the plus) is set; unused |
 | 41 | XPAWARD | 2 | – | 2 | 0x429D9 | new | v2 × 100 experience; v1 = 0: the selected character, else every enabled member; split by number of classes |
 
 In short: **66 handled opcodes (0x00–0x41) against PoR's 61 (0x00–0x3D without 0x1F).**
-- **Same count and role as PoR: 48.** Several still need a handler read; they are marked "same `[?]`".
+- **Same count and role as PoR: 48.** All have been read or compared since (s234 to s237, dqk-g9-gate.md).
 - **Changed: 13** (0C, 1D, 1E, 21, 22, 23, 27, 29, 2C, 31, 34, 37, 3C). Most keep the opcode number but have a
   different role; the rest are the same role with a new count.
 - **New: 5** (1F, 3E–41). PoR has no handler for 1F and hangs on 3E and above.
@@ -289,7 +289,7 @@ CYD's notes say this table is Pools of Darkness's (C). Our counts agree with CYD
 offset  size     content
 0       u8       height (10–39)   (corrected s234: dqk-ecl.md section 6)
 1       u8       width  (10–39)
-2       6        header bytes, meaning [?] (values 1–0x11, 0x20 and 0xFF seen; CYD: wall-set slots)
+2       6        header bytes: three wall sets, three backdrops (values 1–0x11, 0x20 and 0xFF seen; CYD: wall-set slots)
 8       w×h      plane 0  (PoR: walls N/E)
 8+n     w×h      plane 1  (PoR: walls S/W)
 8+2n    w×h      plane 2  (PoR: event byte)
@@ -300,10 +300,10 @@ offset  size     content
   are fixed at 16×16 (1,026 bytes with the prefix).
 - **The layout is planar, as in PoR.** The E face of (x, y) and the W face of (x+1, y) agree in 98% of interior edges
   in the planar reading, against about 35% in an interleaved one.
-- **Bit meanings** (wall type nibbles, the event byte, barrier pairs) are assumed to follow PoR and CYD `[?]`.
-- **Edges** don't wrap according to CYD (C). We did not check this in the program `[?]`.
+- **Bit meanings** (wall type nibbles, the event byte, barrier pairs) follow PoR; plane 3 also holds the backdrop bits 1 and 3 (0x610E7; compared, `DqkTownRulesProgramTests`, `DqkGateProgramTests`).
+- **Edges** don't wrap according to CYD (C). **Corrected:** they wrap at the map's own size (0x60F08, dqk-ecl.md section 5).
 - **Wall sets** live in `8X8DB.TLB` (ids 1–9) and `8X8DC.TLB` (ids 10–17). The 2nd LOADFILES operand selects the
-  "look". How the six header bytes map to slots is `[?]`.
+  "look". The six header bytes are three wall sets and three backdrops (`AreaMap.Header`, `DqkView`).
 - **Overland.** The wilderness of Taladas is held inside a script (ECL.GLB 5) and drawn on BIGPIC pictures 240/241,
   with the script moving the party (C). It has no GEO entry. No separate wilderness map format was found.
 
@@ -362,15 +362,15 @@ census and colour-entry sizes); the kind meanings are from CYD (C).
   - c > 0x80: repeat the next byte 257 − c times.
 
   All 98 entries decode exactly to their stated size, 416–598 bytes. That is a 414-byte character record plus a
-  variable tail (items and effects `[?]`). PoR uses three files per monster disk (CHA, SPC, ITM) of fixed-size
+  variable tail (effects, then items: dqk-ecl.md section 6). PoR uses three files per monster disk (CHA, SPC, ITM) of fixed-size
   blocks.
-- **Items:** `ITEMS.DAT` = 128 × 16 bytes, the same row size as PoR's ITEMS `[?]`. The layout of `ITEM.DAT` (4,318
-  bytes) is `[?]`. GBC's item list for DQK uses the common 63-byte item record (C).
+- **Items:** `ITEMS.DAT` = 128 × 16 bytes, the same row size as PoR's ITEMS. The layout of `ITEM.DAT` (4,318
+  bytes) is in dqk-ecl.md section 6. GBC's item list for DQK uses the common 63-byte item record (C).
 - **Save:** `SAVGAMA.QSV`, 7,965 bytes, not packed (P).
   - It holds **no copy of the script**: no vector pattern occurs in it. PoR saves the whole 7,680-byte script area.
   - On load, the script is read again from `ECL.GLB`, and the init skips the 50-byte clear (P, init 0x402C1).
-  - Party members go to separate files (the program builds `chrdat` + letter names and a `.pty` name) `[?]`.
-  - The layout is `[?]`.
+  - Party members go to separate files (the program builds `chrdat` + letter names and a `.pty` name).
+  - The layout is in dqk-ecl.md section 6.
 - **Vault:** `VAULTA.DAT`, 866 bytes (dqk-ecl.md section 6).
 
 ## 7. Text
@@ -393,7 +393,7 @@ census and colour-entry sizes); the kind meanings are from CYD (C).
 - **Overlay descriptors (P).** 13 descriptors of 18 bytes at root segment 0x1D99:0x0C1F (file 0x209AF):
   - Each holds a link segment, a file paragraph, a size in paragraphs and a relocation count.
   - An overlay's file data is its relocation table (count × 4 bytes), then its code from the next 16-byte boundary.
-    We use this formula `[?]` because every handler and helper decodes coherently with it.
+    We use this formula because every handler and helper decodes coherently with it.
   - Descriptor 12 is the initialised data segment (DS = file 0x63A20).
   - Code in other overlays is called through 10-byte stubs in segment 0x1D99: a call to the manager, a far jump to
     the link address, and an overlay index.
@@ -401,11 +401,11 @@ census and colour-entry sizes); the kind meanings are from CYD (C).
   - Dispatcher, loader, value fetch and most core handlers: overlay 3, link segment 0x2033 (file 0x31D20).
   - Game-action handlers and the VM memory helpers: overlay 6, link segment 0x25A4 (file 0x402C0).
 - **Compiler: C.** Prior art lists a C reconstruction of DQK by talonius (`prior-art.md` 6.2). The code looks like
-  Borland C/C++ (`[?]`): far procedures called as `push cs` + near call, and a long-multiply helper that takes its
+  Borland C/C++ (not play): far procedures called as `push cs` + near call, and a long-multiply helper that takes its
   operands in DX:AX and CX:BX. No runtime banner string was found.
 - **Copy protection: a word lookup in the Adventurer's Journal.** The prompts ask for a page, a heading and a word
-  number (data segment near file 0x6AC49). The headings appear to be stored obfuscated `[?]`. No disk check was
-  found `[?]`.
+  number (data segment near file 0x6AC49). The headings appear to be stored obfuscated (ours never asks). No disk check was
+  found.
 - **Video.** The program runs only in the mode it was installed for (`dos-graphics-survey.md`).
 
 ## 9. Module-format and VM implications (what DQK needs that PoR doesn't)
@@ -474,20 +474,6 @@ census and colour-entry sizes); the kind meanings are from CYD (C).
 16. **Containers:** the importer needs an HLIB reader (directory, nesting, raw DATA entries, the 257 − c run rule,
     big-endian unpacked sizes in MONCHA) alongside DAX.
 
-## Open `[?]`
+## Open
 
-- Handlers not read past their operand count:
-  - SPELL (3B);
-  - the details of COMBAT, TREASURE, DAMAGE, LOADMON, PICTURE and PRINT;
-  - 3E;
-  - the 4th SETUPMON operand;
-  - CLOCK's unit;
-  - DELAY's units;
-  - PROGRAM 0, 2 and 3.
-- The meaning of the six GEO header bytes (the special cells and the character fields: dqk-ecl.md sections 1–2, s234).
-- The map planes' bit meanings, checked in the program (the edges wrap at the map's size: dqk-ecl.md section 5).
-- Nothing left of the save files: `SAVGAMA.QSV`, `VAULTA.DAT`, `ITEM.DAT` and the MONCHA tail are in dqk-ecl.md section 6.
-- Whether on-screen text changes the case of script text. Overflow of long texts past the 40-byte slots.
-- Which files, if any, use the prefix-code text decoder in the library code.
-- The compiler (Borland C assumed). The obfuscation of the copy-protection headings.
-- No DOSBox-X run was made for this survey. None of the above has been checked under emulation.
+Nothing that changes play: every point of this list is sorted in `dqk-g9-gate.md` (s237).

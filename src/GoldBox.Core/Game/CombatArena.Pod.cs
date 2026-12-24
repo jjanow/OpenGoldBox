@@ -24,15 +24,15 @@ public static partial class ArenaBuilder
     /// dx −6..6 inner), each with its four walls (<c>:010f</c> west, north, east, south: <see cref="WallBetween"/>), the
     /// floor and west wall (<c>:0183</c>), the north band (<c>:0228</c>), the north-west corner (<c>:02a5</c>) and the
     /// north-east corner (<c>:047b</c>), PoD's corners (<see cref="CornerNorthWest"/>, <see cref="CornerNorthEast"/>
-    /// with <c>pod</c>). No square features and no dice.
+    /// with <c>pod</c>). No square features and no dice. <paramref name="dqk"/>: Dark Queen's 0x2C397, one corner apart.
     /// </summary>
-    public static void BuildDungeonPod(CombatArena arena, AreaMap map, int partyX, int partyY) =>
-        BuildDungeonPod(arena, map, partyX, partyY, null);
+    public static void BuildDungeonPod(CombatArena arena, AreaMap map, int partyX, int partyY, bool dqk = false) =>
+        BuildDungeonPod(arena, map, partyX, partyY, null, dqk);
 
     /// <summary><paramref name="features"/>: run after each square (square dx, dy, its cell, the north, west and east
     /// walls), for DKoK's marked rooms (<see cref="BuildDungeonDkk"/>).</summary>
     private static void BuildDungeonPod(CombatArena arena, AreaMap map, int partyX, int partyY,
-        Action<int, int, int, int, int, int, int>? features)
+        Action<int, int, int, int, int, int, int>? features, bool dqk = false)
     {
         Array.Fill(arena.Bytes, (byte)0x16, CombatArena.HeaderSize, CombatArena.Width * CombatArena.Height);
         for (int dy = -2; dy <= 2; dy++)
@@ -69,7 +69,7 @@ public static partial class ArenaBuilder
                 Plot(4, 0, n0);
                 Plot(3, 1, n1);
                 Plot(4, 1, n1);
-                CornerNorthWest(map, partyY, cx, cy, wallN, wallW, Plot, pod: true);
+                CornerNorthWest(map, partyY, cx, cy, wallN, wallW, Plot, pod: true, dqk: dqk);
                 CornerNorthEast(map, partyY, cx, cy, wallN, wallE, Plot, cotab: true, pod: true);
                 features?.Invoke(dx, dy, cx, cy, wallN, wallW, wallE);
             }

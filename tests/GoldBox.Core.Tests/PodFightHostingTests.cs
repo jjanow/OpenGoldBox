@@ -24,6 +24,45 @@ public class PodFightHostingTests
         return null;
     }
 
+    /// <summary>An item's power goes on when it is readied and off when it is put away, in a fight and outside one: handler 0x7F
+    /// (<see cref="EffectHandlers.PodItemPower"/>), not the effect's own.</summary>
+    internal static void PowerOnAndOff(PodGame g, byte effect)
+    {
+        var (who, item) = g.Memory.Party!.Members.Where(m => !m.HasEffect(effect)).SelectMany(m => m.Items.Where(i => i[0x34] != 0).Select(i => (m, i))).First();
+        Assert.False(who.HasEffect(effect));
+        item[0x36] = 0; // not cursed
+        item[0x3D] = effect;
+        item[0x3E] = 0x80;
+        Off();
+        Assert.False(who.HasEffect(effect));
+        On();
+        Off();
+        On(); // and in a fight
+        Assert.Equal(ReadyRefusal.None, PodReady.ReadyInFight(who, item, g.Recalc!, g.Effects).Refusal);
+        Assert.False(who.HasEffect(effect));
+
+        void On()
+        {
+            Assert.Equal(ReadyRefusal.None, PodReady.ReadyInFight(who, item, g.Recalc!, g.Effects).Refusal);
+            Assert.NotEqual(0, item[0x34]);
+            Assert.Single(who.Effects, e => e[0] == effect);
+        }
+        void Off()
+        {
+            g.Vm.PodUnready!(who, item); // the host's own calls, as on the Items page
+            g.Recalc!.Stat(who, g.PartyModifier); // the hands count again
+            Assert.Equal(0, item[0x34]);
+            Assert.False(who.HasEffect(effect));
+        }
+    }
+
+    [PodFact]
+    public void A_readied_items_power_goes_on_and_off()
+    {
+        if (Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", "dragons", "SAVGAMA.PTY")) is not null)
+            PowerOnAndOff(FromSave("dragons", new PodGameTests.QueuePlayer()), 0x4B);
+    }
+
     internal static PodGame FromSave(string save, IPodPlayer player)
     {
         var pty = Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", save, "SAVGAMA.PTY"))!;
@@ -138,7 +177,7 @@ public class PodFightHostingTests
         // the fight's sounds are PoD's own effects (PodSoundWords): hits DS:3DF8 among them, nothing outside the table
         Assert.IsType<PodFightSound>(seen.State.Sound);
         Assert.Contains(GoldBox.Core.Sound.PodSoundWords.Hit, effects);
-        Assert.All(effects, e => Assert.Contains(e, new[] { 2, 5, 7, 8, 9, 10, 11, 12 }));
+        Assert.All(effects, e => Assert.Contains(e, new[] { 2, 5, 6, 7, 8, 9, 10, 11, 12 }));
         // then COMBAT's after-combat step PoD tpov_004f:145f (PodHostScreens.AfterCombat): the party is not gone, the
         // summary is shown and the monsters leave the list; headless the loot is left
         var after = Assert.IsType<PodAfterCombatState>(PodHostScreens.LastAfterCombat);

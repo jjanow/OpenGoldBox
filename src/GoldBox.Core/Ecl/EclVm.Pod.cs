@@ -290,12 +290,15 @@ public sealed partial class EclVm
             }
             case EclOpcodes.HMenu or EclOpcodes.SpriteOff:
             {
-                // tpov_0040:0fe1 (0x2B flag 0, 0x31 HMENUWIN flag 1: the text window cleared first).
+                // tpov_0040:0fe1 (0x2B flag 0, 0x31 HMENUWIN flag 1: the text window cleared first). Dark Queen (0x422B7) prints
+                // "what do you do?" behind the text there instead, as Death Knights.
                 ushort dst = 0;
                 byte type = 0;
                 int count = PodLoadVariadic(2, () => { dst = RawWord(1); type = _slotType[1]; });
                 var choices = Enumerable.Range(1, count).Select(k => _strings[_slotString[k]]).ToList();
-                if (op == EclOpcodes.SpriteOff)
+                if (op == EclOpcodes.SpriteOff && DqkHandlers)
+                    HostCall("MenuQuestion", [], null, Host.MenuQuestion);
+                else if (op == EclOpcodes.SpriteOff)
                     HostCall("ClearTextWindow", [], null, Host.ClearTextWindow);
                 ushort r = 0;
                 HostCall("HorizontalMenu", [.. choices], () => Num(r), () => r = Host.HorizontalMenu(choices));

@@ -116,6 +116,10 @@ public sealed partial class EffectHandlers
         return e;
     }
 
+    /// <summary>Handler 0x7F, an item's power put on or taken off: with DS:AE80 set PoD <c>tpov_00e2:00bd</c> (Dark Queen's
+    /// 0x53775) always runs it, whatever effect the item has; it adds or removes that effect (item +0x3D).</summary>
+    public const byte PodItemPower = 0x7F;
+
     /// <summary>PoD's handler of <paramref name="id"/> (PoD table DS:A7E6, built by tpov_007c:32f6) on carrier
     /// <paramref name="c"/> with its node (a nil node: an empty 9-byte record; id 0x7F needs its item). The shared
     /// cells are copied into PoD's DS:A7D0..A7E9 and back around the handler; an id without a PoD handler goes to

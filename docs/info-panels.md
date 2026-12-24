@@ -164,6 +164,10 @@ lightning (0x5B), the fear aura (0x64) and the fear it lays (0x78 `AFRAID`), lev
 (0x75), the fire ward (0x77), the mind shield (0x7B) and so on. Seen in the Client: a dragon's fear marks a member −1 in
 the HUD.
 
+**On The Dark Queen** (`EffectLabels.DqkTable`, picked by `PodModule.EffectLabelTable`; s237): 1 to 127 are Pools' ids with Pools' labels unless her routine
+differs, 128 to 148 Death Knights' under new numbers, 149 to 215 her own (`re/dqk-effects.md`). No label comes from a spell's name; every id
+that a shipped monster, item, spell or handler gives has one (`DqkEffectLabelTests`).
+
 ## PARTY HUD
 
 **The strip.** A panel 128 × 200 pixels (16 text columns) the window draws beside the frame (`GoldBoxGame.SidePanels`): "PARTY", then per member (up to 8, the fight's monsters left out) three rows:

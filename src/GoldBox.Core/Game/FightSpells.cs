@@ -681,7 +681,8 @@ public sealed partial class FightSpells : IFightSpells
             if (Dkk && spell == DkkInvisibilityToAnimals && !CotabAsProgram)
                 Effects.EmitLine(t, EffectEvent.EffectGained, SpellText(spell)); // original bug, fixed: no paralysing touch
             else if (info.Effect > 0)
-                Effects.AddEffectWithMessage(t, info.Effect, Duration(spell), level, onRemove, info.Save, saved,
+                Effects.AddEffectWithMessage(t, Dkk && spell == DkkFeeblemind && !Effects.DkkFeeblemindAsProgram
+                    ? EffectHandlers.DkkFeeblemindEffect : info.Effect, Duration(spell), level, onRemove, info.Save, saved,
                     EffectEvent.EffectGained, SpellText(spell));
         }
         F.DamageFlags = 0;

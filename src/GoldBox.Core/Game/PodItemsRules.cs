@@ -273,6 +273,8 @@ public static class PodItemsRules
                 calls.Id(item);
                 break;
         }
+        if (mode == 5 && member.PoolsRecord.IsDqk && DqkItems.Statue(member))
+            done = true; // 0x5DAF1's end test 0x0AF69: a member turned to stone has no more to do on the page
         return done;
     }
 }

@@ -98,7 +98,7 @@ public static partial class PodHostScreens
                 p.WaitKey();
             },
         };
-        var spellNames = program?.SpellNames();
+        var spellNames = program?.SpellNames() ?? g.Content.ModuleSpellNames();
         // the shell's temple (backlog step 18b merge step 8): HEAL VIEW REPAIR EXIT, PoD's cures and REPAIR as its rules
         ShellTemple.Run(p, new TempleVenue
         {

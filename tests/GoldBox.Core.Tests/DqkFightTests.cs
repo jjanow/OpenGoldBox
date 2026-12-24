@@ -26,7 +26,35 @@ public sealed class DqkFightTests(ITestOutputHelper output)
         throw new InvalidOperationException("no save " + letter);
     }
 
-    private static PodGame Game(char save, params (byte Id, int Count)[] monsters)
+    [DqkTheory]
+    [InlineData(200)]
+    [InlineData(0x4B)]
+    public void A_readied_items_power_goes_on_and_off(byte effect)
+    {
+        var g = Game('A');
+        g.UseRecalc(PodProgram.RecalcFor(new DqkGameDirectory(DqkData.Dir!)));
+        PodFightHostingTests.PowerOnAndOff(g, effect);
+    }
+
+    /// <summary>The shell hands the game its own recalculation (PodModule, <see cref="PodGame.UseRecalc"/>): it has to know the water too.</summary>
+    [DqkFact]
+    public void Water_slows_with_the_recalculation_the_shell_gives()
+    {
+        var g = Game('A');
+        g.UseRecalc(PodProgram.RecalcFor(new DqkGameDirectory(DqkData.Dir!)));
+        var c = g.Memory.Party!.Members.First(m => !m.HasEffect(Fight.DqkFreeInWater));
+        int Move(byte water)
+        {
+            g.Memory.PodGlobals[0x3B] = water;
+            g.Recalc!.Stat(c, g.PartyModifier);
+            return c.Record[0x199];
+        }
+        int dry = Move(0), wet = Move(1);
+        Assert.True(dry >= 3, $"moves {dry}");
+        Assert.Equal(dry / 3, wet);
+    }
+
+    internal static PodGame Game(char save, params (byte Id, int Count)[] monsters)
     {
         var g = new PodGame(new DqkGameDirectory(DqkData.Dir!), new PodGameTests.QueuePlayer(), 1);
         g.LoadOriginal(SaveOf(save), _ => null, save);
@@ -40,7 +68,7 @@ public sealed class DqkFightTests(ITestOutputHelper output)
         return g;
     }
 
-    private static Fight Play(PodGame g, Action<Fight>? run = null)
+    internal static Fight Play(PodGame g, Action<Fight>? run = null)
     {
         var before = PodHostScreens.RunFight;
         PodHostScreens.RunFight = run ?? (f => { f.State.RoundLimit = 60; f.Run(); });

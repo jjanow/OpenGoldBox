@@ -103,7 +103,7 @@ public static partial class ArenaBuilder
     {
         x = (sbyte)(byte)x;
         y = (sbyte)(byte)y;
-        if (x is >= 0 and <= 15 && y is >= 0 and <= 15)
+        if (x >= 0 && x < map.Width && y >= 0 && y < map.Height) // 16 x 16 in every game but Dark Queen, whose maps go up to 39 (0x2BD62)
         {
             if (map.Passage(x, y, dir) == DoorBarrier.Impassable)
                 return 1;
@@ -168,14 +168,14 @@ public static partial class ArenaBuilder
     /// Values stay unset (heap or stack residue) for wall kinds the switches don't name; settled by rule (b): WallBetween
     /// only gives 0, 1, 3, so no named case is missing.</summary>
     /// <remarks><paramref name="pod"/>: PoD's <c>tpov_0065:02a5</c>, which differs in one case: no north wall and a
-    /// door face west gives 0 when open (PoR: 13 always).</remarks>
+    /// door face west gives 0 when open (PoR: 13 always). <paramref name="dqk"/>: Dark Queen's 0x2BF75, Pools' with 13 there again.</remarks>
     internal static void CornerNorthWest(AreaMap map, int partyY, int cx, int cy, int wallN, int wallW, Action<int, int, int> plot,
-        bool pod = false)
+        bool pod = false, bool dqk = false)
     {
         bool open = WallBetween(map, partyY, cx, cy - 1, Facing.West) == 0 && WallBetween(map, partyY, cx - 1, cy, Facing.North) == 0;
         int topLeft = 0, topRight = 0, bottomLeft = 0, bottomRight = 0;
         if (wallN == 0)
-            topLeft = wallW switch { 0 => 22, 3 => pod && open ? 0 : 13, 1 => open ? 0 : 13, _ => topLeft };
+            topLeft = wallW switch { 0 => 22, 3 => pod && !dqk && open ? 0 : 13, 1 => open ? 0 : 13, _ => topLeft };
         else if (wallN is 3 or 1)
             topLeft = wallW == 0 ? (open ? 15 : 5) : (open ? 18 : 2);
         topRight = wallN switch { 0 => 22, 3 => 17, 1 => 5, _ => topRight };

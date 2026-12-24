@@ -149,6 +149,12 @@ public sealed partial class PodAim
                         {
                             if (!walk.Done)
                                 host.Show(creature);
+                            if (Fight.Dqk && !walk.Done && _aimList.Count > 0)
+                            {
+                                // 0x2853D: a walk left without a target is as if never made, the list's creature aimed at again
+                                allowed = true;
+                                cand = Map.SlotCreature(_aimList[_aimIndex - 1].Slot) ?? creature;
+                            }
                             AimState = 3;
                         }
                         break;
@@ -346,7 +352,7 @@ public sealed partial class PodAim
                     allowed = false;
                 if (attack == 1)
                 {
-                    if (ReferenceEquals(c, creature) || (slot == 0 && Map.IsPodBody(terrain)))
+                    if (ReferenceEquals(c, creature) || (slot == 0 && (Fight.Dqk ? terrain == 0x1F : Map.IsPodBody(terrain))))
                         allowed = false;
                     else if (host.Ranged(creature) && !(Fight.Dqk && d == 1 && host.Throwable(creature)) && // 0x27BFC: in reach of the hand
                              (!host.Ammo(creature, out _) || (host.EnemiesNear(creature) > 0 && !host.Throwable(creature))))

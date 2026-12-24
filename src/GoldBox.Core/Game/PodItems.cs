@@ -145,15 +145,15 @@ public static class PodItems
 
     /// <summary>PoD <c>tpov_00b5:0eb7</c>'s jewelry value: a 1d100 band, then Random(n) + base: 1–10 → 50 + R(450), 11–20 →
     /// 100 + R(500), 21–40 → 150 + R(750), 41–50 → 250 + R(1250), 51–70 → 500 + R(2500), 71–90 → 1000 + R(3000),
-    /// 91–100 → 1000 + R(5000) (SotSB's).</summary>
-    public static ushort JewelryValue(int d100, Func<ushort, ushort> random)
+    /// 91–100 → 1000 + R(5000) (SotSB's). Dark Queen (0x49B6C): R(1500) for 41–50.</summary>
+    public static ushort JewelryValue(int d100, Func<ushort, ushort> random, bool dqk = false)
     {
         var (n, b) = d100 switch
         {
             <= 10 => (450, 50),
             <= 20 => (500, 100),
             <= 40 => (750, 150),
-            <= 50 => (1250, 250),
+            <= 50 => (dqk ? 1500 : 1250, 250),
             <= 70 => (2500, 500),
             <= 90 => (3000, 1000),
             _ => (5000, 1000),
@@ -184,7 +184,7 @@ public static class PodItems
             return null;
         c.Pools.SetWord(at, (ushort)(c.Pools.Word(at) - 1));
         int roll = (byte)d100();
-        ushort value = jewelry ? JewelryValue(roll, random) : GemValue(roll);
+        ushort value = jewelry ? JewelryValue(roll, random, c.PoolsRecord.IsDqk) : GemValue(roll);
         bool canKeep = !PodMoney.Overloaded(c, 1, allowance, out _) && c.Pools[0x1A6] < 16;
         if (keep(value, canKeep) && canKeep)
         {

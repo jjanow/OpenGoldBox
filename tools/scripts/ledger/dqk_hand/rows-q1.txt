@@ -114,7 +114,7 @@
 4E664|P tpov_007c:0f85|same|the weapon that hits: the ammunition, else the weapon in hand
 4EBC5|P tpov_007c:1536|same|no damage from a weapon whose plus is below the number; without a weapon a creature of type 7 from level 2 x (number - 1) + 5
 50A0E|new|new|a square becomes acid (terrain 0x46) for 1d6 rounds, owner kept; the ground under it is remembered in the cloud list DS:C2D6
-5E2A7|K tpov_0092:15f2|changed|an item is readied or taken off, by the low 7 bits of its byte 0x38. 0 and 2: its effect (byte 0x37) is put on or off. **0 or 2 with byte 0x37 = 0x8C, when readied: spell 140 is cast at once (the user turns to stone).** 3 and 5: Strength counted again. 9: taking it off ends effect 0x17. **New, 1: the fifth level mage spells a day are doubled while worn; taken off, the spells above the number are lost**
+5E2A7|K tpov_0092:15f2|changed|an item is readied or taken off, by the low 7 bits of its byte 0x38. 0: its effect (byte 0x37) is put on or off. **0 with byte 0x37 = 0x8C, when readied: spell 140 is cast at once (the user turns to stone).** 3 and 5: Strength counted again. 9: taking it off ends effect 0x17. **New, 1: the fifth level mage spells a day are doubled while worn; taken off, the spells above the number are lost**
 5ED25|K tpov_0092:1dd7|small change|use an item. Scrolls: mage or cleric level above 0, else thief above 9 with 75 %, else "oops". A byte 0x37 of 57, 59 to 65, 95, 97, 99 means spell 127 to 137. A charge is spent, the item goes with the last. New: spell 0x40 does nothing under water; the bundle of scrolls
 5D950|K tpov_0092:0efb|small change|may a scroll be given away: a spell being scribed from it asks first; new: the scrolls of a bundle too
 5E808|K tpov_0092:1a28|small change|trade: refused when overloaded; new: a bundle hands its scrolls over with it
@@ -128,5 +128,5 @@
 60D84|P tpov_012a:048a|small change|may one pass a side of a map square: a side without a wall yes, else its 2 bits; off the map refused with DS:AE63 0 or 80, else the map wraps. New: the map's own height and width (its bytes 0 and 1) instead of 16 x 16
 60F08|P tpov_012a:05b9|small change|the wall picture of a side: 4 bits; the map's own size. New: a square off the map always wraps; Pools gives no wall there with DS:AE63 0 or 80
 6103B|P tpov_012a:06bc|small change|the event byte of a map square; the map's own size
-610E7|P !|same|the backdrop bits of a map square
+610E7|P|same|the backdrop bits of a map square
 61BC3|P tpov_012a:1150|small change|loads a map: height and width in its first two bytes, then from byte 8 four planes of height x width (Pools: always 0x402 bytes, 16 x 16); game byte 0xC6 keeps its number

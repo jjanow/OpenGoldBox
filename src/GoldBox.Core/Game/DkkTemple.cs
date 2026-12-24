@@ -28,7 +28,7 @@ public interface IDkkTempleCalls
 /// <summary>
 /// The temple of Death Knights of Krynn (<c>tpov_0038</c>): Pools of Darkness' eleven cures (<see cref="PodTemple"/>), free of
 /// charge, with these differences. The cure of diseases is an empty routine: the game has no disease. Heal takes away
-/// blindness only. Raise Dead refuses the two elven races and has no line for a member who is gone. Restoration looks at the
+/// blindness only (ours: a feeblemind too). Raise Dead refuses the two elven races and has no line for a member who is gone. Restoration looks at the
 /// levels against the levels before a drain. Oracle: tools/scripts/dkk_town_oracle.py.
 /// </summary>
 public sealed class DkkTemple(IDkkTempleCalls calls)
@@ -73,6 +73,7 @@ public sealed class DkkTemple(IDkkTempleCalls calls)
             case Cure.Heal: // :00b0(4), the amount in an int for more than 255 hit points
                 calls.RestoreHitPoints(c, Math.Max(0, c.HpMax - c.Hp - calls.Dice(4, 1)));
                 calls.RemoveEffect(c, Blind, false);
+                EndFeeblemind(c);
                 calls.Recalculate(c, 1);
                 calls.Recalculate(c, 2);
                 break;
@@ -115,6 +116,13 @@ public sealed class DkkTemple(IDkkTempleCalls calls)
     public static bool Drained(EclCharacter c) =>
         Enumerable.Range(0, 8).Any(k => (sbyte)c[F.Levels + k] < (sbyte)c[F.LevelsOld + k]);
 
+    /// <summary>Ours: the program's Heal leaves 0x3D, which takes nothing there; here it is Curse's Feeblemind (original-bugs.md).</summary>
+    private void EndFeeblemind(EclCharacter c)
+    {
+        if (c.HasEffect(EffectHandlers.DkkFeeblemindEffect))
+            calls.RemoveEffect(c, EffectHandlers.DkkFeeblemindEffect, false);
+    }
+
     private void CurePoison(EclCharacter c)
     {
         if (c.Hp == 0)
@@ -134,7 +142,7 @@ public sealed class DkkTemple(IDkkTempleCalls calls)
     }
 
     /// <summary>
-    /// The shell's REPAIR on this game's cures (ours; the program has none): blindness, poison, the dead, stone and lost levels
+    /// The shell's REPAIR on this game's cures (ours; the program has none): blindness, feeblemind, poison, the dead, stone and lost levels
     /// for every member, then the hit points by <paramref name="rule"/>.
     /// </summary>
     public void Repair(IEnumerable<EclCharacter> party, Shell.Rules1992.RepairRule rule)
@@ -143,6 +151,7 @@ public sealed class DkkTemple(IDkkTempleCalls calls)
         {
             if (c.HasEffect(Blind))
                 calls.RemoveEffect(c, Blind, false);
+            EndFeeblemind(c);
             if (c.HasEffect(Poisoned))
                 CurePoison(c);
             if (c[F.Status] == 6)

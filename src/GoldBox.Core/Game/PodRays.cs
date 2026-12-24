@@ -132,7 +132,7 @@ public static class PodRays
 
     /// <summary>PoD <c>tpov_00a1:4aee</c>(new target): the flag := 1; found, the walk from the creature's square to the
     /// target's within d (written back to d) clears it.</summary>
-    private static void Search(IPodRayHost host, CombatMap map, EclCharacter creature, CombatRecord rec, bool newTarget,
+    internal static void Search(IPodRayHost host, CombatMap map, EclCharacter creature, CombatRecord rec, bool newTarget,
         ref int d, ref byte notInSight)
     {
         notInSight = 1;

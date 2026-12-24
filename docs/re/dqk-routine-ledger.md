@@ -12,7 +12,7 @@ program. The text is in the project folders' `decomp/*.c` (`dqk`, `pod110`, `dko
 ## How to read a row
 
 - **Verdict**: *same* = the rule reads the same; *small change* = a number or a test; *changed* = more; *new* = no partner; *not read*.
-  With `[?]` the partner routine was not located, or a script paired it by likeness: the row says what Dark Queen does, and the verdict is from knowing the older
+  With `[?]` the partner routine was not located, or a script paired it by likeness, and ours is not proved: the row says what Dark Queen does, and the verdict is from knowing the older
   game, not from a comparison. Compare before reusing the port.
 - **C#**: for W and B our method, else what the partner's ledger row names. Empty = that row names none, or the partner was not located.
 - **St**: W live and tested, B built but not proven or not reached yet, P only read, U not read, N a screen. The evidence for W and B is in
@@ -35,27 +35,27 @@ program. The text is in the project folders' `decomp/*.c` (`dqk`, `pod110`, `dko
 | Camp | 22 | 13 | 6 | 2 | 0 | 0 | 0 | 1 |
 | Treasure | 22 | 16 | 2 | 1 | 2 | 0 | 0 | 1 |
 | Shops | 31 | 18 | 7 | 2 | 0 | 0 | 0 | 4 |
-| Script | 66 | 17 | 9 | 9 | 3 | 1 | 0 | 27 |
+| Script | 72 | 20 | 12 | 9 | 3 | 1 | 0 | 27 |
 | Screens | 50 | 0 | 0 | 0 | 0 | 0 | 0 | 50 |
-| **total** | **752** | 391 | 141 | 39 | 92 | 1 | 0 | 88 |
+| **total** | **758** | 394 | 144 | 39 | 92 | 1 | 0 | 88 |
 
 | Area | W | B | P | N |
 |---|---|---|---|---|
-| Effects | 0 | 212 | 0 | 0 |
-| Common | 23 | 0 | 32 | 1 |
-| Spells | 126 | 5 | 0 | 0 |
-| Combat | 65 | 39 | 0 | 2 |
-| Levels | 16 | 0 | 2 | 0 |
+| Effects | 1 | 211 | 0 | 0 |
+| Common | 55 | 0 | 0 | 1 |
+| Spells | 131 | 0 | 0 | 0 |
+| Combat | 101 | 0 | 0 | 5 |
+| Levels | 18 | 0 | 0 | 0 |
 | Creation | 23 | 0 | 0 | 2 |
 | Transfer | 13 | 0 | 0 | 0 |
-| Camp | 20 | 0 | 1 | 1 |
-| Treasure | 18 | 0 | 3 | 1 |
-| Shops | 23 | 0 | 4 | 4 |
-| Script | 38 | 1 | 0 | 27 |
+| Camp | 21 | 0 | 0 | 1 |
+| Treasure | 21 | 0 | 0 | 1 |
+| Shops | 27 | 0 | 0 | 4 |
+| Script | 44 | 0 | 0 | 28 |
 | Screens | 0 | 0 | 0 | 50 |
-| **total** | 365 | 257 | 42 | 88 |
+| **total** | 455 | 211 | 0 | 92 |
 
-17 of them have a partner that was not located or only paired by script (verdict with `[?]`). A routine with several effect ids has a row for each.
+0 of them have a partner that was not located or only paired by script, and no proof of ours (verdict with `[?]`). A routine with several effect ids has a row for each.
 <!-- /gen:totals -->
 
 ## What the reading settled
@@ -64,7 +64,7 @@ program. The text is in the project folders' `decomp/*.c` (`dqk`, `pod110`, `dko
 
 - **Effects**: 1 to 127 are Pools' ids, 128 to 148 are Death Knights' handlers under new numbers, 149 to 215 are new. 216 and up are empty (0x52DBF).
   128, 144 and 157 have no entry of their own in the table; effect 151 is in no class list and nothing calls it by id,
-  so the aurak's breath and bolts never run (probably a slip `[?]`, `dqk-effects.md`).
+  so in the program the aurak's breath and bolts never run (a slip; ours runs 151 in class 14, s237, `dqk-effects.md`).
 - **Spells**: 1 to 126 are Pools' ids. Class 3 is the deity's special spells (57 protection from evil 10', 59 silence, 60 detect magic, 61
   remove curse, 62 bless, 63 charm, 64 burning hands). Class 4 is item powers, cast at level 12; Pools' 57, 59 to 65, 95, 97 and 99 moved
   to 127 to 137. 65, 95, 97 and 99 have no routine. 138 to 140 are new, and come only from the items 142, 220 and 219
@@ -292,7 +292,7 @@ Table DS:BEE8, 4 bytes an id.
 | 0x5039B | 10 | DKoK tpov_0068:28d3 | effect 148 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 118. | B |
 | 0x503A5 | 136 | none | effect 149 | DqkEffects via EffectHandlers.DqkRunUnit | new | under water: no weapon or effect 150: nothing; a weapon with range: damage 0; a piercing or bashing one: the lower of the damage and the damage bonus + 1; slashing unchanged | B |
 | 0x52DBF | 5 | none | effect 150 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | B |
-| 0x5042D | 736 | none | effect 151 | DqkEffects via EffectHandlers.DqkRunUnit | new | the aurak's breath and bolts; **no class runs it** (class 14 lists 152 in its place), so it never happens | B |
+| 0x5042D | 736 | none | effect 151 | DqkEffects.AurakTurn | new | the aurak's breath and bolts; **no class runs it** (class 14 lists 152 in its place), so it never happens | W |
 | 0x5070D | 204 | none | effect 152 | DqkEffects via EffectHandlers.DqkRunUnit | new | on death: stands again with full strength ("goes mad"), gets 160, 161, 162 and 163 (6), loses its spells | B |
 | 0x507D9 | 469 | none | effect 153 | DqkEffects via EffectHandlers.DqkRunUnit | new | statue: killed by a weapon from within 1 square and 1d20 at least the attacker's Dexterity - 3: the weapon is stuck (pool DS:B415) until the fight ends; not a cursed one, not the Spiritual Hammer | B |
 | 0x509AE | 96 | none | effect 154 | DqkEffects via EffectHandlers.DqkRunUnit | new | on death on the list DS:C282, status 10; the blast 0x097A8: 1d6 to everybody within 1 square, no save | B |
@@ -366,59 +366,59 @@ Table DS:BEE8, 4 bytes an id.
 | 0x06DC4 | 169 | PoD tpov_00e2:0000 |  | EffectHandlers.PodInflictStatus | small change | sets the status, hit points 0, drops the effects of the down list, class 13, takes the creature off the map unless status 10 | W |
 | 0x06E6D | 368 | PoD tpov_00e2:0104 |  | EffectHandlers.RemoveEffect, PodRemoved, PodRecalc.RemoveEffect | small change | also recounts Charisma after 14, Strength after 12 and 38, Intelligence and Wisdom after 0x44 | W |
 | 0x06FDD | 124 | DKoK tpov_00c5:04c9 |  | EffectHandlers.CokMagicResistance, EffectHandlers.CokI.cs | same | magic resistance record 0xCC + 5 x (11 - casting level), as Death Knights (pending effect or element 8) | W |
-| 0x07059 | 425 | PoD tpov_00e2:026d |  | EffectHandlers.TriggerEffect, PodTrigger | small change | aura set 0x15, 0x2D, 0x2E, 0x31 as Pools; effect 0xD4 runs on the current creature | P |
-| 0x07202 | 3433 | PoD tpov_00e2:04dd |  | EffectHandlers.PodClasses, PodTrigger, PodRolls | changed | the class lists (own table above) | P |
-| 0x083D0 | 145 | PoD tpov_00e2:112c |  | EffectHandlers.PodWeaponRoll, PodGameHost.PodAttackHits | same | the roll against a creature's AC: 20 counts 100, 1 misses, 17 to 20 mark DS:C6B9 when they hit; classes 10 and 16 | P |
-| 0x08461 | 267 | PoD tpov_00e2:11c2 |  | Fight.PodAttack, PodAttack | small change | to hit: roll + attack value (record 0x18D) + bonus. The party's side as Pools: byte 0x2F of the game record, + 2, + 1, 0, - 1, - 2 for difficulty 1 to 5. **The other side's bonus is byte 1 of the game record** (Pools: byte 0) | P |
+| 0x07059 | 425 | PoD tpov_00e2:026d |  | EffectHandlers.TriggerEffect | small change | aura set 0x15, 0x2D, 0x2E, 0x31 as Pools; effect 0xD4 runs on the current creature | W |
+| 0x07202 | 3433 | PoD tpov_00e2:04dd |  | EffectHandlers.DqkTrigger | changed | the class lists (own table above) | W |
+| 0x083D0 | 145 | PoD tpov_00e2:112c |  | EffectHandlers.PodWeaponRoll | same | the roll against a creature's AC: 20 counts 100, 1 misses, 17 to 20 mark DS:C6B9 when they hit; classes 10 and 16 | W |
+| 0x08461 | 267 | PoD tpov_00e2:11c2 |  | Fight.AttackRollPod | small change | to hit: roll + attack value (record 0x18D) + bonus. The party's side as Pools: byte 0x2F of the game record, + 2, + 1, 0, - 1, - 2 for difficulty 1 to 5. **The other side's bonus is byte 1 of the game record** (Pools: byte 0) | W |
 | 0x08576 | 226 | DKoK tpov_00c5:10f8 |  | CokExploreRolls.Save, EffectHandlers.SavingThrow, CokExploreRolls.MoonBonus | small change | see "Saves": 1 fails, 20 succeeds, else roll + record 0xCB + modifier + the robe's moon against record 0x8B + category; effect 0x76 rolls a 1 | W |
 | 0x08658 | 54 | PoD tpov_00e2:1374 |  | FightRules.Dice | same | dice sum | W |
 | 0x0868E | 36 | PoD tpov_00e2:13bf |  | FightSpells.PodDamageDice, PodHost.Dice2, PodRun | same | dice sum, count and size swapped | W |
 | 0x086B2 | 167 | PoD tpov_00e2:13e5 |  | EffectHandlers.AddEffect | same | appends the effect at the list's end | W |
-| 0x08759 | 193 | PoD tpov_00e2:149c |  | PodTurnCalls.Flees, CombatMsg.IsTurned, FightNotice.Turned | same | takes a creature out of the fight with a text | P |
-| 0x0881A | 60 | PoD tpov_00e2:1568 |  | Fight.PodAttack, PodCalls | same | invisibility ends | P |
-| 0x08856 | 96 | PoD tpov_00e2:15a0 |  | EffectHandlers.PodDrop, PodDroppedEffects | small change | effects ended when a creature falls, DS:00A2: 3, 11, 21, 23, 27, 30, 31, 35, 52, 77, 106, 107, 111, 118, 178. Pools also ends 6 and 53 and lacks 178; the closing step (77 with control byte 0xB3) is equal | P |
+| 0x08759 | 193 | PoD tpov_00e2:149c |  | FightMoves.PutOutOfPlay | same | takes a creature out of the fight with a text | W |
+| 0x0881A | 60 | PoD tpov_00e2:1568 |  | FightRules.RemoveInvisibility | same | invisibility ends | W |
+| 0x08856 | 96 | PoD tpov_00e2:15a0 |  | EffectHandlers.RemoveEffectsHp0Pod, Fight.PodDropEffects | small change | effects ended when a creature falls, DS:00A2: 3, 11, 21, 23, 27, 30, 31, 35, 52, 77, 106, 107, 111, 118, 178. Pools also ends 6 and 53 and lacks 178; the closing step (77 with control byte 0xB3) is equal | W |
 | 0x088B6 | 94 | PoD tpov_00e2:160b |  | FightSpells.PodRemoveWithLine, FightSpells.PodLineText, CombatPlayer.SpellEvent | same | cure text | W |
 | 0x08914 | 35 | PoD tpov_00e2:166e |  | EffectHandlers.StrengthCode, FightSpells.PodRoutines | same |  | W |
-| 0x08937 | 64 | PoD tpov_00e2:1697 |  | PodRecalc.Abilities | same |  | P |
+| 0x08937 | 64 | PoD tpov_00e2:1697 |  | PodRecalc.Abilities | same |  | W |
 | 0x08977 | 69 | PoD tpov_00e2:16e6 |  | FightSpells.PodRoutines | same |  | W |
-| 0x089BC | 66 | PoD tpov_00e2:172f |  | PodRecalc.Abilities | same |  | P |
+| 0x089BC | 66 | PoD tpov_00e2:172f |  | PodRecalc.Abilities | same |  | W |
 | 0x089FE | 216 | PoD tpov_00e2:177c |  | PodRecalc.ConstitutionHitPoints | small change | hit points for Constitution, up to the level cap DS:640A - 1. Warriors are knight, fighter, paladin, ranger (Pools has no knight); the knight, like the ranger, gets one level more. Values as Pools: + 1 at 15, others at most + 2 | W |
 | 0x08AEC | 1036 | DKoK tpov_00c5:16d8 |  | PodRecalc.Abilities | small change | ability recount: also girdle 0x71; both former and present levels; divided by the number of present classes | W |
 | 0x08F04 | 776 | DKoK tpov_00c5:1c52 |  | EffectHandlers.NonWeaponDamage | small change | damage: class 5 or 6, save halves or voids; the element words follow DS bits 1, 2, 4, 0x100 | W |
 | 0x0921C | 203 | PoD tpov_00e2:2039 |  | EffectHandlers.AddEffectWithMessage, PodRolls, PodTrigger | same |  | W |
 | 0x092E7 | 202 | PoD tpov_00e2:212c |  | PodRecalc.Heal, PodSeams.Heal, PodHost.Heal | small change | healing. Mode 0 (cures): refused with effect 215 (mummy rot). Mode 1 (regeneration): not refused, only below the maximum | W |
 | 0x093B1 | 165 | PoD tpov_00e2:21fc |  | FightSpells.Pod62b4 | same | puts a dead creature back on the map | W |
-| 0x09456 | 177 | PoD tpov_00e2:22b0 |  | EffectHandlers.Clouds.Pod, CombatMap.PodCloudStamp | same | clouds put back in the map | P |
-| 0x09507 | 598 | PoD tpov_00e2:237b |  | EffectHandlers.PodEndClouds, Fight.Pod | small change | removes the first cloud of a creature; the closing message depends on the terrain: blade barrier 0x1B, acid 0x46, else air | P |
-| 0x0975D | 75 | none |  |  | new | record 0xC8 bit 0x10 is safe from element 0x80, bit 8 from element 0x40 | P |
+| 0x09456 | 177 | PoD tpov_00e2:22b0 |  | EffectHandlers.PodRedrawClouds | same | clouds put back in the map | W |
+| 0x09507 | 598 | PoD tpov_00e2:237b |  | EffectHandlers.PodEndClouds | small change | removes the first cloud of a creature; the closing message depends on the terrain: blade barrier 0x1B, acid 0x46, else air | W |
+| 0x0975D | 75 | none |  | EffectHandlers.PodImmunity | new | record 0xC8 bit 0x10 is safe from element 0x80, bit 8 from element 0x40 | W |
 | 0x097A8 | 407 | none |  | FightSpells.DqkBlast | new | the bozaks' death blast, list DS:C282 (count DS:BD4C): for each one, every creature of Near(1) whose status is not 10 takes 1d6, no save, no element; then the bozak has status 6 and leaves the map | W |
 | 0x0993F | 332 | none |  | FightSpells.DqkBlast | new | the enchanted bozaks' blast, list DS:AD70 (count DS:AD6E): spell 87 (ice storm) on everybody of Near(2): 3d10, 1d10 under water, no save | W |
 | 0x09A8B | 352 | none |  | FightSpells.DqkBlast | new | the enchanted sivaks' blast, list DS:ADC4 (count DS:AD6F): the dead one casts spell 124 (meteor swarm) from its square; nothing under water | W |
-| 0x09BF6 | 473 | DKoK tpov_00cf:0029 |  | CokRecalc.Weapon, CokRecalc.cs | small change | elf + 1 to hit with item types 0x12, 0x13 and 0x15 to 0x1B; Death Knights 0x12, 0x13 and 0x16 to 0x1A. Kender with the hoopak (0x43) + 2: same | P |
-| 0x09E4E | 286 | PoD tpov_00ec:02ae |  | PodRecalc | same | armour class of an item | P |
+| 0x09BF6 | 473 | DKoK tpov_00cf:0029 |  | PodRecalc.Weapon | small change | elf + 1 to hit with item types 0x12, 0x13 and 0x15 to 0x1B; Death Knights 0x12, 0x13 and 0x16 to 0x1A. Kender with the hoopak (0x43) + 2: same | W |
+| 0x09E4E | 286 | PoD tpov_00ec:02ae |  | PodRecalc.Armour | same | armour class of an item | W |
 | 0x09FDC | 808 | PoD tpov_00ec:0484 |  | PodItemNames | screen | item name | N |
-| 0x0A5F9 | 70 | PoD tpov_00ec:0e7a |  | PodCombatRows.IsHelpless, PodKitAiCalls.Helpless | same | helpless: effect 31, 51, 52 or 53 | P |
+| 0x0A5F9 | 70 | PoD tpov_00ec:0e7a |  | FightRules.IsHelpless | same | helpless: effect 31, 51, 52 or 53 | W |
 | 0x0A63F | 387 | PoD tpov_00ec:12e6 |  | Fight.PodMovement | small change | movement; new: under water / 3 without effect 150, and 0 with effect 178 | W |
 | 0x0A7C2 | 967 | PoD tpov_00ec:0ebf |  | PodRecalc.Stat | small change | recount; new: with magic body armour the plus of the item in slot 7 still counts when that item is type 0x3A | W |
-| 0x0AC2D | 119 | DKoK tpov_00cf:14a3 |  | SotsbRecalc.DexMissile, CokRecalc.Weapon, CokRecalc.cs | small change | missile bonus by Dexterity: 16-18 + 1 to 3, 19-20 + 3, 21-23 + 4, 24+ + 5 | P |
-| 0x0ACA4 | 164 | PoD tpov_00ec:15e2 |  | PodRecalc.StrengthCode | same | Strength row | P |
-| 0x0AD48 | 145 | PoD tpov_00ec:167a |  | PodRecalc.StrHit | same | Strength's attack bonus | P |
-| 0x0ADD9 | 122 | PoD tpov_00ec:1712 |  | PodRecalc.StrDamage, PodHost.StrengthBonus | same | Strength's damage bonus | P |
-| 0x0AE53 | 211 | PoD tpov_00ec:178d |  | PodShop, PodRecalc | same | Strength's weight allowance | P |
+| 0x0AC2D | 119 | DKoK tpov_00cf:14a3 |  | SotsbRecalc.DexMissile | small change | missile bonus by Dexterity: 16-18 + 1 to 3, 19-20 + 3, 21-23 + 4, 24+ + 5 | W |
+| 0x0ACA4 | 164 | PoD tpov_00ec:15e2 |  | PodRecalc.StrengthCode | same | Strength row | W |
+| 0x0AD48 | 145 | PoD tpov_00ec:167a |  | PodRecalc.StrHit | same | Strength's attack bonus | W |
+| 0x0ADD9 | 122 | PoD tpov_00ec:1712 |  | PodRecalc.StrDamage | same | Strength's damage bonus | W |
+| 0x0AE53 | 211 | PoD tpov_00ec:178d |  | PodShop.Allowance | same | Strength's weight allowance | W |
 | 0x5E515 | 721 | DKoK tpov_0092:1717 |  | PodReady.Ready | small change | readying: Death Knights' refusals and order (cursed, hands, slot taken, robe colour of type 0x27 with the thief's level 1 to 9 = code 6, else 4); new: a kender may ready the hoopak (0x43) whatever his class bits say | W |
-| 0x53D69 |  | PoD tpov_007c:16ab |  | PodEffects, PodEffects.Handler, PodGame.UsePodEngine | small change | poison: save type 0 with a modifier, failed: dead (status 6) unless effect 0x37 is refused. New: a victim with effect 146 adds its param to the modifier, a negative modifier counts as 0 then | P |
-| 0x4DE90 |  | PoD tpov_007c:0014 |  | PodEffects, PodEffects.Handler, PodGame.UsePodEngine | small change | paralysing poison: save type 0 or effect 0x34 for 10 (param 12); new only: another text when the carrier has effect 88 | P |
-| 0x4DF31 |  | PoD tpov_007c:0081 |  | PodEffects, PodEffects.Handler, PodGame.UsePodEngine | same | the pending effect is stopped (all, or one id) | P |
-| 0x4DF87 |  | PoD tpov_007c:00dd |  | PodEffects, PodEffects.Handler, PodGame.UsePodEngine | same | damage of a kind (DS:BEBD) is stopped | P |
-| 0x4DFAF |  | PoD tpov_007c:0113 |  | PodEffects, PodEffects.Handler, PodGame.UsePodEngine | same | save roll and attack roll + 1 | P |
-| 0x4E5FE |  | PoD tpov_007c:0f0c |  | PodEffects, PodEffects.Handler, PodGame.UsePodEngine | same | dodges a missile from farther than 1 square with a chance in percent | P |
-| 0x4E664 |  | PoD tpov_007c:0f85 |  | PodEffects, PodEffects.Handler, PodGame.UsePodEngine | same | the weapon that hits: the ammunition, else the weapon in hand | P |
-| 0x4EBC5 |  | PoD tpov_007c:1536 |  | PodEffects, PodEffects.Handler, PodGame.UsePodEngine | same | no damage from a weapon whose plus is below the number; without a weapon a creature of type 7 from level 2 x (number - 1) + 5 | P |
-| 0x50A0E |  | none |  |  | new | a square becomes acid (terrain 0x46) for 1d6 rounds, owner kept; the ground under it is remembered in the cloud list DS:C2D6 | P |
-| 0x5E2A7 |  | DKoK tpov_0092:15f2 |  | PodReady.Handler, DqkItems.Wizardry, DqkTurnsToStone | changed | an item is readied or taken off, by the low 7 bits of its byte 0x38. 0 and 2: its effect (byte 0x37) is put on or off. **0 or 2 with byte 0x37 = 0x8C, when readied: spell 140 is cast at once (the user turns to stone).** 3 and 5: Strength counted again. 9: taking it off ends effect 0x17. **New, 1: the fifth level mage spells a day are doubled while worn; taken off, the spells above the number are lost** | W |
-| 0x5ED25 |  | DKoK tpov_0092:1dd7 |  |  | small change | use an item. Scrolls: mage or cleric level above 0, else thief above 9 with 75 %, else "oops". A byte 0x37 of 57, 59 to 65, 95, 97, 99 means spell 127 to 137. A charge is spent, the item goes with the last. New: spell 0x40 does nothing under water; the bundle of scrolls | P |
-| 0x5D950 |  | DKoK tpov_0092:0efb |  |  | small change | may a scroll be given away: a spell being scribed from it asks first; new: the scrolls of a bundle too | P |
-| 0x5E808 |  | DKoK tpov_0092:1a28 |  |  | small change | trade: refused when overloaded; new: a bundle hands its scrolls over with it | P |
+| 0x53D69 |  | PoD tpov_007c:16ab |  | DqkEffects.PoisonHit | small change | poison: save type 0 with a modifier, failed: dead (status 6) unless effect 0x37 is refused. New: a victim with effect 146 adds its param to the modifier, a negative modifier counts as 0 then | W |
+| 0x4DE90 |  | PoD tpov_007c:0014 |  | DqkEffects.ParalysingHit | small change | paralysing poison: save type 0 or effect 0x34 for 10 (param 12); new only: another text when the carrier has effect 88 | W |
+| 0x4DF31 |  | PoD tpov_007c:0081 |  | DqkEffects.Stop, PodEffects | same | the pending effect is stopped (all, or one id) | W |
+| 0x4DF87 |  | PoD tpov_007c:00dd |  | PodEffects | same | damage of a kind (DS:BEBD) is stopped | W |
+| 0x4DFAF |  | PoD tpov_007c:0113 |  | PodEffects | same | save roll and attack roll + 1 | W |
+| 0x4E5FE |  | PoD tpov_007c:0f0c |  | PodEffects | same | dodges a missile from farther than 1 square with a chance in percent | W |
+| 0x4E664 |  | PoD tpov_007c:0f85 |  | DqkEffects.Weapon | same | the weapon that hits: the ammunition, else the weapon in hand | W |
+| 0x4EBC5 |  | PoD tpov_007c:1536 |  | PodEffects, DqkEffects | same | no damage from a weapon whose plus is below the number; without a weapon a creature of type 7 from level 2 x (number - 1) + 5 | W |
+| 0x50A0E |  | none |  | EffectHandlers.DqkAcidPool | new | a square becomes acid (terrain 0x46) for 1d6 rounds, owner kept; the ground under it is remembered in the cloud list DS:C2D6 | W |
+| 0x5E2A7 |  | DKoK tpov_0092:15f2 |  | PodReady.Handler, DqkItems.Wizardry, DqkTurnsToStone | changed | an item is readied or taken off, by the low 7 bits of its byte 0x38. 0: its effect (byte 0x37) is put on or off. **0 with byte 0x37 = 0x8C, when readied: spell 140 is cast at once (the user turns to stone).** 3 and 5: Strength counted again. 9: taking it off ends effect 0x17. **New, 1: the fifth level mage spells a day are doubled while worn; taken off, the spells above the number are lost** | W |
+| 0x5ED25 |  | DKoK tpov_0092:1dd7 |  | PodUse.Use | small change | use an item. Scrolls: mage or cleric level above 0, else thief above 9 with 75 %, else "oops". A byte 0x37 of 57, 59 to 65, 95, 97, 99 means spell 127 to 137. A charge is spent, the item goes with the last. New: spell 0x40 does nothing under water; the bundle of scrolls | W |
+| 0x5D950 |  | DKoK tpov_0092:0efb |  | DqkItems.CanLetGo | small change | may a scroll be given away: a spell being scribed from it asks first; new: the scrolls of a bundle too | W |
+| 0x5E808 |  | DKoK tpov_0092:1a28 |  | PodItemTrade.TradeItem | small change | trade: refused when overloaded; new: a bundle hands its scrolls over with it | W |
 <!-- /gen:area-common -->
 
 ## Spells
@@ -433,12 +433,12 @@ Table DS:BEE8, 4 bytes an id.
 | 0x5BCDF | 1022 | PoD tpov_00bb:1736 |  | FightSpells.PodCone, PodFight.cs | same | the cone, lengths and widths read alike | W |
 | 0x5BBBB | 50 | PoD tpov_00bb:15dd |  | FightSpells.CotabCone | same |  | W |
 | 0x5C0ED | 514 | PoD tpov_00bb:1ae5 |  | FightSpells, PodRoutines | small change | hold loop: a target with effect 150 counts as saved for spells 0x17, 0x31 and 0x5E; the race of Pools' test 6 is 7 here | W |
-| 0x5C2EF | 113 | DKoK tpov_00a3:0000 |  | PodSpellLists.HasInMemory | same | a deity's special spell (class 3) is already among the memorised | B |
+| 0x5C2EF | 113 | DKoK tpov_00a3:0000 |  | PodSpellLists.HasInMemory | same | a deity's special spell (class 3) is already among the memorised | W |
 | 0x5C495 | 31 | none |  | FightSpells.Routine | new | runs the spell's routine, then in a fight the waiting death blasts (0x5A2EC); Pools calls the routine directly | W |
 | 0x5A311 | 353 | PoD tpov_00bb:0000 |  | DqkCamp.CanCast | small change | who may use a spell. Class 0 and 3: Wisdom 9 and cleric, knight from level 6 or paladin from 9 (Pools: no knight). 1: Wisdom 9 and ranger from 8 (Pools from 7). 2: Intelligence 9 and mage (in a fight not a human in body armour), ranger from 9, or a thief from 11 for scrolls. 4: nobody | W |
-| 0x5AD2A | 239 | DKoK tpov_00a3:097e |  | DqkCamp.Scrolls | same | scrolls by robe: white the items with bit 0x20 of byte 0x33, red those with 0x10; new only: the scrolls inside a bundle (type 0x49) | B |
-| 0x5ABAB | 305 | PoD tpov_00bb:0858 |  | DqkCamp.Scrolls | small change | the spells of a scroll. New: only those the character may use (0x5A311 with the thief's rule); Pools and Death Knights list all | B |
-| 0x5AE19 | 1003 | DKoK tpov_00a3:0a4e |  | PodSpellLists.Build, DqkCamp | same | the spell lists: memorised, being memorised (bit 0x80), known, scrolls, to learn by robe (white, else red); new only: the bundle, nine spell levels instead of eight | B |
+| 0x5AD2A | 239 | DKoK tpov_00a3:097e |  | DqkCamp.Scrolls (modes 3 and 6) | same | scrolls by robe: white the items with bit 0x20 of byte 0x33, red those with 0x10; new only: the scrolls inside a bundle (type 0x49) | W |
+| 0x5ABAB | 305 | PoD tpov_00bb:0858 |  | DqkCamp.Scrolls | small change | the spells of a scroll. New: only those the character may use (0x5A311 with the thief's rule); Pools and Death Knights list all | W |
+| 0x5AE19 | 1003 | DKoK tpov_00a3:0a4e |  | PodSpellLists.Build, DqkCamp.Scrolls, PodRecalc.DqkLearnable | same | the spell lists: memorised, being memorised (bit 0x80), known, scrolls, to learn by robe (white, else red); new only: the bundle, nine spell levels instead of eight | W |
 | 0x56480 | 223 | PoD tpov_00bb:2c67 |  | FightSpells.PodCureDisease | small change | cure disease: as Pools (0x22, 0x2B with 0x2C and 0x1F), and disease 0xB9, and effect 0xD7 with 0xAC | W |
 | 0x56799 | 117 | PoD tpov_00bb:2f81 |  | FightSpells.PodDispelCloudRoll | same | chance to dispel: 50 %, + 5 a level above, - 2 a level below; the lower case reads the level from another cell, as in Pools (original bug) | W |
 | 0x56CFF | 283 | PoD tpov_00bb:35bd |  | FightSpells.Pod35bd | small change | removal of an effect from as many targets as the caster has levels; new: class 9 (magic resistance) is asked first with the effect pending and element 8 | W |
@@ -554,7 +554,7 @@ Table DS:BEE8, 4 bytes an id.
 | 0x44D61 |  | PoD tpov_006b:03be |  | PodCampCheck.Allowed | same | may this character cast, memorise or scribe: game byte 2 forbids casting in an area; status 1 or out of play forbids all three | W |
 | 0x5B214 |  | DKoK tpov_00a3:0e48 |  | FightSpells.Range | same | range of a spell: fixed + per level x level, cast from an item 6 levels; spell 0x7D a quarter of it; 0 with an area and 255 become 1 | W |
 | 0x5A2EC |  | none |  | FightSpells.DqkBlasts | new | the waiting death blasts: 0x097A8 unless DS:B257, 0x0993F unless DS:C6F2, 0x09A8B unless DS:C6F3 (each flag set while its own blast runs, so a blast never starts itself again) | W |
-| 0x5ACDC |  | none |  | DqkCamp.Scrolls (mode 7) | new | as 0x5ABAB for each scroll of a bundle (item type 0x49) | B |
+| 0x5ACDC |  | none |  | DqkCamp.Scrolls (mode 7) | new | as 0x5ABAB for each scroll of a bundle (item type 0x49) | W |
 | 0x59AB7 |  | DKoK tpov_00a3:547c |  | DqkBundles.Readable | small change | is it a scroll: types 0x27, 0x28; new: the bundle 0x49 | W |
 | 0x556C1 |  | PoD tpov_00bb:1cb4 |  | FightSpells.PodRoutine | same | a spell for one side only: the others leave the target list | W |
 <!-- /gen:area-spells -->
@@ -564,18 +564,18 @@ Table DS:BEE8, 4 bytes an id.
 <!-- gen:area-combat -->
 | DQK | Bytes | Partner | What / ids | C# (ours or the partner) | Verdict | Difference | St |
 |---|---|---|---|---|---|---|---|
-| 0x2299D | 494 | PoD tpov_005f:010e |  | Fight.Pod | same | the fight: leadership, start, class 0x18, rounds; the turn loop stops when a side is empty | B |
+| 0x2299D | 494 | PoD tpov_005f:010e |  | Fight.StartRoundsPod, RoundPod | same | the fight: leadership, start, class 0x18, rounds; the turn loop stops when a side is empty | W |
 | 0x22401 | 302 | PoD tpov_005f:0000 |  | Fight.EndPod, Fight.EndDqk | small change | clean-up: effects 0xB0 and 0xD0 are removed too | W |
 | 0x2252F | 792 | PoD tpov_005f:03e1 |  | PodAging.DqkLimits, PodAging.AfterFight | small change | ageing; as Pools, with her own limits by race (DS:58D8) | W |
 | 0x22847 | 342 | PoD tpov_005f:0707 |  | FightRules.TurnOrderSotsb | same | turn order | W |
-| 0x22B8B | 324 | PoD tpov_005f:086f |  | Fight.TurnSotsb | same | a turn: classes 7, 0x0F, 0x15 | B |
-| 0x22CCF | 954 | DKoK tpov_004b:08af |  | FightMenu.Pod | small change | the menu: turn undead while the count is below the encounter's limit DS:C2ED; the taunt is a kender's | B |
-| 0x230D7 | 661 | DKoK tpov_004b:0ccc |  | FightMenu.Pod | small change | which commands are offered: turning for a cleric or a paladin above 2 | B |
-| 0x2336C | 301 | PoD tpov_005f:0fdc |  | Fight.EndOfRoundPod | same | end of round: clouds, class 0x13, terrain, dying after 9 rounds | B |
-| 0x23499 | 1254 | PoD tpov_005f:11d4 |  | FightMenu.MoveCotab | small change | the player's move; a carrier of effect 0xD5 (a sixteen square creature) always faces 2 | B |
-| 0x239A3 | 201 | DKoK tpov_004b:13fb |  | Fight.PodFindAmmo | small change | ranged weapons are refused under water | B |
+| 0x22B8B | 324 | PoD tpov_005f:086f |  | Fight.TurnSotsb | same | a turn: classes 7, 0x0F, 0x15 | W |
+| 0x22CCF | 954 | DKoK tpov_004b:08af |  | FightMenu.PodRun | small change | the menu: turn undead while the count is below the encounter's limit DS:C2ED; the taunt is a kender's | W |
+| 0x230D7 | 661 | DKoK tpov_004b:0ccc |  | FightMenu.PodEntries | small change | which commands are offered: turning for a cleric or a paladin above 2 | W |
+| 0x2336C | 301 | PoD tpov_005f:0fdc |  | Fight.EndOfRoundPod | same | end of round: clouds, class 0x13, terrain, dying after 9 rounds | W |
+| 0x23499 | 1254 | PoD tpov_005f:11d4 |  | FightMenu.MoveCotab, UndoMove | small change | the player's move; a carrier of effect 0xD5 (a sixteen square creature) always faces 2 | W |
+| 0x239A3 | 201 | DKoK tpov_004b:13fb |  | FightMenu.AttackByMove | small change | ranged weapons are refused under water | W |
 | 0x23A6C | 293 | PoD tpov_005f:15a0 |  | - | screen | speed menu | N |
-| 0x23B91 | 68 | PoD tpov_005f:16bd |  | FightMenu.MakeQuick | same |  | B |
+| 0x23B91 | 68 | PoD tpov_005f:16bd |  | FightMenu.MakeQuick | same |  | W |
 | 0x244CD | 35 | PoD tpov_00ec:29f3 |  | PodAim.OtherSide | same |  | W |
 | 0x244F0 | 96 | DKoK tpov_00cf:28bb |  | FightRules.CountTeams | same | team counts | W |
 | 0x24550 | 422 | PoD tpov_00ec:2a6f |  | PodAim.NearList | small change | one side within range; the lure effect is 0x8C and the lure is the kender who taunted | W |
@@ -583,9 +583,9 @@ Table DS:BEE8, 4 bytes an id.
 | 0x247E1 | 65 | PoD tpov_00ec:2cf6 |  | PodCombatRows.EndActions | same | end of actions | W |
 | 0x24822 | 66 | DKoK tpov_00cf:2bf2 |  | PodAi.Guard | same | guard | W |
 | 0x2488F | 63 | PoD tpov_00ec:3280 |  | PodCombatRows.HasRangedWeapon | same | ranged weapon | W |
-| 0x248CE | 101 | PoD tpov_00ec:32c3 |  | PodCombatRows.HasThrowableWeapon | same | throwable | B |
+| 0x248CE | 101 | PoD tpov_00ec:32c3 |  | PodCombatRows.HasThrowableWeapon | same | throwable | W |
 | 0x24933 | 140 | DKoK tpov_00cf:3326 |  | FightMenu.Bandage | same | bandage | W |
-| 0x24C93 | 208 | PoD tpov_00ec:330e |  | Fight.PodFindAmmo, Fight.DqkFindAmmo | same | ammunition | B |
+| 0x24C93 | 208 | PoD tpov_00ec:330e |  | Fight.PodFindAmmo | same | ammunition | W |
 | 0x24D64 | 473 | PoD tpov_00a1:0000 |  | PodRoundStart.BeginRound, Fight.RoundPod | same | round start: 1d6 + Dexterity, at least 1, - 6 for a surprised side | W |
 | 0x24F3D | 227 | PoD tpov_00a1:019c |  | Fight.WeaponDamagePod | same | weapon damage; a backstab times ((level - 1) / 4) + 2, at most 5, 5 for a carrier of 0xBE without thief levels | W |
 | 0x25020 | 793 | PoD tpov_00a1:0321 |  | Fight.HitPod | small change | the hit; after a defender goes down class 0x0D, new list (the draconians' deaths) | W |
@@ -605,70 +605,70 @@ Table DS:BEE8, 4 bytes an id.
 | 0x26AA2 | 310 | PoD tpov_00a1:1cf8 |  | PodAim.Pick | same | the computer's aim | W |
 | 0x26BD8 | 256 | PoD tpov_00a1:1e3e |  | PodAim.Pick | same |  | W |
 | 0x26CD8 | 1435 | PoD tpov_00a1:1f46 |  | PodAim.Pick | small change | the target pick; under water 0x57 reaches 3 and 0x33 2 squares | W |
-| 0x272A3 | 588 | PoD tpov_00a1:24cd |  | PodCast.Cast | small change | under water spells 0x4A, 9, 0x2F, 0x76, 0x73 and 0x7C are refused; the wait is casting time / 3 | B |
+| 0x272A3 | 588 | PoD tpov_00a1:24cd |  | PodCast.Cast | small change | under water spells 0x4A, 9, 0x2F, 0x76, 0x73 and 0x7C are refused; the wait is casting time / 3 | W |
 | 0x274EF | 249 | PoD tpov_00a1:2720 |  | Fight.IsBackstabPod | small change | backstab also for a carrier of effect 0xBE; the size test masks bit 7 | W |
-| 0x275E8 | 309 | DKoK tpov_0089:28a0 |  | FlightAnimation.MissileCok | same | missile pictures | B |
-| 0x27751 | 133 | PoD tpov_00a1:2939 |  | Fight.UpdateHostileHpPercentPod | same |  | B |
+| 0x275E8 | 309 | DKoK tpov_0089:28a0 |  | FlightAnimation.MissileCok | same | missile pictures | N |
+| 0x27751 | 133 | PoD tpov_00a1:2939 |  | Fight.UpdateHostileHpPercentPod | same |  | W |
 | 0x277D6 | 121 | PoD tpov_00a1:29d4 |  | FightMoves.FastestEnemy | same |  | W |
-| 0x2784F | 113 | PoD tpov_00a1:2a57 |  | PodFightRules.AllyAttackOk | same |  | B |
-| 0x278C0 | 486 | PoD tpov_00a1:2abb |  | PodAim.PlayerAim | same |  | B |
-| 0x27AA6 | 342 | PoD tpov_00a1:2ca5 |  | PodAim.PlayerAim | same |  | B |
-| 0x27BFC | 1441 | PoD tpov_00a1:2de8 |  | PodAim.PlayerAim | small change | manual aim: Pools' limits (range, seen, not himself, a ranged weapon with an enemy beside only when it can be thrown, ammunition). New: at distance 1 a throwable weapon is accepted before the ammunition is asked; a body on a square is found under a statue (0x1E) as well as under 0x1F; mouse | B |
-| 0x281C5 | 609 | PoD tpov_00a1:3344 |  | PodAim.PlayerAim | small change | next and previous target: for a party creature the list skips its own side; Pools steps through everybody seen | B |
-| 0x28426 | 279 | PoD tpov_00a1:3586 |  | PodAim.PlayerAim | same | the list of targets: everybody seen, by distance; starts at the last target | B |
-| 0x2853D | 1461 | PoD tpov_00a1:3713 |  | PodAim.PlayerAimRun | same | the aim menu's loop; without a weapon range 1, ranges 0 and 255 count as 1; mouse and direction keys go straight to manual aim | B |
+| 0x2784F | 113 | PoD tpov_00a1:2a57 |  | Fight.PodCanAttack, PodFightRules.AllyAttackOk | same |  | W |
+| 0x278C0 | 486 | PoD tpov_00a1:2abb |  | PodAim.AimMenu | same |  | W |
+| 0x27AA6 | 342 | PoD tpov_00a1:2ca5 |  | PodAim.AimAttack | same |  | W |
+| 0x27BFC | 1441 | PoD tpov_00a1:2de8 |  | PodAim.AimWalk | small change | manual aim: Pools' limits (range, seen, not himself, a ranged weapon with an enemy beside only when it can be thrown, ammunition). New: at distance 1 a throwable weapon is accepted before the ammunition is asked; a body on a square is found under a statue (0x1E) as well as under 0x1F; mouse | W |
+| 0x281C5 | 609 | PoD tpov_00a1:3344 |  | PodAim.AimStep | small change | next and previous target: for a party creature the list skips its own side; Pools steps through everybody seen | W |
+| 0x28426 | 279 | PoD tpov_00a1:3586 |  | PodAim.AimList | same | the list of targets: everybody seen, by distance; starts at the last target | W |
+| 0x2853D | 1461 | PoD tpov_00a1:3713 |  | PodAim.PlayerAimRun | same | the aim menu's loop; without a weapon range 1, ranges 0 and 255 count as 1; mouse and direction keys go straight to manual aim | W |
 | 0x28AFE | 589 | DKoK tpov_0089:3cac |  | PodAim.Search | same | the target search is Death Knights': the taunting kender first, then random tries with refused entries struck out | W |
 | 0x28D4B | 188 | DKoK tpov_0089:3efb |  | - | screen | debugging switch | N |
 | 0x2902C | 1090 | PoD tpov_00a1:3e58 |  | PodAim.Worth | changed | the worth is 0 to 4 instead of 0 or 1: 4, and by magic resistance above 40: 3, above 70: 2, above 100: 1, above 130: 0; another side - 40; new immunity effects 0x8A, 0x8D, 0x8E, 0x8F | W |
-| 0x294E9 | 289 | PoD tpov_00a1:41ef |  | PodAim | same | the walk over the area | B |
+| 0x294E9 | 289 | PoD tpov_00a1:41ef |  | PodAim.AreaWorth | same | the walk over the area | W |
 | 0x2960A | 1190 | PoD tpov_00a1:4334 |  | PodAim.AimArea | small change | words instead of bytes in the grid; under water 0x57 has radius 3 and 0x33 2 | W |
 | 0x29AB0 | 130 | DKoK tpov_0089:4a25 |  | DqkLeadership | same | the knight's chance by order | W |
 | 0x29B32 | 265 | DKoK tpov_0089:4acf |  | DqkLeadership | same | leadership | W |
-| 0x2A044 | 465 | DKoK tpov_0089:0eaf |  | SweepAttack.Try | same | the sweep: more attacks than one against level 0 creatures (record 0x91) next to the attacker, at most combat byte 6 of them, the chosen one first | B |
-| 0x2BCF0 | 114 | PoD tpov_0065:0000 |  | CombatArena.Pod | same |  | B |
-| 0x2BE3E | 173 | PoD tpov_0065:0183 |  | CombatArena.Pod | same | fight map of a corridor: floor and walls | B |
-| 0x2BEEB | 138 | PoD tpov_0065:0228 |  | CombatArena.Pod | same | fight map: the wall to the north | B |
-| 0x2BF75 | 529 | PoD tpov_0065:02a5 |  | CombatArena.Pod | same | fight map: the north west corner | B |
-| 0x2C18E | 513 | PoD tpov_0065:047b |  | CombatArena.Pod | same | fight map: the north east corner | B |
-| 0x2C49E | 178 | PoD tpov_0065:073e |  | CombatArena.Pod | same | wilderness map: one strip of terrain 0x3A to 0x3D | B |
-| 0x2C550 | 391 | PoD tpov_0065:0803 |  | CombatArena.Pod | same |  | B |
-| 0x2C6D7 | 402 | PoD tpov_0065:09a1 |  | CombatArena.Pod | same | wilderness map: trees, chance 5 % changed by the terrain bits (- 3, - 3, + 2, + 5; below 0 it is 1) | B |
+| 0x2A044 | 465 | DKoK tpov_0089:0eaf |  | SweepAttack.Try | same | the sweep: more attacks than one against level 0 creatures (record 0x91) next to the attacker, at most combat byte 6 of them, the chosen one first | N |
+| 0x2BCF0 | 114 | PoD tpov_0065:0000 |  | ArenaBuilder.BuildDungeonPod (Plot) | same |  | W |
+| 0x2BE3E | 173 | PoD tpov_0065:0183 |  | ArenaBuilder.BuildDungeonPod | same | fight map of a corridor: floor and walls | W |
+| 0x2BEEB | 138 | PoD tpov_0065:0228 |  | ArenaBuilder.BuildDungeonPod | same | fight map: the wall to the north | W |
+| 0x2BF75 | 529 | PoD tpov_0065:02a5 |  | ArenaBuilder.CornerNorthWest (dqk) | same | fight map: the north west corner | W |
+| 0x2C18E | 513 | PoD tpov_0065:047b |  | ArenaBuilder.CornerNorthEast | same | fight map: the north east corner | W |
+| 0x2C49E | 178 | PoD tpov_0065:073e |  | ArenaBuilder.PodFord | same | wilderness map: one strip of terrain 0x3A to 0x3D | W |
+| 0x2C550 | 391 | PoD tpov_0065:0803 |  | ArenaBuilder.PodRiver | same |  | W |
+| 0x2C6D7 | 402 | PoD tpov_0065:09a1 |  | ArenaBuilder.PodTrees | same | wilderness map: trees, chance 5 % changed by the terrain bits (- 3, - 3, + 2, + 5; below 0 it is 1) | W |
 | 0x2C869 | 362 | PoD tpov_0065:0cb6 |  | CombatArena.Pod | same | wilderness map: ground by the sum 50 + 10, + 30, + 20, - 10, - 20, - 50 of the terrain bits | W |
 | 0x2C9D3 | 344 | PoD tpov_0065:0b38 |  | CombatArena.Pod | small change | wilderness map: one square by five chances a to e and 1d100. The second test has a + 1 here (roll up to a + b + 1: terrain 0x2C; Pools a + b), so the third (up to a + b + 1 as in Pools: 0x2D to 0x31) **never comes**; the others as Pools | W |
 | 0x2CE2A | 340 | PoD tpov_0065:10c1 |  | FightPlacement | same | placement: is this square free | W |
 | 0x2CF7E | 1061 | PoD tpov_0065:1209 |  | FightPlacement | same | placement: finds a square, row by row away from the front | W |
 | 0x2D3A3 | 433 | PoD tpov_0065:1687 |  | FightPlacement.Pod | same | placement: the two starting blocks by the facing | W |
 | 0x2D554 | 1383 | PoD tpov_0065:184c |  | FightPlacement.Pod, FightPlacement.Dqk | small change | places everybody. As Pools, and: **on terrain 0x20 (DS:C2E7) six squares become 0x47 to 0x4C and the first six enemies stand on (30,16), (29,16), (30,14), (31,14), (33,15), (32,14)**; a carrier of effect 213 faces 2; who starts as a statue (status 7) leaves the picture 0x1E | W |
-| 0x2DAC7 | 299 | PoD tpov_0065:1c1e |  | FightPlacement.Pod | same | start of a fight: clears the state, builds the map, prepares and places everybody, then class 8 for each | B |
+| 0x2DAC7 | 299 | PoD tpov_0065:1c1e |  | FightPlacement.Start, StartPod | same | start of a fight: clears the state, builds the map, prepares and places everybody, then class 8 for each | W |
 | 0x2DE10 | 616 | PoD tpov_0062:000f |  | PodAi.Turn | small change | the computer's turn; a carrier of 0xD5 (big creature) does nothing after its search | W |
 | 0x2E078 | 141 | DKoK tpov_004e:0251 |  | PodAi.Turn | same | the computer turns undead before it casts: cleric level above 0 or paladin above 2, and not more often than DS:C2ED allows. New only: not when combat byte 0x15 is set | W |
 | 0x2E105 | 17 | DKoK tpov_004e:02b8 |  | PodAi.Turn | same | no item use | W |
-| 0x2E116 | 306 | DKoK tpov_004e:05d7 |  | PodAi | same | the cast: 1d100 above 4 x (knight, paladin, ranger and fighter levels), 1d5 against the priority | B |
-| 0x2F817 | 279 | PoD tpov_0062:02e8 |  | PodAi.ChooseSpell | same | the list by priority | W |
+| 0x2E116 | 306 | DKoK tpov_004e:05d7 |  | PodAi.CastChoice | same | the cast: 1d100 above 4 x (knight, paladin, ranger and fighter levels), 1d5 against the priority | W |
+| 0x2F817 | 279 | PoD tpov_0062:02e8 |  | PodAi.SpellOrder | same | the list by priority | W |
 | 0x2F92E | 129 | PoD tpov_0062:0471 |  | PodAi.ChooseSpell | same | the first spell with a worth above 0 | W |
 | 0x2F7C0 | 87 | PoD tpov_0062:03ed |  | PodAi.ChooseSpell | same |  | W |
 | 0x2E248 | 632 | PoD tpov_0062:05e2 |  | MonsterAi.CanStepPod, MonsterAi.Dqk.cs | small change | the computer's step: Pools' cost (terrain x 2, diagonal x 3) and cloud refusals. New exceptions: effects 0xA0, 0x8F and 0x39 are not stopped by cloud 0x1D, 0x8F not by 0x1C. New: a creature of highest level (record 0x91) below 7 that is not already in it (combat byte 0x11) never steps next to or into acid (terrain 0x46) | W |
 | 0x2E4C0 | 1165 | PoD tpov_0062:07e7 |  | PodAi.Moves | same | the step | W |
-| 0x2E94D | 1199 | PoD tpov_0062:0c1a |  | PodAi.Moves | same | move and attack; under water a ranged weapon is changed as with an enemy beside | B |
+| 0x2E94D | 1199 | PoD tpov_0062:0c1a |  | PodAi.MoveAttack (PodAi.Moves.cs) | same | move and attack; under water a ranged weapon is changed as with an enemy beside | W |
 | 0x2EDFC | 100 | DKoK tpov_004e:111d |  | PodAi.Moves | same |  | W |
-| 0x2EE60 | 199 | PoD tpov_0062:10d1 |  | PodAi.Keys | same | the keys | B |
+| 0x2EE60 | 199 | PoD tpov_0062:10d1 |  | PodAi.Keys | same | the keys | W |
 | 0x2EF27 | 346 | PoD tpov_0062:11e7 |  | PodAi.CheckMorale | same | morale | W |
 | 0x2F081 | 293 | PoD tpov_0062:135f |  | PodAi.Moves.WeaponWorth | small change | a weapon's worth: 0 for a missile weapon under water | W |
-| 0x2F1A6 | 1562 | PoD tpov_0062:14e5 |  | PodAi.Moves | same | readying | B |
+| 0x2F1A6 | 1562 | PoD tpov_0062:14e5 |  | PodAi.Ready | same | readying | W |
 | 0x2FB43 | 108 | PoD tpov_0130:01a0 |  | CombatMap.Pod line | same | the line | W |
 | 0x2FBAF | 281 | PoD tpov_0130:0247 |  | CombatMap.Pod line | same | a step on the line | W |
 | 0x2FCC8 | 359 | PoD tpov_0130:03ec |  | CombatMap.PodSightWalk | same | the sight walk | W |
 | 0x2FE2F | 822 | PoD tpov_0130:0549 |  | CombatMap.IsDirToward | same | the facing cone | W |
 | 0x30177 | 824 | PoD tpov_0130:08d7 |  | CombatMap.PodAreaSearch | same | the area search | W |
 | 0x2B9FD | 79 | PoD tpov_00ec:36c5 |  | CombatMap.DirectionTowardPod | same | the direction | W |
-| 0x2B3DD | 568 | PoD tpov_0135:122b |  | PodCombatSquares.Place | same | a creature is put on the map | B |
-| 0x2B075 | 872 | PoD tpov_0135:0f14 |  | PodCombatSquares | small change | a creature leaves the map; an acid square (0x46) stays, like the clouds 0x1C and 0x1D, and takes no body picture | B |
+| 0x2B3DD | 568 | PoD tpov_0135:122b |  | PodCombatSquares.Place | same | a creature is put on the map | W |
+| 0x2B075 | 872 | PoD tpov_0135:0f14 |  | PodCombatSquares.Down | small change | a creature leaves the map; an acid square (0x46) stays, like the clouds 0x1C and 0x1D, and takes no body picture | W |
 | 0x2AEF1 | 388 | PoD tpov_0135:0d94 |  | CombatMap.ProbePod | same | the scan of a square | W |
-| 0x29C92 |  | DKoK not located |  | - | same `[?]` | 1 unless the fighter can attack its target (0x28AFE) and the line to it is free | B |
-| 0x2A215 |  | DKoK not located |  | - | same `[?]` | lists the fighters of the other side within a range, nearest first | B |
-| 0x2B69A |  | DKoK not located |  | CombatMap.GroundPod | same `[?]` | the real terrain of a cell: under a cloud (27, 28, 29, 70) or a body (31) | W |
-| 0x2B800 |  | DKoK not located |  | CombatMap.DirectionTowardPod | same `[?]` | the direction between two cells: straight when the slope is under 0.41 or over 2.41 | W |
-| 0x2F9D1 |  | DKoK not located |  | CombatMap.PodAreaSearch | same `[?]` | sorts the found fighters by distance, then direction | W |
+| 0x29C92 |  | DKoK not located |  | PodRays.Search | same | 1 unless the fighter can attack its target (0x28AFE) and the line to it is free | W |
+| 0x2A215 |  | DKoK not located |  | FightSearch.EnemiesNear | same | lists the fighters of the other side within a range, nearest first | N |
+| 0x2B69A |  | DKoK not located |  | CombatMap.GroundPod | same | the real terrain of a cell: under a cloud (27, 28, 29, 70) or a body (31) | W |
+| 0x2B800 |  | DKoK not located |  | CombatMap.DirectionTowardPod | same | the direction between two cells: straight when the slope is under 0.41 or over 2.41 | W |
+| 0x2F9D1 |  | DKoK not located |  | CombatMap.PodAreaSearch | same | sorts the found fighters by distance, then direction | W |
 | 0x2CC6B |  | PoD tpov_0065:0f66 |  | FightPlacement.Pod, FightPlacement.Dqk | small change | each creature's combat data (24 bytes). New: with game byte 0x3C (under water) every party member gets effect 149; a carrier of effect 213 faces 2 | W |
 <!-- /gen:area-combat -->
 
@@ -693,8 +693,8 @@ Table DS:BEE8, 4 bytes an id.
 | 0x624E1 | 752 | DKoK tpov_00e5:050b |  | PodRecalc.ClassDqk | changed | the class values: to-hit table DS:6359 with levels capped at 21, attacks (knight, fighter, paladin 3 at 7 and 4 at 13; ranger 8 and 15), + 1 for deity 3 and for deity 6 on dwarves, then slots, saves and thief skills | W |
 | 0x627E3 | 383 | DKoK tpov_00e5:0b3d |  | PodRecalc.ClassDqk (thief skills) | same | thief skills by level, race and Dexterity | W |
 | 0x62962 | 510 | DKoK tpov_00e5:08ff |  | PodRecalc.ClassDqk (saves) | small change | the saves: the best of the classes, level capped at 21; the rows of levels 19 to 21 are zero, so nearly every save succeeds (see Saves); the Constitution bonus on save 0 is added inside the class loop, so once a class (Death Knights once) | W |
-| 0x4F66D | 696 | DKoK tpov_0068:14c7 |  | PodEffects, PodEffects.Handler | changed | level drain: experience halfway, then the class values and the spells over the slots | P |
-| 0x4F41D | 592 | DKoK tpov_0068:1288 |  | PodEffects, PodEffects.Handler | same | forgets the memorised spells above the slots; called by the drain only | P |
+| 0x4F66D | 696 | DKoK tpov_0068:14c7 |  | DqkEffects.Drain | changed | level drain: experience halfway, then the class values and the spells over the slots | W |
+| 0x4F41D | 592 | DKoK tpov_0068:1288 |  | DqkEffects.TrimSpells | same | forgets the memorised spells above the slots; called by the drain only | W |
 <!-- /gen:area-levels -->
 
 ## Creation and Modify
@@ -709,7 +709,7 @@ Table DS:BEE8, 4 bytes an id.
 | 0x3C919 | 217 | DKoK tpov_0061:05c7 |  | DqkCharacterCreation.AlignmentChoices | small change | the same table for the page | W |
 | 0x3DB70 | 639 | DKoK tpov_0061:05c7 |  | DqkCharacterCreation.DeityChoices | changed | the deity, after the alignment: from the good or the neutral list; the dwarves' always deity 6 | W |
 | 0x3DDFF | 226 | DKoK tpov_0061:05c7 |  | DqkCharacterCreation.PickDeity | same | the deity's special spells and to-hit + 1 for deity 3, and for 6 on dwarves (not turning); Death Knights' ids renumbered | W |
-| 0x3BCF9 | 250 | DKoK not located |  | DqkCharacterCreation.PickClass | same `[?]` | the race's effects and size; inside Death Knights' creation 0061:05c7, not compared line by line | W |
+| 0x3BCF9 | 250 | DKoK not located |  | DqkCharacterCreation.PickClass | same | the race's effects and size; inside Death Knights' creation 0061:05c7, not compared line by line | W |
 | 0x3B27F | 358 | DKoK tpov_0061:05c7 |  | DqkCharacterCreation.PickClass | changed | the class levels and the start experience: knight 1,000,001, two classes 500,000, three 333,333, one class 1,000,001 (set by 0x3C6CA); a paladin starts with effect 8 (Death Knights 0x2D) | W |
 | 0x3B407 | 2278 | DKoK tpov_0061:05c7 |  | DqkCharacterCreation.Bound | small change | an ability after its dice: age steps, race limits, class minimums, exceptional Strength; the rule for Wisdom under 13 can never fire here (0x3B9E6) | W |
 | 0x3BF50 | 1145 | DKoK tpov_0061:05c7 |  | DqkCharacterCreation.Roll | changed | the dice (best of six for each ability, race change inside), the first spells, 200 steel, then training in free mode until no class goes up | W |
@@ -761,7 +761,7 @@ Table DS:BEE8, 4 bytes an id.
 | 0x44984 | 68 | DKoK tpov_0057:0556 |  | PodCampMagic.ClearPending | same | gives up the picks of this visit | W |
 | 0x449C8 | 218 | DKoK tpov_0057:0e9b |  | PodCampMagic.ClearScrollMarks | same | the same for scribing | W |
 | 0x45613 | 995 | DKoK tpov_0057:115d |  | PodCampSpells.RunScribe | small change | Scribe: also from the scrolls inside a bundle; asks first when scribing is under way | W |
-| 0x44E38 | 179 | DKoK tpov_0057:091c |  |  | same | Cast in camp | P |
+| 0x44E38 | 179 | DKoK tpov_0057:091c |  | PodCampSpells.RunCast, PodCampCheck.Allowed | same | Cast in camp | W |
 | 0x4525C | 184 | DKoK tpov_0057:0dee |  | PodCampMagic.RestForPreparation | same | Rest for the hours the picks need | W |
 | 0x442C1 | 467 | DKoK tpov_0057:0023 |  | PodCampMagic.PrepMinutes, DqkCamp.PreparedLevel | same | rest time: 4 hours, 6 with a spell of level 3 or more, and 15 minutes a spell level | W |
 | 0x45A66 | 955 | none |  |  | screen | the page of effects | N |
@@ -786,7 +786,7 @@ Table DS:BEE8, 4 bytes an id.
 | 0x4A8B3 | 908 | PoD tpov_004f:072b |  | PodAfterCombat.Results | small change | after the fight: who lives, who fled, the lost | W |
 | 0x4A51B | 556 | DKoK tpov_003b:0000 |  | PodAfterCombat.DqkSpoils, Share | changed | the fallen's money and items; experience: the monsters' own, coins and gems, 400 a plus of items, divided by the members in the fight | W |
 | 0x4A747 | 330 | DKoK tpov_003b:02fa |  | PodAfterCombat.Award | same | a tenth more for a high prime ability (cleric's Wisdom over 14, the others over 15); two classes a half, three a third each; no bonus for a knight; nothing for the animated or who was not in the fight | W |
-| 0x4A32B | 496 | DKoK not located |  | PodAfterCombat.Bundle | same `[?]` | joins bundles in the pile, up to 255; compares the pile item's charges and effects with themselves, so different ones join too (original slip) | W |
+| 0x4A32B | 496 | DKoK not located |  | PodAfterCombat.Bundle | same | joins bundles in the pile, up to 255; compares the pile item's charges and effects with themselves, so different ones join too (original slip) | W |
 | 0x4926A | 124 | DKoK tpov_009d:00ba |  | PodMoney.Add | same | a member's money when overloaded | W |
 | 0x492E6 | 171 | DKoK tpov_009d:03b9 |  | PodMoney.Pool | same | Pool | W |
 | 0x49391 | 77 | DKoK tpov_009d:0484 |  | PodMoney.Share (who shares) | same | who shares | W |
@@ -796,9 +796,9 @@ Table DS:BEE8, 4 bytes an id.
 | 0x49B1C | 80 | PoD tpov_00b5:0e45 |  | PodMoney.Holds | same | what is left | W |
 | 0x49B6C | 1583 | DKoK tpov_009d:0dc2 |  | PodItems.Appraise | small change | appraises gems and jewels by a 1d100 table; sold, or kept as an item whose value is twice the appraisal | W |
 | 0x4AEDE | 323 | DKoK tpov_003b:0ce8 |  | PodHostScreens.DqkTake | same | takes an item | W |
-| 0x4B021 | 402 | DKoK tpov_003b:0dfc |  |  | same | Take | P |
-| 0x4B1B3 | 785 | DKoK tpov_003b:0eed |  |  | same | the treasure menu; Detect Magic by spells 5, 11, 77 and 60 | P |
-| 0x4B67C | 447 | PoD tpov_004f:145f |  | PodAfterCombat, PodHostScreens.AfterCombat | same | leaves the pile | P |
+| 0x4B021 | 402 | DKoK tpov_003b:0dfc |  | ShellTreasure.Take | same | Take | W |
+| 0x4B1B3 | 785 | DKoK tpov_003b:0eed |  | ShellTreasure.Run, PodAfterCombat.DetectSpell | same | the treasure menu; Detect Magic by spells 5, 11, 77 and 60 | W |
+| 0x4B67C | 447 | PoD tpov_004f:145f |  | PodAfterCombat.Run | same | leaves the pile | W |
 | 0x41D43 | 219 | none |  | DqkItems.RandomScroll | new | treasure item 255: a mage scroll with three random mage spells for a white or red robe, worth 3,000; the robe byte is read one spell too far (0x41D0E), so spells of the wrong robe come up | W |
 | 0x5FB6F |  | DKoK tpov_0092:2a0a |  | PodMoney | same | overload: more than 15 items unless it stacks with an equal one (byte 0x36 below 2), or a weight above Strength's allowance + 1500 | W |
 | 0x5F32C |  | PoD tpov_00b5:0000 |  | PodMoney.Trade (carries it) | same | the most a character can carry: Strength's allowance + 1500 | W |
@@ -812,9 +812,9 @@ Table DS:BEE8, 4 bytes an id.
 <!-- gen:area-shops -->
 | DQK | Bytes | Partner | What / ids | C# (ours or the partner) | Verdict | Difference | St |
 |---|---|---|---|---|---|---|---|
-| 0x4C8B1 | 68 | DKoK tpov_0038:0000 |  | PodTemple | same | asks to do it anyway when nothing is wrong | P |
+| 0x4C8B1 | 68 | DKoK tpov_0038:0000 |  | PodTemple.Ask | same | asks to do it anyway when nothing is wrong | W |
 | 0x4BCE0 | 584 | DKoK tpov_003e:0453 |  | PodShop buy | same | buys: price x the shop's step (1/16 to 8, game byte 0x28), a bundle by its count, at least 1; from the member, then the pool | W |
-| 0x4B855 | 628 | DKoK tpov_003e:00b1 |  | PodShop, PodHostScreens.Town | same | the list with the same prices | P |
+| 0x4B855 | 628 | DKoK tpov_003e:00b1 |  | PodShop.BuyRow, PodShop.Price | same | the list with the same prices | W |
 | 0x4BAE5 | 313 | DKoK tpov_003e:033b |  | PodShop.Copy | small change | takes the item; a bundle of scrolls is always refused (0x5EB25) | W |
 | 0x4BF44 | 638 | PoD tpov_0052:071e |  | PodHostScreens.Shop | same | the shop | W |
 | 0x4C1F0 | 568 | PoD tpov_0046:000e |  | PodHostScreens.Vault | changed | the vault, a place of its own with steel, gems and up to 50 items | W |
@@ -828,7 +828,7 @@ Table DS:BEE8, 4 bytes an id.
 | 0x4CD29 | 171 | DKoK tpov_0038:0368 |  | PodTemple.Run | same | temple, remove curse | W |
 | 0x4CDD4 | 122 | DKoK tpov_0038:0404 |  | PodTemple.Run | same | temple, stone to flesh | W |
 | 0x4CE4E | 119 | DKoK tpov_0038:045f |  | PodTemple.Run | same | temple, restoration through spell 0x66 when one of the seven class levels is below its undrained one | W |
-| 0x4CEC5 | 717 | DKoK tpov_0038:04e2 |  | PodTemple | same | the temple's list of eleven, no prices | P |
+| 0x4CEC5 | 717 | DKoK tpov_0038:04e2 |  | ShellTemple.Run, PodTemple.Run | same | the temple's list of eleven, no prices | W |
 | 0x4D1AA | 508 | PoD tpov_004c:0921 |  | PodTemple.Repair | same | the temple cures the whole party | W |
 | 0x4D3A6 | 235 | PoD tpov_004c:0b3c |  | PodHostScreens.Temple | same | the temple | W |
 | 0x5D51C | 416 | none |  |  | screen | an ability on the sheet | N |
@@ -838,11 +838,11 @@ Table DS:BEE8, 4 bytes an id.
 | 0x5FD5F | 81 | DKoK tpov_0092:2ee0 |  | PodTownScreens.CanCure | same | may cure disease | W |
 | 0x5FDB0 | 281 | DKoK tpov_0092:2f47 |  | PodPaladin.Lay | small change | lay on hands; also ends effect 0xB9 | W |
 | 0x5FEC9 | 289 | DKoK tpov_0092:3018 |  | PodPaladin.Cure | same | the paladin's cure of disease; effect 0x6E marks it used | W |
-| 0x5F35C | 190 | DKoK not located |  | PodMoney.Trade | same `[?]` | trades money: refused when the receiver could not carry it | W |
+| 0x5F35C | 190 | DKoK not located |  | PodMoney.Trade | same | trades money: refused when the receiver could not carry it | W |
 | 0x5F41A | 860 | none |  |  | screen | Trade money between members: who (0x60695), which kind, how much, then 0x5F35C | N |
 | 0x5CBB0 | 1412 | none |  |  | screen | the character sheet | N |
 | 0x5D6BC | 646 | none |  |  | screen | its menu | N |
-| 0x5DAF1 | 1956 | DKoK tpov_0092:0c66 |  |  | small change | the items page: Ready, Use, Trade, Deposit in the vault or Drop, Halve (under 16 items), Join, Sell and Id in a shop | P |
+| 0x5DAF1 | 1956 | DKoK tpov_0092:0c66 |  | PodTownScreens.ItemsEntries, PodItemsRules.Command, ShellItems.Run | small change | the items page: Ready, Use, Trade, Deposit in the vault or Drop, Halve (under 16 items), Join, Sell and Id in a shop | W |
 <!-- /gen:area-shops -->
 
 ## Script opcodes
@@ -852,10 +852,10 @@ The other opcodes: survey-dqk.md's table and dqk-ecl.md section 5.
 <!-- gen:area-script -->
 | DQK | Bytes | Partner | What / ids | C# (ours or the partner) | Verdict | Difference | St |
 |---|---|---|---|---|---|---|---|
-| 0x41810 | 309 | DKoK tpov_0041:1c8a |  | PodGameHost.PodApplyDamage | same | DAMAGE: hurts who is in play (record 0x18B set, Death Knights tests the status); one left dying is only out cold | W |
+| 0x41810 | 309 | DKoK tpov_0041:1c8a |  | EclVm.PodDamage | same | DAMAGE: hurts who is in play (record 0x18B set, Death Knights tests the status); one left dying is only out cold | W |
 | 0x41591 | 180 | DKoK tpov_0041:1a7f |  | PodRob.Items | same | ROB: items by chance | W |
 | 0x4150F | 130 | DKoK tpov_0041:1a00 |  | PodRob.Money | same | ROB: money by a percentage | W |
-| 0x423E7 | 389 | DKoK tpov_002f:1933 |  | EclVm.PodTreasure | small change | 27 TREASURE: steel, gems and jewels, then a count and items; item 255 is random | W |
+| 0x423E7 | 389 | DKoK tpov_002f:1933 |  | EclVm.PodTreasure, PodPoolItem | small change | 27 TREASURE: steel, gems and jewels, then a count and items; item 255 is random | W |
 | 0x4256C | 867 | DKoK tpov_002f:1ca2 |  | EclVm.PodDamage | changed | 2E DAMAGE: with a saving throw the branches "everyone" and "one at random" are exchanged (original bug, original-bugs.md); the rest as Death Knights | W |
 | 0x428CF | 266 | DKoK tpov_002f:2177 |  | EclVm.PodSpell | same | 3B SPELL: who has it memorised, 255 for nobody | W |
 | 0x429D9 | 479 | DKoK tpov_002f:25f1 |  | EclVm.PodAddExp | changed | 41 XPAWARD: v2 x 100, split by the number of classes; everyone in play or the chosen member | W |
@@ -865,7 +865,7 @@ The other opcodes: survey-dqk.md's table and dqk-ecl.md section 5.
 | 0x431FB | 165 | PoD tpov_0040:16b8 |  | EclVm FIND ITEM | same | 32 FINDITEM | W |
 | 0x4333B | 113 | DKoK tpov_002f:210f |  | EclVm.DqkAddNpc | same | 36 ADDNPC: morale v / 2 | W |
 | 0x433AC | 252 | PoD tpov_0040:2066 |  | EclVm.PodDestroyItems | same | 40 DESTROYITEMS | W |
-| 0x434A8 | 202 | DKoK not located |  | EclVm.PodFindName | changed `[?]` | 37 FINDNPC: by name; the member's index, bit 0x80 when out of play, 255 for nobody | W |
+| 0x434A8 | 202 | DKoK not located |  | EclVm.PodFindName | changed | 37 FINDNPC: by name; the member's index, bit 0x80 when out of play, 255 for nobody | W |
 | 0x4361E | 371 | PoD tpov_0040:251f |  | EclVm.PodShop | small change | 3C TREASURESET: ranges DS:75C6 and DS:75D8, items DS:75EA, then the shop | W |
 | 0x3253B | 374 | DKoK tpov_002f:16ec |  | EclVm.PodCombat | changed | 24 COMBAT: vault, then temple, else fight and treasure; no shop branch | W |
 | 0x329E5 | 89 | DKoK tpov_002f:24b6 |  | EclVm FIND SPECIAL | same | 3F HASEFFECT | W |
@@ -874,14 +874,14 @@ The other opcodes: survey-dqk.md's table and dqk-ecl.md section 5.
 | 0x41D0E | 53 | none |  | DqkItems.RandomScroll | new | which spells a robe's scroll may hold | W |
 | 0x43C07 | 154 | DKoK tpov_0054:018e |  | PodExplore.OverlandMove | same | a step in the wilderness: 0 to 37 by 0 to 14 | W |
 | 0x43A6A | 188 | DKoK tpov_0054:0000 |  | PodExplore.ForwardKey | small change | a step in a dungeon; the grid's size from the map header (DS:CA08) instead of 16 x 16 | W |
-| 0x42CBC |  | DKoK tpov_002f:0472 |  | EclVm.DqkBuildMonsters | small change | loads a monster and its copies: hit points and highest hit points x (difficulty + 1) / 4 for difficulty 1 to 5, both 1 when either is 0; at most 40 fighters in all (Death Knights 63) | W |
+| 0x42CBC |  | DKoK tpov_002f:0472 |  | EclVm.DqkBuildQueue | small change | loads a monster and its copies: hit points and highest hit points x (difficulty + 1) / 4 for difficulty 1 to 5, both 1 when either is 0; at most 40 fighters in all (Death Knights 63) | W |
 | 0x43042 |  | none |  | EclVm.DqkBuildQueue | new | COMBAT loads every kind LOADMON noted | W |
-| 0x419CE |  | none |  | PodFightSetUp.Run | new | ten fighters of the terrain (DS:75AA by game byte 0x3A: 20 20 42 17 61 21 7), up to 50 fighters; status 9 and record 0x9B with 0x32 set; on the enemy's side for terrain 5 | W |
-| 0x40483 |  | DKoK not located |  | PodHostScreens.FreeAhead | same `[?]` | how far off an encounter starts: 2 outdoors, else the open cells ahead, at most 2 | W |
+| 0x419CE |  | none |  | EclVm.PodCombatFighters | new | ten fighters of the terrain (DS:75AA by game byte 0x3A: 20 20 42 17 61 21 7), up to 50 fighters; status 9 and record 0x9B with 0x32 set; on the enemy's side for terrain 5 | W |
+| 0x40483 |  | DKoK not located |  | PodHostScreens.FreeAhead | same | how far off an encounter starts: 2 outdoors, else the open cells ahead, at most 2 | W |
 | 0x40637 |  | none |  |  | screen | which part of the script's address space a number belongs to: 1-400h game, 401-800h member, 8000-AEE2h script | N |
-| 0x406CD |  | DKoK not located |  | EclMemory.Dqk read | changed `[?]` | reads a member's field (dqk-ecl.md) | W |
-| 0x40992 |  | DKoK not located |  | EclMemory write | changed `[?]` | writes a game, member or script value (dqk-ecl.md) | W |
-| 0x40B57 |  | DKoK not located |  | EclMemory read | changed `[?]` | reads a game value (dqk-ecl.md) | W |
+| 0x406CD |  | DKoK not located |  | EclMemory.Dqk read | changed | reads a member's field (dqk-ecl.md) | W |
+| 0x40992 |  | DKoK not located |  | EclMemory write | changed | writes a game, member or script value (dqk-ecl.md) | W |
+| 0x40B57 |  | DKoK not located |  | EclMemory read | changed | reads a game value (dqk-ecl.md) | W |
 | 0x41E1E |  | DKoK tpov_0041:0a9a |  | EclMemory.Dqk write | changed | writes a member's field (dqk-ecl.md) | W |
 | 0x40673 |  | none |  |  | screen | the member's place in the party | N |
 | 0x40D19 |  | none |  |  | screen | writes a text into the game bytes | N |
@@ -895,9 +895,9 @@ The other opcodes: survey-dqk.md's table and dqk-ecl.md section 5.
 | 0x439E0 |  | none |  |  | screen | text less or equal: true only when the second begins with the first (original slip) | N |
 | 0x41346 |  | none |  |  | screen | COMPARE of two numbers (dqk-ecl.md) | N |
 | 0x413AC |  | none |  |  | screen | GOSUB: puts the return address on the stack | N |
-| 0x41446 |  | DKoK not located |  | EclVm.PodCall 2 | same `[?]` | the script's step forward, over the map's edge to the other side | W |
+| 0x41446 |  | DKoK not located |  | EclVm.PodCall 2 | same | the script's step forward, over the map's edge to the other side | W |
 | 0x41645 |  | none |  |  | screen | skips an instruction after a false IF | N |
-| 0x41793 |  | none |  | none | dead | the highest and lowest half movement of the party; no caller found | B |
+| 0x41793 |  | none |  | none | dead | the highest and lowest half movement of the party; no caller found | N |
 | 0x402C1 |  | none |  |  | screen | a script's start: five entry addresses; clears 50 game bytes on a new area | N |
 | 0x403D8 |  | none |  |  | screen | loads a script block | N |
 | 0x4204D |  | none |  |  | screen | NEWECL | N |
@@ -910,14 +910,20 @@ The other opcodes: survey-dqk.md's table and dqk-ecl.md section 5.
 | 0x42151 |  | none |  |  | screen | VMENU | N |
 | 0x422B7 |  | none |  |  | screen | HMENU | N |
 | 0x43572 |  | none |  |  | screen | a text and a wait | N |
-| 0x43B26 |  | DKoK not located |  | PodExplore.Move3D | same `[?]` | a step in the dungeon: over the map's edge to the other side; one time step, two when searching | W |
-| 0x441B3 |  | DKoK not located |  | PodExplore.Step | same `[?]` | leaves the move menu: takes the step when the way is open | W |
+| 0x43B26 |  | DKoK not located |  | PodExplore.Move3D | same | a step in the dungeon: over the map's edge to the other side; one minute, ten when searching | W |
+| 0x441B3 |  | DKoK not located |  | PodExplore.Step | same | leaves the move menu: takes the step when the way is open | W |
 | 0x43DC5 |  | none |  |  | screen | the move menu: turn, area map, cast, view, encamp, search, look | N |
 | 0x60D84 |  | PoD tpov_012a:048a |  | PodExplore.Passage | small change | may one pass a side of a map square: a side without a wall yes, else its 2 bits; off the map refused with DS:AE63 0 or 80, else the map wraps. New: the map's own height and width (its bytes 0 and 1) instead of 16 x 16 | W |
 | 0x60F08 |  | PoD tpov_012a:05b9 |  | PodExplore.Wall | small change | the wall picture of a side: 4 bits; the map's own size. New: a square off the map always wraps; Pools gives no wall there with DS:AE63 0 or 80 | W |
 | 0x6103B |  | PoD tpov_012a:06bc |  | PodExplore.EventByte | small change | the event byte of a map square; the map's own size | W |
-| 0x610E7 |  | PoD not located |  | PodExplore | same `[?]` | the backdrop bits of a map square | W |
+| 0x610E7 |  | PoD not located |  | AreaMap.BackdropBits | same | the backdrop bits of a map square | W |
 | 0x61BC3 |  | PoD tpov_012a:1150 |  | PodGame.Load3DMap | small change | loads a map: height and width in its first two bytes, then from byte 8 four planes of height x width (Pools: always 0x402 bytes, 16 x 16); game byte 0xC6 keeps its number | W |
+| 0x2BD62 |  | PoD tpov_0065:008d |  | ArenaBuilder.WallKind | same | combat map from the dungeon: 1 closed, 3 a wall that can be passed, 0 open; outside the map open only east and west along the party's row. The map's own size, up to 39, where Pools has 16 x 16 | W |
+| 0x2BDDF |  | PoD tpov_0065:010f |  | ArenaBuilder.WallBetween | same | the wall between two cells from both sides | W |
+| 0x2BF75 | 529 | PoD tpov_0065:02a5 |  | ArenaBuilder.CornerNorthWest (dqk) | small change | fight map: the north west corner; no wall north, a door west and both neighbours open give terrain 14, Pools 1 | W |
+| 0x2C397 |  | PoD tpov_0065:065f |  | ArenaBuilder.BuildDungeonPod | same | builds the dungeon's combat map from 5 x 13 cells | W |
+| 0x2CB2B |  | PoD tpov_0065:0e34 |  | ArenaBuilder.BuildOutdoorPod | small change | builds the wilderness' combat map; the feature class of the ground's kind (global byte 0x1A2), Pools always 15 | W |
+| 0x2F817 | 279 | PoD tpov_0062:02e8 |  | PodAi.SpellOrder | small change | the memorised spells by priority; from slot 0, Pools from slot 1 | W |
 <!-- /gen:area-script -->
 
 ## Screens and small helpers
@@ -967,11 +973,11 @@ The other opcodes: survey-dqk.md's table and dqk-ecl.md section 5.
 | 0x2B615 |  | none |  |  | screen | centres on a fighter | N |
 | 0x2B687 |  | none |  |  | screen | copies the screen buffer | N |
 | 0x2BA4C |  | none |  |  | screen | draws a terrain cell, clouds and bodies on it | N |
-| 0x2BD62 |  | none |  |  | screen | combat map from the dungeon: 1 closed, 3 a wall that can be passed, 0 open; outside the map open only east and west along the party's row | N |
-| 0x2BDDF |  | none |  |  | screen | the wall between two cells from both sides | N |
-| 0x2C397 |  | none |  |  | screen | builds the dungeon's combat map from 6 x 13 cells | N |
+| 0x2BD62 |  | none |  | ArenaBuilder.WallKind | screen | combat map from the dungeon: 1 closed, 3 a wall that can be passed, 0 open; outside the map open only east and west along the party's row | N |
+| 0x2BDDF |  | none |  | ArenaBuilder.WallBetween | screen | the wall between two cells from both sides | N |
+| 0x2C397 |  | none |  | ArenaBuilder.BuildDungeonPod | screen | builds the dungeon's combat map from 6 x 13 cells | N |
 | 0x2C473 |  | none |  |  | screen | a wilderness table | N |
-| 0x2CB2B |  | none |  |  | screen | builds the wilderness' combat map | N |
+| 0x2CB2B |  | none |  | ArenaBuilder.BuildOutdoorPod | screen | builds the wilderness' combat map | N |
 | 0x2CB60 |  | none |  |  | screen | loads the tiles and builds the map | N |
 | 0x2CE07 |  | none |  |  | screen | outside the 11 x 6 placing table: true only when both numbers are (original slip) | N |
 | 0x2F9B0 |  | none |  |  | screen | sign of a number | N |

@@ -3,7 +3,7 @@
 What the party lane ports from. Read from DQK.EXE v1.1 (file offsets; DS = file 0x63A20) in s236; every difference from Pools of
 Darkness (PoD) and Death Knights (DKoK) is named, the rest is theirs. The tables themselves are in the import
 (`dqk-program-tables.md` section 1), the routine rows in `dqk-routine-ledger.md`. "Checked" = read in the machine code, not only
-in the decompiled text. `[?]` = not settled.
+in the decompiled text.
 
 Record offsets: race 0x58, class 0x5A, gender 0x60, alignment 0x62, status 0x64 (0 okay, 6 dead, 7 stone, 8 gone), abilities permanent 0x78 + 2i, current
 0x79 + 2i, exceptional Strength 0x84 (permanent 0x85), to-hit 0x87, max HP 0x89, highest level 0x91, highest-ever levels 0x9E + c,
@@ -199,7 +199,7 @@ The terms do not join smoothly at the cap: a cleric gains 1 a level there but th
 
 **Lowest 0x3DF5E**: per class below the cap: L (knight, ranger L+1); from the cap on cleric 9+2n, fighter and paladin 9+3n, ranger 11+2n, mage 11+n, thief 10+2n, knight nothing (checked: its jump goes past all of them, an original slip; ours 10+2n, see below); plus 0x6060B x L (x cap - 1). Sum divided by the number of classes; a negative Constitution sum is left out.
 The knight's number, from the program's others: each class' first number is its dice below the cap at one point each (cleric, fighter, paladin 9, thief 10, ranger 11), 2n or 3n the points a
-level gives from the cap on. The knight has levels + 1 dice (0x3DFB2, as the ranger; 0x600FB counts 100 = 10 x 10), so 9 + 1 = 10 where the ranger, whose cap is a level higher, has 10 + 1 = 11; and 2 a level (0x604A8): 10 + 2n (`PodModify.KnightLeast`). Our repair, not a number the program holds; `FaithfulKnightHp` keeps the program's nothing.
+level gives from the cap on. The knight has levels + 1 dice (0x3DFB2, as the ranger; 0x600FB counts 100 = 10 x 10), so 9 + 1 = 10 where the ranger, whose cap is a level higher, has 10 + 1 = 11; and 2 a level (0x604A8): 10 + 2n (`PodModify.KnightLeast`). Our repair, not a number the program holds; the tabletop knight tables have the same (10 dice at level 9, 10+2 at 10, 10+4 at 11; decisions-log "s236, the user's answers"). `FaithfulKnightHp` keeps the program's nothing.
 DKoK: the levels (knight, ranger + 1) + Constitution, negative too, at least 1, with no terms from the cap on.
 
 ## 4. Training (0x3F512, checked)
@@ -219,7 +219,7 @@ DKoK: the levels (knight, ranger + 1) + Constitution, negative too, at least 1, 
 
 The routine takes no steel. Ready flag 0x0BBC5: the limits of the race table, and only the Rose is freed from the race table: a half-elf Sword knight of 10 or more is not shown as ready, though he can train.
 It looks at each class by itself, so one class at its limit does not hide another that is ready. But a hall that teaches none of the classes that could rise ("Not Enough
-Experience") sets the flag to 0, and it stays off until it is worked out again: the likely cause of DQK-B8 `[?]`.
+Experience") sets the flag to 0, and it stays off until it is worked out again: the likely cause of DQK-B8. (Compared; the colour is all it changes.)
 
 ### 4.1 DQK-B3: multi-class characters lose experience at every training
 

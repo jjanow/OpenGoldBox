@@ -24,18 +24,18 @@ public static partial class DqkTextCatalog
         ["ds:407c"] = (0x452B, 0), ["ds:5127"] = (0x6D11, 0),
     };
 
-    private static void ReadEffectLines(byte[] exe, Dictionary<string, string> texts)
+    private static void ReadEffectLines(byte[] exe, DqkRelease release, Dictionary<string, string> texts)
     {
         foreach (string place in DqkEffects.Lines)
         {
             var dot = place.Split('.');
-            string text = At(exe, int.Parse(dot[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+            string text = LineAt(exe, release, int.Parse(dot[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture));
             int hole = text.IndexOf("%s", StringComparison.Ordinal); // the name or the word is the key's next piece, ".1" what follows it
             texts[PodEffectTexts.Key("dqk:" + place)] = dot.Length > 1 ? text[(hole + 2)..] : hole < 0 ? text : text[..hole];
         }
         foreach (var (key, (place, skip)) in PodHandlerLines)
         {
-            string text = At(exe, place)[skip..];
+            string text = LineAt(exe, release, place)[skip..];
             int hole = text.IndexOf("%s", StringComparison.Ordinal);
             texts[PodEffectTexts.Key(key)] = hole < 0 ? text : text[..hole];
         }

@@ -126,6 +126,9 @@ POR-Q3, s236. Ours. The View key (V), the pad's View button (Start) or a click o
 `JournalWithQuests`, so `JournalScreen` itself is unchanged): the commissions, open ones first, then DONE (not yet reported), then PAID, then the
 blocks. Up / down, the wheel or pointing choose a row; the lines below say what is next. Cancel, View, F2 or a right click go back.
 
+A module imported with the Amiga disks keeps the DOS game's scripts (only art is added), so the page is the same there (s237,
+`QuestScreenTests.The_page_works_on_a_module_with_the_Amiga_disks`).
+
 - **State** (`PorQuests`, `src/GoldBox.Data/Por/`): block 8 pays for a cell of $4AA6 to $4ABF that is 254 and makes it 255. Cadorna's two, the
   bishop's, the gate's, the castle's, the heir's, the auction's and the graveyard's have a cell for having been given.
 - **Told:** the other eight have none, so the clerk's text is read as it is printed in script 8 (`QuestLog`, one place name or word each) and

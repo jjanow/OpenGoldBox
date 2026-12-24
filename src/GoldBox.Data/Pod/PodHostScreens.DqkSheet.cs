@@ -17,6 +17,7 @@ public static partial class PodHostScreens
     {
         SpellNames = spellNames;
         hooks.View ??= g => View(g, null);
+        hooks.Cast ??= Cast;
         hooks.FightView ??= (g, c) => FightView(g, null, c);
         hooks.FightUse ??= (g, c) => FightItems(g, null, c);
     }

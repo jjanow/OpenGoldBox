@@ -141,6 +141,9 @@ roster, from where the Client's Add takes it.
 
 ## 5. Rules check
 
+With IGNORE RACE LIMITS on (`party-tools.md` section 3), no game's check reports a class or level the option allows; with it off the finding
+ends in "(IGNORE RACE LIMITS allows it)", since a record does not say how it was made (`RaceLimitCheat`, s237).
+
 `check` tests a character against one game's rules as that game's own program has them. PoR (from the player's
 `START.EXE` / module `program.json`): the races the race menu offers, classes by race, alignments by class, ability
 ranges by race and gender and the class minimums (as Create clamps them), exceptional strength only with Str 18 and a

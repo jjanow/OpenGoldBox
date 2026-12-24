@@ -56,7 +56,7 @@ public sealed class DqkViewScreen
     {
         LoadSets(map);
         int back = Backdrop(map, px, py, eventByte, hour);
-        f.FillRect(x, y, View, View, 0); // the program's three fills, colour 0 `[?]` (nothing sets them)
+        f.FillRect(x, y, View, View, 0); // the program's three fills, colour 0 (nothing sets them)
         if (back != 0xFF && Back(back) is { Items.Count: > 0 } b)
         {
             if (_backColours != back)
@@ -74,22 +74,13 @@ public sealed class DqkViewScreen
     /// open the map's third one, or the sky where the bits are 0.</summary>
     public static int Backdrop(AreaMap map, int px, int py, int eventByte, int hour)
     {
-        int bits = BackdropBits(map, px, py), id;
+        int bits = map.BackdropBits(px, py), id;
         int Of(int k) => map.Header.Length > Backdrops + k ? map.Header[Backdrops + k] : 0xFF;
         if ((eventByte & 0x80) == 0)
             id = bits == 0 ? OpenSky : Of(2);
         else
             id = bits < 3 ? Of(bits) : 0xFF;
         return id is >= 0x20 and not 0xFF && (hour < 6 || hour >= 20) ? id + 1 : id;
-    }
-
-    /// <summary>0x610E7: bits 1 and 3 of the square's fourth plane; off the map 0.</summary>
-    private static int BackdropBits(AreaMap map, int px, int py)
-    {
-        if (!map.Contains(px, py))
-            return 0;
-        int v = map.Planes[3 * map.Width * map.Height + py * map.Width + px];
-        return (v & 8) >> 2 | (v & 2) >> 1;
     }
 
     /// <summary>The area map in the view's place (0x608ED): 11 x 11 squares around the party, kept inside the map, then its arrow.</summary>

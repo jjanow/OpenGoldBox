@@ -2355,7 +2355,16 @@ Mode DS:ACD8 (`DQK.CFG` word 2): 0 speaker, 1 Tandy, 2 AdLib, 3 AdLib with Sound
 An effect's word is Death Knights' effect number + 1. The program's own calls: 3 (0x5B996, 0x5C13A), 4 and 5 a message in a fight
 (0x2437E, 0x24372), 6 a fighter goes down (0x2B086, 0x2B137), 7 (0x276C1), 13 a missile (0x27671), 8 a hit (0x261D0, 0x26436), 9
 (0x54923, 0x5B98A), 10 a miss (0x2652F, 0x276FD), 11 a step (0x2560A, 0x43B2A), 12 (0x5B97E), 0x20 the title (0x3872D), 0x27 (0x387E1), 0xFF
-(0x31ADE, 0x31BB1, 0x4B4C6). What 3, 7, 9 and 12 stand for is `[?]`.
+(0x31ADE, 0x31BB1, 0x4B4C6).
+
+What the words stand for (read s237): 3 a cast's flight and each further target's (0x5C0ED); 5 the effect message with flag 1 (0x24301),
+4 with flag 0 (a damage); 7 a missile of item type 28, 29 or 67, 13 of the seven arrow types, 10 any other missile and a miss (0x275E8);
+9 spell 51 and effect 91's lightning (0x5485B); 12 spell 47 and every other burst (0x249BF); 14 and 15 a step by cell $003A. Flag 1 comes from the
+effect add with a line (0x0921C), a dead creature standing up again (0x093B1), 0x50221, 0x537B9, 0x53AEF and the spells 37 (0x566B6), 41 and 46
+(0x5680E), 43 (0x56AAF), 131 (0x57417) and 137 (0x5832E). A line through 0x0B14E is silent. Pools sends its effect 6 at the same places:
+`tpov_00ec:2601` with flag 1 is called from `tpov_007c:01ed`, `:0d33`, `:0dd0`, `tpov_00bb:2ec3`, `:3154`, `:336a`, `:342c`, `:3d31`, `:4e81`,
+`tpov_00e2:20fc` and `:2293` (every far call in the image). Ours was silent at the effect add and at the spells' own lines until s237
+(`DqkSoundEventTests`).
 
 ### 16.3 Engine
 
@@ -2364,6 +2373,12 @@ describe, 102 start, 150-152 a song's state, 155 and 156 instruments, 170 play, 
 the driver's own port writes. The speaker, the Tandy and the AdLib feed our chips; the Roland's MIDI is imported and run but there is no
 synthesizer for it. `DqkSoundUnit` is the dispatcher, `VocEffects` the effects; the module part is `DqkSound` (module-format.md
 section 10a). The Client plays them (s236: the title song recorded from it, the fight's effects by test).
+
+**Songs on each sound setting (s237):** Speaker plays the speaker's form, Tandy and early Tandy the Tandy's, AdLib and every other setting
+(Amiga, CMS, Innovation, Covox: she ships no driver for them) the AdLib's. All eight songs start and are heard on each: in the first ten seconds of a
+song the output moves in 72 to 100 % of the tenths of a second on the speaker, 83 to 100 % on the Tandys, 97 to 100 % on the AdLib
+(`DqkClientSoundTests.All_eight_songs_sound_on_every_device`). Only the MT-32's form is silent; no setting picks it and a synthesizer for it is not
+wanted (user, s237): the same eight songs play in the other three forms.
 
 ### 16.4 Against DOSBox-X (s236)
 

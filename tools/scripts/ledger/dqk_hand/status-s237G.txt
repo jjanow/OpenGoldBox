@@ -1,0 +1,19 @@
+# Lane G (s237): the rows whose evidence was reading alone, now with a proof. ADDR|W or N|C# method|evidence
+0x4256C|W|EclVm.PodDamage|live EclVm.Pod.cs:405 from every script; DqkGateProgramTests.Damage_from_a_script_4256C (gate.json.gz, the program's own output; its swapped saves turned round)
+0x41810|W|EclVm.PodDamage|the blow on one member, inside 0x4256C: the same test
+0x42CBC|W|EclVm.DqkBuildQueue|live from COMBAT (EclVm.Pod.cs PodCombat); DqkGateProgramTests.The_monsters_of_a_fight_43042_419CE
+0x43042|W|EclVm.DqkBuildQueue|live from COMBAT; the same test
+0x419CE|W|EclVm.PodCombatFighters|the terrain's own monsters, live from COMBAT; the same test
+0x40483|W|PodHostScreens.FreeAhead|live PodGameHost.cs:235, PodHostScreens.Fight.cs:47; DqkGateProgramTests.The_way_ahead_40483
+0x40B57|W|EclMemory read|live every script operand; DqkGateProgramTests.The_cells_read_with_a_rule_40B57 and DqkTraceReplayTests
+0x40992|W|EclMemory write|live every script operand; DqkGateProgramTests.The_cells_written_with_a_rule_40992 and DqkTraceReplayTests
+0x610E7|W|AreaMap.BackdropBits|live EclMemory.Pod.cs ($003D, wired in PodGame.Load3DMap) and DqkView; DqkGateProgramTests reads cell $003D through it and The_games_map_answers_003D
+0x423E7|W|EclVm.PodTreasure, PodPoolItem|live EclVm.Pod.cs TREASURE; DqkGateProgramTests.Treasure_from_a_script_423E7
+0x43B26|W|PodExplore.Move3D|live PodAreaLoop.cs:232; DqkGateProgramTests.A_steps_time_43B26 and DqkTownRulesProgramTests
+0x5E2A7|W|PodReady.Handler, DqkItems.Wizardry, DqkTurnsToStone|live PodHostScreens.Items.cs:321, 351; DqkGateProgramTests.An_item_put_on_or_taken_off_5E2A7
+0x44EEB|W|PodCampSpells.SlotTable, DqkCamp.MoonBonus|live PodHostScreens.Magic.cs:48; DqkGateProgramTests.The_slot_page_44EEB
+0x49B6C|W|PodItems.Appraise|live PodHostScreens.Temple.cs:325; DqkGateProgramTests.Appraise_49B6C, every d100 roll (jewels of 41 to 50 mended)
+0x45613|W|PodCampSpells.RunScribe|live PodHostScreens.Magic.cs:55; read side by side, and DqkTownTests.A_spell_is_scribed_from_a_bundle_by_resting on a loaded game
+0x4525C|W|PodCampMagic.RestForPreparation|live PodHostScreens.Magic.cs:57, PodHostScreens.cs:126; the same test (hours 0x447B1 compared in DqkTownRulesProgramTests; the days go into the hours)
+0x59AEE|W|DqkBundles.SpendIn|live PodHostScreens.cs:241; the same test, and the use of a scroll in DqkFightProgramTests.Common.cs
+0x49B1C|W|PodMoney.Holds|live PodHostScreens.Town.cs:69, 196; three sums and a list tested for 0, read side by side: nothing to compute

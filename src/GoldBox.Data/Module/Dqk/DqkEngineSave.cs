@@ -17,7 +17,7 @@ public sealed record DqkSaveLayout
     public int Mode { get; init; }
     /// <summary>DS:CA03, the wall set.</summary>
     public int WallSet { get; init; }
-    /// <summary>DS:CA05 <c>[?]</c>.</summary>
+    /// <summary>DS:CA05, a word only saving, loading and the start touch: kept as it came.</summary>
     public int Word1035 { get; init; }
     /// <summary>The members' run-time pointers as stored, for the round trip only; null = none.</summary>
     public List<DqkMemberPointers>? Pointers { get; init; }

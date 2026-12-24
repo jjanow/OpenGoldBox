@@ -156,6 +156,8 @@ public sealed partial class EffectHandlers
         c[Status] = 0;
         c[InPlay] = 1;
         c.Hp = hp;
+        if (PodRolls)
+            PodEffectMessageSound(1); // the Dark Queen's 0x093B1
         CotabEffectMessage(c, key);
         FightRules.CountTeams(List?.Invoke() ?? [], F);
         return true;

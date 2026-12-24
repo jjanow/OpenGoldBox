@@ -43,18 +43,20 @@ public sealed class DqkHostTests(ITestOutputHelper output)
     {
         var g = Game(new());
         var recalc = g.Recalc!;
-        int members = 0;
+        int members = 0, differ = 0;
         foreach (var c in DqkSave.Read(DqkData.Open().Read("SAVGAMA.QSV")!).Members)
         {
             var before = (byte[])c.Record.Clone();
             recalc.Stat(c, 0);
             for (int i = 0x44; i < before.Length; i++)
                 if (before[i] != c.Record[i])
+                {
                     output.WriteLine($"{c.Name}: 0x{i:X3} {before[i]:X2} -> {c.Record[i]:X2}");
-            Assert.Equal(before[0x18C], c.Record[0x18C]); // the armour class
+                    differ++;
+                }
             members++;
         }
-        Assert.Equal(6, members);
+        Assert.Equal((6, 0), (members, differ));
     }
 
     /// <summary>A fight of the shipped party against <paramref name="count"/> of monster <paramref name="id"/>, built but not run.</summary>
@@ -255,6 +257,60 @@ public sealed class DqkHostTests(ITestOutputHelper output)
         Assert.Equal(levels - 1, Enumerable.Range(0xA5, 7).Sum(i => victim.Record[i]));
         Assert.NotEqual(0, bits);
         Assert.InRange(BitConverter.ToInt32(victim.Record[0x44..0x48].ToArray()), 1, 0x7FFFFFF);
+    }
+
+    /// <summary>HMENUWIN (0x422B7) prints its question behind the text there; Pools clears the window. Script 0x3D's coffer: the moan stays.</summary>
+    [DqkFact]
+    public void A_window_menu_keeps_the_text_before_it()
+    {
+        var player = new PodGameTests.QueuePlayer();
+        var g = Saved(player);
+        g.Vm.LoadScript(0x3D);
+        player.Log.Clear();
+        g.Vm.RunFrom(0x9FCC, 4); // name, moan, new line, menu
+        Assert.Equal("print what do you do?", player.Log[^2]);
+        Assert.StartsWith("menu ", player.Log[^1]);
+        Assert.DoesNotContain("clear", player.Log);
+    }
+
+    /// <summary>PROGRAM 3 (0x328CF): script 0x3D runs it twice when the man in the coffer is helped; each takes a level from the one chosen.</summary>
+    [DqkFact]
+    public void The_vampire_in_the_coffer_takes_two_levels()
+    {
+        byte[] script = DqkData.Open().LoadBlock(1, 0x3D)!;
+        int at = script.AsSpan().IndexOf<byte>([0x1D, 0x38, 0, 3, 0x38, 0, 3, 0x33]); // the key, PROGRAM 3 twice, the empty line
+        Assert.True(at > 0);
+
+        var g = Game(new PodGameTests.QueuePlayer(), true);
+        var party = new EclParty { CurrentIndex = 1 };
+        party.Members.AddRange(DqkSave.Read(DqkData.Open().Read("SAVGAMA.QSV")!).Members);
+        g.NewDqk(party);
+        party.CurrentIndex = 1;
+        int Levels(EclCharacter c) => Enumerable.Range(0xA5, 7).Sum(i => c.Record[i]);
+        var said = new List<string?>();
+        g.Effects.Event += (_, e) => said.Add(e == EffectEvent.HandlerLine ? g.Effects.EffectText : e.ToString());
+        var c = party.Members[1];
+        int[] before = [.. party.Members.Select(Levels)];
+        int most = c.HpMax;
+        var host = new PodGameHost(g);
+        host.Program(3);
+        host.Program(3);
+        Assert.Equal(before[1] - 2, Levels(c));
+        Assert.Equal(before.Where((_, i) => i != 1), party.Members.Where((_, i) => i != 1).Select(Levels));
+        Assert.True(c.HpMax < most);
+        Assert.Equal(2, said.Count);
+        Assert.Equal((1, 0), ((int)c[CreatureField.InPlay], (int)c.Record[DqkRecord.Status]));
+
+        // Who has one level is dead after the first; the second finds nothing to take.
+        var weak = party.Members[0];
+        party.CurrentIndex = 0;
+        weak.Record.AsSpan(0xA5, 7).Clear();
+        weak.Record[0xA5 + 2] = 1;
+        host.Program(3);
+        Assert.Equal((0, 8, 0), (Levels(weak), (int)weak.Record[DqkRecord.Status], (int)weak[CreatureField.InPlay]));
+        host.Program(3);
+        Assert.Equal((0, 8, 0), (Levels(weak), (int)weak.Record[DqkRecord.Status], (int)weak.Hp));
+        Assert.Empty(g.Effects.Diagnostics);
     }
 
     [DqkFact]

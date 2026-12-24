@@ -306,6 +306,20 @@ public class CombatStatusMessageTests
         Assert.Null(r.View.PageMessage);
     }
 
+    /// <summary>Dark Queen's 0x09507: row 24, in the game's words with its files, else ours.</summary>
+    [PorFact]
+    public void The_end_of_blades_and_acid_shows_on_the_bottom_line()
+    {
+        var r = new Rig(Dir()!);
+        var hero = Creature("Hero", 0);
+        r.Chooser.EffectMessage(hero, EffectEvent.BladesEnd);
+        r.Chooser.EffectMessage(hero, EffectEvent.AcidDrains);
+        Assert.Equal([100, 100], r.Pauses.Select(p => p.Ms));
+        Assert.True(r.MessageAreaClear);
+        var ours = new CombatText();
+        Assert.All([CombatMsg.HandlerBladesEnd, CombatMsg.HandlerAcidDrains], m => Assert.InRange(ours[m].Length, 1, 39));
+    }
+
     [PorFact]
     public void The_flee_shows_got_away_in_the_panel_and_a_blocked_escape_on_row_24()
     {

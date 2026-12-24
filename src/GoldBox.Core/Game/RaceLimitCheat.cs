@@ -17,6 +17,15 @@ public static class RaceLimitCheat
     /// <summary>The option is on.</summary>
     public static bool Ignored => Switch.Value?.Invoke() ?? false;
 
+    /// <summary>What the character manager's rules check adds to a finding this option allows. A record carries no mark of the option it was
+    /// made or trained with, so with the option on the check reports nothing of the kind, and with it off it names the option.</summary>
+    public const string AllowsIt = " (IGNORE RACE LIMITS allows it)";
+
+    /// <summary>The rules check's question on a class: null when the race is offered it (<see cref="Classes"/>), else what to add to the
+    /// finding: <see cref="AllowsIt"/> when only this option offers it, or nothing.</summary>
+    public static string? NotOffered(int cls, int race, int human, IEnumerable<int> races, Func<int, IReadOnlyList<int>> of) =>
+        Classes(race, human, races, of).Contains(cls) ? null : (race != human || cls < 8) && races.Any(k => of(k).Contains(cls)) ? AllowsIt : "";
+
     /// <summary>Whether a limit the program's test found (<paramref name="atLimit"/>) holds.</summary>
     public static bool Stops(bool atLimit) => atLimit && !Ignored;
 

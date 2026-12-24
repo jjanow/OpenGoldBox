@@ -375,10 +375,16 @@ public static partial class PodHostScreens
             return SpellName(id);
         }
 
+        private const int RestLine = 38;
+
         private void Say(string text)
         {
             ShowRestTimeLine(g, 0);
-            g.Player.PutAt(1, 19, text, 10);
+            // Two rows inside the frame, each blanked to its end: no letters of the line before stay behind a shorter one.
+            int cut = text.Length <= RestLine ? text.Length : text.LastIndexOf(' ', RestLine) is > 0 and var space ? space : RestLine;
+            g.Player.PutAt(1, 19, text[..cut].PadRight(RestLine), 10);
+            string rest = text[cut..].Trim();
+            g.Player.PutAt(1, 20, rest[..Math.Min(rest.Length, RestLine)].PadRight(RestLine), 10);
             g.Player.Pause(PodBottomLine.DelayMs(g.Memory.PodGlobals[0x11]));
         }
     }

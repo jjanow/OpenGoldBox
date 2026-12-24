@@ -60,11 +60,20 @@ public sealed partial class EffectHandlers
     }
 
     /// <summary>A handler of <see cref="DqkEffects"/> with the cells carried in and out, as <see cref="PodRun"/> does.</summary>
-    private void DqkRunUnit(byte id, EclCharacter c, byte[]? node, bool removed)
+    private void DqkRunUnit(byte id, EclCharacter c, byte[]? node, bool removed) => DqkRunUnit($"effect handler {id}", unit =>
+    {
+        if (!unit.Run(id, c, node ?? new byte[9], removed))
+            Diag($"Dark Queen effect handler {id}: no routine in the table; nothing done");
+    });
+
+    /// <summary>A script's PROGRAM 3 (0x328CF, 0x4F66D): one level taken from the chosen character, with the drain's own lines.</summary>
+    public void DqkScriptDrain(EclCharacter c) => DqkRunUnit("PROGRAM 3", unit => unit.Drain(c, 1));
+
+    private void DqkRunUnit(string what, Action<DqkEffects> run)
     {
         if (podEngine is not { } p || DqkUnit is not { } unit)
         {
-            Diag($"Dark Queen effect handler {id}: no handler engine");
+            Diag($"Dark Queen {what}: no handler engine");
             return;
         }
         var f = _fight;
@@ -75,8 +84,7 @@ public sealed partial class EffectHandlers
         _podDepth++;
         try
         {
-            if (!unit.Run(id, c, node ?? new byte[9], removed))
-                Diag($"Dark Queen effect handler {id}: no routine in the table; nothing done");
+            run(unit);
         }
         finally
         {
@@ -84,6 +92,22 @@ public sealed partial class EffectHandlers
                 PodCombatFlush();
         }
         PodOut(p, f);
+    }
+
+    /// <summary>0x50A0E: the acid a kapak leaves on one square.</summary>
+    internal void DqkAcidPool(int x, int y, EclCharacter c)
+    {
+        byte rounds = FightRules.Dice(_random, 1, 6);
+        if (Geometry is not CombatMap map)
+            return;
+        byte ground = map.GroundPod(x, y);
+        var pool = new CotabCloud { Caster = c, X = x, Y = y, PodRounds = rounds, PodTerrain = DqkAcid };
+        pool.Under[1] = ground;
+        pool.Used[1] = ground > 0 && map.Tables.Cost(ground) < 0xFF;
+        pool.Shown[1] = map.Arena[x, y];
+        if (pool.Used[1])
+            map.Arena[x, y] = DqkAcid;
+        map.PodClouds.Insert(0, pool);
     }
 
     private sealed class DqkHost(EffectHandlers fx) : IDqkEffectCalls
@@ -111,20 +135,7 @@ public sealed partial class EffectHandlers
                 fx.Diag("Dark Queen's effect 179 attacks in a fight only; nothing done");
         });
 
-        public void AcidPool(int x, int y, EclCharacter c)
-        {
-            byte rounds = FightRules.Dice(fx._random, 1, 6);
-            if (Map is not { } map)
-                return;
-            byte ground = map.GroundPod(x, y);
-            var pool = new CotabCloud { Caster = c, X = x, Y = y, PodRounds = rounds, PodTerrain = DqkAcid };
-            pool.Under[1] = ground;
-            pool.Used[1] = ground > 0 && map.Tables.Cost(ground) < 0xFF;
-            pool.Shown[1] = map.Arena[x, y];
-            if (pool.Used[1])
-                map.Arena[x, y] = DqkAcid;
-            map.PodClouds.Insert(0, pool);
-        }
+        public void AcidPool(int x, int y, EclCharacter c) => fx.DqkAcidPool(x, y, c);
 
         public void LoseWeapon(EclCharacter owner, byte[] weapon) => fx.PodNested(() =>
         {
@@ -173,8 +184,8 @@ public sealed partial class EffectHandlers
         }
     }
 
-    /// <summary>The square type of the kapak's acid (0x50A0E).</summary>
-    public const byte DqkAcid = 0x46;
+    /// <summary>The square type of the kapak's acid (0x50A0E), and of a blade barrier.</summary>
+    public const byte DqkAcid = 0x46, PodBlades = 0x1B;
 
     /// <summary>The scan 0x2AEF1's own answer for acid: one of the squares the creature stands on is a pool.</summary>
     private bool DqkOnAcid(EclCharacter c)

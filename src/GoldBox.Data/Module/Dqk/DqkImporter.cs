@@ -88,7 +88,7 @@ public static class DqkImporter
         return report;
     }
 
-    /// <summary>GEO.GLB's map: 8 header bytes (height, width, six <c>[?]</c>), then the planes.</summary>
+    /// <summary>GEO.GLB's map: 8 header bytes (height, width, three wall sets, three backdrops), then the planes.</summary>
     private static MapDocument Map(DqkFiles files, int id)
     {
         var m = files.Map(id)!;

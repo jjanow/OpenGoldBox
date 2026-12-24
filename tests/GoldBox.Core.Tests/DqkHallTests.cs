@@ -58,6 +58,44 @@ public sealed class DqkHallTests
         Assert.True(c.HpMax > hp);
     }
 
+    /// <summary>IGNORE RACE LIMITS at the hall: a class at its race's limit (0x3F5F6) is refused, and rises with the option on.</summary>
+    [DqkFact]
+    public void The_race_limit_stops_training_unless_the_option_is_on()
+    {
+        var (g, p, h, _) = Hall();
+        var training = g.Recalc!.Training();
+        var limited = (from m in g.Memory.Party!.Members
+                       from k in Enumerable.Range(0, 7)
+                       where m.Record[DqkRecord.Levels + k] != 0 && k != 1 && m.Record[DqkRecord.Race] != 6
+                       select (m, k)).First(x => Enumerable.Range(1, 39).Any(l => training.Limited(x.m.Record, x.k, (byte)l)));
+        var (c, cls) = limited;
+        int limit = Enumerable.Range(1, 39).First(l => training.Limited(c.Record, cls, (byte)l));
+        Array.Clear(c.Record, DqkRecord.Levels, 7);
+        c.Record[DqkRecord.Levels + cls] = (byte)limit;
+        Pick(g, m => m == c);
+        Xp(c, 90_000_000);
+        g.Memory.PodGlobals[PodStartMenu.TrainGlobal] = 0xFF;
+        void Train()
+        {
+            p.KeyAnswers.Clear();
+            for (int i = 0; i < 4; i++)
+                p.KeyAnswers.Enqueue((0, false));
+            h.Run(PodMenuEntry.Train);
+        }
+        Train();
+        Assert.Equal(limit, Levels(c));
+        try
+        {
+            RaceLimitCheat.IgnoreWhen(() => true);
+            Train();
+        }
+        finally
+        {
+            RaceLimitCheat.IgnoreWhen(null);
+        }
+        Assert.Equal(limit + 1, Levels(c));
+    }
+
     /// <summary>s236: Train and Modify took the member lit before the prompt, not the one its member keys had lit.</summary>
     [DqkFact]
     public void Train_and_Modify_take_the_member_picked_at_the_prompt()

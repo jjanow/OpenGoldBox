@@ -72,6 +72,8 @@ public enum FightNotice
     /// <summary>SotSB's pick aimed at the caster itself (<c>tpov_0151:16e3</c> with CS:1F8A; another creature gets
     /// <see cref="AlreadyTargeted"/>, CS:1F74; read s173).</summary>
     SotsbCannotTargetSelf,
+    /// <summary>Dark Queen under water: a spell of fire, lightning or gas (0x272A3), a weapon that shoots (0x239A3).</summary>
+    DqkNoEffectUnderwater, DqkCannotUseUnderwater,
 }
 
 /// <summary>What the move mode (0xA1E6) reads: a direction 0–7 (0 N, clockwise), Return (keep the move) or Escape
@@ -778,7 +780,7 @@ public sealed partial class FightMenu
         var map = Fight.Map;
         rec[CombatRecord.Movement] = savedMove;
         bool done = map is not null && start is { } s && !map.Place(Creature, s.X, s.Y);
-        rec[CombatRecord.Facing] = savedFacing;
+        rec[CombatRecord.Facing] = Fight.DqkFacing(Creature, savedFacing);
         return done;
     }
 
@@ -848,6 +850,8 @@ public sealed partial class FightMenu
             ws.ReadyMelee(Fight, c); // ours, option WEAPON SETS: the melee set for a move into an enemy
         if (FightRules.HasRangedWeapon(c, Fight.Items) && !FightRules.HasThrowableWeapon(c, Fight.Items))
         {
+            if (Fight.DqkUnderWater)
+                Notice(FightNotice.DqkCannotUseUnderwater); // 0x239A3 says both
             Notice(FightNotice.NotWithThatWeapon);
             return;
         }

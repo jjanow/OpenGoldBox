@@ -38,7 +38,7 @@ public sealed class DqkSpellProgramTests
 
     private static readonly Lazy<FightKit> Kit = new(() => DqkFight.Kit(new DqkGameDirectory(DqkData.Dir!))!);
     private static readonly Lazy<byte[]> Segment = new(() => DqkRules.SegmentOf(new DqkGameDirectory(DqkData.Dir!))!);
-    private static readonly Lazy<Dictionary<string, string>> Texts = new(() => DqkTextCatalog.Read(DqkData.Open().Read("DQK.EXE")!));
+    private static readonly Lazy<Dictionary<string, string>> Texts = new(() => DqkTextCatalog.Read(DqkData.Open().Read("DQK.EXE")!, DqkRelease.All[0]));
 
     private static IEnumerable<JsonElement> Cases(string kind) =>
         Doc.Value.RootElement.GetProperty("cases").EnumerateArray().Where(k => k.GetProperty("kind").GetString() == kind);

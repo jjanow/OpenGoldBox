@@ -42,13 +42,7 @@ public static partial class PodHostScreens
     /// </summary>
     public static bool Magic(PodGame g, PodCampRest rest, ICampRestUi restUi)
     {
-        var m = g.Memory;
-        SpellNames ??= g.Content.ModuleSpellNames(); // without the game folder: the module's names (s185 lane J)
-        var magic = new PodCampMagic(id => SpellClass(g, id), g.SpellLevel) { Readable = ReadableFor(g) };
-        var spells = new PodCampSpells(m, magic, new MagicUi(g))
-        {
-            Check = a => m.Party?.Current is { } c && PodCampCheck.Allowed(m, c, a, out _),
-        };
+        var (magic, spells) = CampSpells(g);
         return ShellMagic.Run(g.Player, new MagicRules
         {
             Cast = spells.RunCast,
@@ -59,6 +53,41 @@ public static partial class PodHostScreens
             RestOffered = spells.RestOffered,
             MemberKey = c => MemberKey(g, c),
         });
+    }
+
+    private static (PodCampMagic Magic, PodCampSpells Spells) CampSpells(PodGame g)
+    {
+        var m = g.Memory;
+        SpellNames ??= g.Content.ModuleSpellNames(); // without the game folder: the module's names (s185 lane J)
+        var magic = new PodCampMagic(id => SpellClass(g, id), g.SpellLevel) { Readable = ReadableFor(g) };
+        return (magic, new PodCampSpells(m, magic, new MagicUi(g))
+        {
+            Check = a => m.Party?.Current is { } c && MagicCheck(g, c, a),
+        });
+    }
+
+    /// <summary>The adventure menu's CAST: the camp's Cast (<c>tpov_006b:04f2</c>) for a member whose status is 0.</summary>
+    public static void Cast(PodGame g)
+    {
+        if (g.Memory.Party?.Current is { } c && c[CreatureField.Status] == 0)
+            CampSpells(g).Spells.RunCast();
+    }
+
+    /// <summary><see cref="PodCampCheck.Allowed"/>, and why not (Pools and the Dark Queen, 0x44D61, have the same words).</summary>
+    private static bool MagicCheck(PodGame g, EclCharacter c, int activity)
+    {
+        if (PodCampCheck.Allowed(g.Memory, c, activity, out var why))
+            return true;
+        g.Player.Print($"{c.NameInText} " + (why == PodCampCheck.Refusal.NoMagicHere
+            ? Text(g, "Msg.NoMagicHere", "cannot cast spells in this area")
+            : Text(g, "Msg.NoCondition", "is in no condition to").Trim() + " " + (activity switch
+            {
+                1 => Text(g, "Msg.CondCast", "cast any spells"),
+                2 => Text(g, "Msg.CondMemorise", "memorize spells"),
+                _ => Text(g, "Msg.CondScribe", "scribe any scrolls"),
+            }).Trim()), true);
+        g.Player.WaitKey();
+        return false;
     }
 
     /// <summary>
@@ -113,7 +142,7 @@ public static partial class PodHostScreens
                 : mode is 3 or 6
                 ? PodScrollLists.Build(mode, c, g.SpellLevel, PodScrolls.Readable, _ => 0, (who, id) => who.HasEffect(id),
                     who => FightSpells.PodClassLevel(who, 0))
-                : PodSpellLists.Build(mode, c, kit.Spells, id => FightSpells.PodCanCast(kit.Spells[id].CastClass, c, false, false));
+                : PodSpellLists.Build(mode, c, kit.Spells, id => FightSpells.PodCanCast(kit.Spells[id].CastClass, c, false, g.IsDqk && g.Memory.GameMode == 5));
             if (rows.Count == 0)
                 return (0, false);
             var picked = ShellMagic.ChooseSpell(g.Player, rows, SpellName, (ShellMagic.ListAction)Math.Clamp(action, 0, 5));

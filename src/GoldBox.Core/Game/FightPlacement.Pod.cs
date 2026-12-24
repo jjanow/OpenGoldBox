@@ -31,7 +31,7 @@ public static partial class FightPlacement
     {
         if (area.ViewMode == 1)
             // a host that has loaded no map yet gives none: the program reads its map buffer as it stands (rule (b))
-            ArenaBuilder.BuildDungeonPod(map.Arena, area.Map ?? NoMap, area.PartyX, area.PartyY);
+            ArenaBuilder.BuildDungeonPod(map.Arena, area.Map ?? NoMap, area.PartyX, area.PartyY, fight.Dqk);
         else
             ArenaBuilder.BuildOutdoorPod(map.Arena, map.Tables, fight.Memory.PodGlobals[PodRiverByte] != 0, fight.Random,
                 fight.Dqk, fight.Dqk ? fight.Memory.PodGlobals[DqkWildKindByte] : ArenaBuilder.PodOutdoorKind);

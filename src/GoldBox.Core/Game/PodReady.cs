@@ -138,8 +138,7 @@ public static class PodReady
     {
         public void ItemEffect(byte[] record, byte[] item, bool removed)
         {
-            fx.ItemFlag = 1; // DS:AE80
-            fx.PodRun(item[0x3D], who, item, removed); // PoD tpov_00e2:00bd
+            fx.PodRun(EffectHandlers.PodItemPower, who, item, removed); // DS:AE80 := 1 and PoD tpov_00e2:00bd
         }
         public void Strength(EclCharacter c) => recalc.Abilities(c, 0); // PoD tpov_00e2:186e(0)
         public void RemoveEffect(EclCharacter c, byte id) => recalc.RemoveEffect(c, id);

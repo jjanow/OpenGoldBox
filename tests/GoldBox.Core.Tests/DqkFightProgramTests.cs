@@ -39,16 +39,17 @@ public sealed partial class DqkFightProgramTests
     }
 
     private static readonly Lazy<Dictionary<string, List<JsonElement>>> Cases = new(() =>
-        JsonDocument.Parse(File.ReadAllText(Fixture!)).RootElement.GetProperty("cases").EnumerateArray()
+        JsonDocument.Parse(File.ReadAllText(Fixture!)).RootElement.GetProperty("cases").EnumerateArray().Concat(TurnCases())
             .GroupBy(k => k.GetProperty("kind").GetString()!).ToDictionary(g => g.Key, g => g.ToList()));
 
     private static readonly Lazy<FightKit> Kit = new(() => DqkFight.Kit(new DqkGameDirectory(DqkData.Dir!))!);
 
     /// <summary>Every case of a kind; <paramref name="one"/> answers the port's result as the oracle writes its own.</summary>
-    private static void Each(string kind, Func<Scene, string> one, Func<JsonElement, string>? want = null, bool draws = true)
+    private static void Each(string kind, Func<Scene, string> one, Func<JsonElement, string>? want = null, bool draws = true,
+        Lazy<Dictionary<string, List<JsonElement>>>? from = null)
     {
         var bad = new List<string>();
-        var all = Cases.Value[kind];
+        var all = (from ?? Cases).Value[kind];
         for (int i = 0; i < all.Count; i++)
         {
             var s = new Scene(all[i]);
@@ -148,7 +149,7 @@ public sealed partial class DqkFightProgramTests
                 h.TriggersOff = true;
         }
 
-        private static byte[] Sparse(string text, int size)
+        public static byte[] Sparse(string text, int size)
         {
             var b = new byte[size];
             for (int i = 0; i < text.Length; i += 5)

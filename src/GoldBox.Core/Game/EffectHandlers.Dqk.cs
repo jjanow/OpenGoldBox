@@ -53,6 +53,10 @@ public sealed partial class EffectHandlers
         [24] = [100],
     };
 
+    /// <summary>[Test seam] Class 14 as the program lists it: 152 where the aurak's turn 151 belongs, so auraks never breathe
+    /// (docs/re/original-bugs.md; user, s236).</summary>
+    internal bool DqkAuraksAsProgram { get; set; }
+
     /// <summary>0x07202: Dark Queen's class dispatch, in place of <see cref="PodClasses"/>.</summary>
     private void DqkTrigger(int trigger, EclCharacter c)
     {
@@ -61,7 +65,9 @@ public sealed partial class EffectHandlers
         if (DqkClasses.TryGetValue(trigger, out var ids))
             foreach (byte id in ids)
             {
-                if (id != 212)
+                if (trigger == 14 && id == 152 && !DqkAuraksAsProgram)
+                    TriggerEffect(c, 151);
+                else if (id != 212)
                     TriggerEffect(c, id);
                 else if (F.Record(c).Other is { } other)
                     TriggerEffect(other, id);

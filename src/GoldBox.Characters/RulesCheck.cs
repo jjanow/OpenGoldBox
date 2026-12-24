@@ -106,8 +106,8 @@ public sealed class PorRulesCheck(PorProgramData program, BaseItemTable? items =
             Error("classes", "no player class");
             return issues;
         }
-        if (race > 0 && race < PorCharacterCodec.Races.Count && !List(CreationTables.ClassesByRace + 12 * race, 12).Contains(cls))
-            Error("classes", $"{string.Join("/", c.Classes.Select(x => x.Class))} is not offered to a {c.Race}");
+        if (race > 0 && race < PorCharacterCodec.Races.Count && RaceLimitCheat.NotOffered(cls, race, 7, CharacterCreation.RaceCodes, k => List(CreationTables.ClassesByRace + 12 * k, 12)) is { } by)
+            Error("classes", $"{string.Join("/", c.Classes.Select(x => x.Class))} is not offered to a {c.Race}" + by);
         int align = CharacterTerms.Code(CharacterTerms.Alignments, c.Alignment);
         if (!List(CreationTables.AlignmentsByClass + 10 * cls, 10).Contains(align))
             Error("alignment", $"{c.Alignment} is not offered to a {string.Join("/", c.Classes.Select(x => x.Class))}");
@@ -154,8 +154,8 @@ public sealed class PorRulesCheck(PorProgramData program, BaseItemTable? items =
             int max = MaxLevel(slot);
             if (cl.Level > max)
                 Error($"classes.{cl.Class}", $"level {cl.Level} is above PoR's {max}");
-            if (race > 0 && RaceLimit(race, slot, c.Abilities.Str) is int lim && cl.Level > lim)
-                Error($"classes.{cl.Class}", $"level {cl.Level} is above the {c.Race} limit {lim}");
+            if (race > 0 && RaceLimit(race, slot, c.Abilities.Str) is int lim && RaceLimitCheat.Stops(cl.Level > lim))
+                Error($"classes.{cl.Class}", $"level {cl.Level} is above the {c.Race} limit {lim}" + RaceLimitCheat.AllowsIt);
             if (_xp is not null && cl.Level >= 2 && cl.Level <= 9 && _xp[slot * 14 + cl.Level] is var need and >= 0
                 && c.Experience < need)
                 Warn("experience", $"{c.Experience} is below the {need} a level-{cl.Level} {cl.Class} needs");
@@ -278,8 +278,8 @@ public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
             Error("classes", "no player class");
             return issues;
         }
-        if (!List(CotabProgram.ClassesByRace + 14 * race, 14).Contains(cls))
-            Error("classes", $"{string.Join("/", c.Classes.Select(x => x.Class))} is not offered to a {c.Race}");
+        if (RaceLimitCheat.NotOffered(cls, race, 7, CotabCharacterCreation.RaceCodes, k => List(CotabProgram.ClassesByRace + 14 * k, 14)) is { } by)
+            Error("classes", $"{string.Join("/", c.Classes.Select(x => x.Class))} is not offered to a {c.Race}" + by);
         int align = CharacterTerms.Code(CharacterTerms.Alignments, c.Alignment);
         if (!List(CotabProgram.AlignmentsByClass + 10 * cls, 10).Contains(align))
             Error("alignment", $"{c.Alignment} is not offered to a {string.Join("/", c.Classes.Select(x => x.Class))}");
@@ -291,7 +291,12 @@ public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
             void Range(string name, int v, int lo, int hi, int stat)
             {
                 lo = Math.Max(lo, Min(stat));
-                if (v < lo || v > hi)
+                if (lo > hi && v == lo) // only a class the race is not offered asks for more than the race has: creation gives its least
+                {
+                    if (RaceLimitCheat.Stops(true))
+                        Error($"abilities.{name}", $"{v} is above the race's {hi}" + RaceLimitCheat.AllowsIt);
+                }
+                else if (v < lo || v > hi)
                     Error($"abilities.{name}", $"{v} is outside {lo}..{hi}");
             }
             var a = c.Abilities;
@@ -322,7 +327,7 @@ public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
             int max = MaxLevel(slot);
             if (cl.Level > max)
                 Error($"classes.{cl.Class}", $"level {cl.Level} is above Curse's {max}");
-            if (RaceLimit(race, slot, c.Abilities.Str, c.Abilities.Int) is int l && cl.Level > l)
+            if (RaceLimit(race, slot, c.Abilities.Str, c.Abilities.Int) is int l && RaceLimitCheat.Stops(cl.Level > l))
                 Warn($"classes.{cl.Class}", $"level {cl.Level} is above the {c.Race} limit {l} (training does not stop an import)");
         }
         if (c.HitPoints.Current > c.HitPoints.Max)

@@ -1,3 +1,5 @@
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Tests.Support;
 using GoldBox.Data.Dqk;
 using Xunit.Abstractions;
@@ -49,5 +51,40 @@ public sealed class DqkEffectCarriersTests(ITestOutputHelper output)
         Assert.Equal((98, 103, 19, 55), (files.MonsterIds.Count, monsters.Count, items.Count, spells.Count));
         Assert.Equal([213], items[214]);
         Assert.Equal([14, 15, 16, 17, 18, 19, 57, 59, 60], monsters[150]);
+    }
+
+    /// <summary>
+    /// The statue effect 0x8C: only item 219 has it, and no monster, spell or shop. Which scripts put item 219 into a treasure is counted here
+    /// (TREASURE's ids behind its four numbers), in every release at hand.
+    /// </summary>
+    [DqkFact]
+    public void The_statue_effect_is_item_219s_alone()
+    {
+        foreach (string? dir in (string?[])[DqkData.Dir, DqkData.Dir10, DqkData.DirDe])
+        {
+            if (dir is null)
+                continue;
+            var files = new DqkFiles(dir);
+            Assert.Equal([219], Enumerable.Range(1, DqkFiles.ItemTemplates).Where(id => files.ItemTemplate(id) is { } t && t[15] == 0x8C));
+            foreach (int id in files.MonsterIds)
+                if (files.Monster(id) is { } m)
+                    Assert.True(m.Effects.All(e => e[0] != 0x8C) && m.Items.All(i => i[0x3D] != 0x8C), $"monster {id}");
+            Assert.All(Enumerable.Range(1, 9), set => Assert.DoesNotContain((byte)219, GoldBox.Core.Game.DqkItems.Stock(set)));
+            var given = new List<string>();
+            int treasures = 0, computed = 0;
+            foreach (int id in files.ScriptIds)
+                foreach (var i in new EclAnalysis(files.LoadBlock(1, id)!, EclProfiles.Dqk11).Instructions.Values.Where(i => i.Op == 0x27))
+                {
+                    treasures++;
+                    foreach (var o in i.Operands.Skip(4))
+                        if (o.IsMemory)
+                            computed++;
+                        else if (o.Lo == 219)
+                            given.Add($"{id}:{i.Address:X4}");
+                }
+            output.WriteLine($"{dir}: {treasures} treasures, {computed} ids from memory, 219 in {string.Join(" ", given)}");
+            Assert.Equal((116, 0), (treasures, computed));
+            Assert.Equal([1, 42], given.Select(g => int.Parse(g.Split(':')[0])));
+        }
     }
 }

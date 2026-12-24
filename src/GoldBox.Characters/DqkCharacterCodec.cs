@@ -5,7 +5,7 @@ namespace GoldBox.Characters;
 /// <summary>
 /// The Dark Queen of Krynn DOS v1.1 (docs/re/dqk-ecl.md sections 2 and 6): the 414-byte record with a C-string name, seven level slots, one
 /// bit per known spell and 137 memorised ones. Items and effects are the engine's 63 and 9 bytes (<see cref="DqkRecord"/>). The class codes are
-/// Pool of Radiance's but for 1, the knight (the shipped party has 1, 9-13; the others by that rule <c>[?]</c>).
+/// Pool of Radiance's but for 1, the knight (creation makes every one of them, compared: <c>DqkPartyRulesTests</c>).
 /// </summary>
 public sealed class DqkCharacterCodec() : KrynnCharacterCodec(CreatureLayout.Dqk, "The Dark Queen of Krynn")
 {
@@ -20,7 +20,7 @@ public sealed class DqkCharacterCodec() : KrynnCharacterCodec(CreatureLayout.Dqk
     public override string Format => FormatId;
     public override string Table => TableId;
 
-    /// <summary>The create routine is unread <c>[?]</c>: zeros, in play.</summary>
+    /// <summary>A blank record for a character of another game: zeros, in play. The hall's own creation is <c>DqkCharacterCreation</c>.</summary>
     protected override byte[] NewRecord()
     {
         var r = new byte[RecordSize];

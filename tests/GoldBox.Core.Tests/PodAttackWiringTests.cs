@@ -277,6 +277,35 @@ public class PodAttackWiringTests
         Assert.Equal(0, t[0x1EE]);
     }
 
+    /// <summary>The charm gaze 0x7C (PoD tpov_00bb:6b64) leaves DS:A7D5 at 10 in the program, so weapon blows pass for a
+    /// spell until the next cast; ours clears it (docs/re/original-bugs.md).</summary>
+    [PodTheory]
+    [InlineData(false, 0)]
+    [InlineData(true, 10)]
+    public void The_charm_gaze_leaves_no_spell_behind(bool asProgram, int left)
+    {
+        var f = KitFight(new EclMemory(profile: EclProfiles.Pod110) { Party = new EclParty { CurrentIndex = 0 } });
+        var fx = (EffectHandlers)f.Effects;
+        fx.InCombat = true;
+        fx.MirrorAsProgram = asProgram;
+        var c = Creature(1);
+        var t = Creature(0);
+        c[0x1EF] = 1;
+        int picks = 0;
+        fx.PodSpellPickSeam = (s, spell) =>
+        {
+            picks += spell == 10 ? 1 : 0;
+            s.Targets.Clear();
+            s.Targets.Add(t);
+            return true;
+        };
+        var unit = fx.PodEngine!;
+        unit.Mode = 5;
+        unit.CombatOf = _ => new PodCombat(new byte[0x16]);
+        fx.PodRun(0x7C, c, null, false);
+        Assert.Equal((1, left), (picks, (int)fx.Cells.Spell));
+    }
+
     /// <summary>Handler 0x73 (PoD tpov_007c:2e7e) reads DS:A7E9, the fight's natural 17+ hit (Fight.PodHighRoll): set,
     /// its target dies (status 6, tpov_00e2:0000); clear, nothing.</summary>
     [PodTheory]

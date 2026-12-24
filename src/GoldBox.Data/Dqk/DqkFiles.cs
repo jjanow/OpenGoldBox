@@ -4,7 +4,7 @@ using GoldBox.Core.Explore;
 
 namespace GoldBox.Data.Dqk;
 
-/// <summary>A map of GEO.GLB: its own size, six header bytes (<c>[?]</c>) and PoR's four planes, row by row.</summary>
+/// <summary>A map of GEO.GLB: its own size, six header bytes (three wall sets, three backdrops: <c>AreaMap.Header</c>) and PoR's four planes, row by row.</summary>
 public sealed record DqkMap(int Id, int Width, int Height, byte[] Header, byte[] Planes)
 {
     public int Squares => Width * Height;
@@ -140,7 +140,7 @@ public sealed partial class DqkSave
     /// <summary>DS:CA03, the loaded wall set.</summary>
     public required ushort WallSet { get; init; }
 
-    /// <summary>DS:CA05 <c>[?]</c>.</summary>
+    /// <summary>DS:CA05, a word only saving, loading and the start touch: kept as it came.</summary>
     public required ushort Word1035 { get; init; }
 
     public required IReadOnlyList<EclCharacter> Members { get; init; }

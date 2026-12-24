@@ -4,8 +4,8 @@ The Dark Queen of Krynn v1.1: DQK.EXE, 449,664 bytes; "DS:NNNN" is an offset in 
 file offset in the program. DKoK = Death Knights v1.10 (`dkk-program-tables.md`), PoD = Pools of Darkness v1.10. The program
 is written in C: a table starts at its first row, so most bases differ from DKoK's "one row before" by a row and a cell.
 Read by `DqkProgram.Readers` / `CombatReaders`, decoded, written and encoded back to the program's bytes by
-`DqkProgramImport` / `PorRulesProfiles.Dqk11` (`dqk-1.1`; test `DqkProgramTests`). v1.0 and the German release have other
-offsets: the importer writes no program tables for them.
+`DqkProgramImport` / `PorRulesProfiles.Dqk11` (`dqk-1.1`; test `DqkProgramTests`). v1.0 and the German release hold the
+same tables at other offsets (section 6).
 
 **Classes**: 0 cleric, 1 knight, 2 fighter, 3 paladin, 4 ranger, 5 mage, 6 thief (DKoK's order with the druid gone and the
 knight in its place). Races, class combinations (0..16) and experience rows are DKoK's.
@@ -39,7 +39,7 @@ knight in its place). Races, class combinations (0..16) and experience rows are 
 | Start ages | 03F3 | 28 x race + 4 x class: word, dice, sides | 0x3C44C | 7 classes |
 | Age steps | 04B7 | 10 x race, words | 0x3B451 | equal |
 | Class minimums | 04FD | 6 x class combination | 0x3B61A | |
-| Alignment lists | 0563 | 21 x row: count, 10 words | 0x3C800 | lists for bit sets; row = class + DS:7276 `[?]` |
+| Alignment lists | 0563 | 21 x row: count, 10 words | 0x3C800 | lists for bit sets; row = class, + 17 (DS:7276) for the dwarves (dqk-party.md section 1; compared) |
 | Turning | 5A6A | 11 x (row - 1) + column 0..10; row = creature word 0x5C | 0x25F6D | equal |
 | AI steps | 5DB4 | 6 x row + attempt, rows 0..5 | 0x2E26D, 0x2E73A | a column 0 (0) added, rows from 0 |
 | Directions | 6189, 6192 | dx, dy | 0x2B713, 0x2B73B | equal |
@@ -66,7 +66,7 @@ both games have agree in them. DKoK's own class codes are one higher from 2 on. 
   Wisdom bonuses (0x61CFF); the knight (0x62146) from level 6, Sword or Rose by 0x19A; the paladin (0x6207A) from 9, spell
   levels 1..4; the ranger (0x6226B) from 8, columns 1..4 druid (record 0x170..) and 5..8 mage (0x179..); the mage (0x62410) by
   robe 0x19D (1 white), one more level 1 spell. Intelligence cuts the mage's levels 6..9 below 12, 14, 16, 18 (0x61E92). An active item effect
-  0x81 doubles the mage's level 5 slots (0x624A9: record 0x17D) `[?]` which item.
+  0x81 doubles the mage's level 5 slots (0x624A9: record 0x17D): the ring of wizardry, item 236, the only template with it (kind 1 of 0x5E2A7).
 - **THAC0** 0x624E1: the best class; levels past 21 use 21. Record 0x91 is the highest level. Attacks 0xB3: a knight or fighter,
   paladin 3 from level 7, 4 from 13; the ranger 3 from 8, 4 from 15.
 - **Saves** 0x62962: per save the best class; start 20; levels past 21 use 21. Races 3, 4, 5 (or item effect 6) add 1 per
@@ -81,7 +81,7 @@ both games have agree in them. DKoK's own class codes are one higher from 2 on. 
 
 Saves of levels 19..21 are fifteen zero bytes in every class, and every level above 18 reads them, so such a character's save
 numbers are all 0. The save roll (0x08576) succeeds when 1d20 plus the bonuses reaches the number, so from level 19 every save
-succeeds except on a 1: a gain, not a loss. Logged in `original-bugs.md`; whether our rules use row 18 instead is open `[?]`.
+succeeds except on a 1: a gain, not a loss. Logged in `original-bugs.md`; ours keeps the program's numbers (decided s236).
 
 ## 5. Messages and names (`DqkTextCatalog`)
 
@@ -95,7 +95,7 @@ instruction for each key:
   catalogue takes the one the code reads.
 
 The older games' keys were paired by equal wording (case and closing punctuation aside); a check of the routines the readers stand in
-dropped four pairs that only shared words. The other pairs fit their routine, but not every handler was read `[?]`. `Dqk` keys are the
+dropped four pairs that only shared words. The other pairs fit their routine, but not every handler was read (names of texts: not play). `Dqk` keys are the
 program's own messages. Spaces around a text follow the key's
 habit in those games, not the format string. Name tables (far pointers, read by `push [bx+table]`): short class names DS:3AF6 (the
 sheet), long ones DS:3B3E (creation), races DS:3B86, alignments DS:3BA6, genders DS:3BCA, money DS:3BD2 (steel, gems, jewelry), statuses
@@ -105,3 +105,17 @@ string), quest items DS:78C8 (30 names, then placeholders).
 Not in the module: the code wheel's words (DS:6DD2, enciphered; the shell never asks), the driver and memory errors, and keys whose
 message the program lacks or splits otherwise (the shell's own wording stays): the spell level headings, the aim line, the temple menu,
 the icon questions, the bank's withdrawal.
+
+## 6. v1.0 and the German release
+
+Both programs hold every table of section 1 byte for byte, at other offsets, so their modules carry the rules label `dqk-1.1` and the
+manifest's release says `1.0` or `1.0-de`. `DqkRelease` has the shifts of the code, of the text readers' instructions and of the tables for
+each program (told apart by its size); `tools/scripts/dqk_release_map.py` makes them from the two programs. The words come from the release's own
+program (`DqkReleaseTests`):
+
+- **v1.0** differs in nine texts: the version line, one misspelling, and another wording of the refusal under water.
+- **German**: item words 138 to 154 do not exist (no item uses one), "Mail" and "Armor" are part of the word before them, and seven short texts
+  ("already using", "Drop", "Save", "Update", "You dump") stand in another word order, so the shell's own words stay for those. The texts keep
+  the game's own codes for the umlauts, drawn by its `GAME.FON`. The hot keys of German menus in our shell are not tried (presentation).
+- **A program of any other size** gets no rules: the import warns that the release is not known, names the known ones and says that the game
+  cannot be played from that folder.

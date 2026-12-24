@@ -3,6 +3,7 @@ using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
 using GoldBox.Core.Explore;
 using GoldBox.Data.Module;
+using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
 
 namespace GoldBox.Client.Tests;
@@ -97,6 +98,43 @@ public class QuestScreenTests
         Assert.IsType<QuestScreen>(Assert.Single(host.Pushed));
         Press(screen, input, GameAction.Cancel);
         Assert.Equal(1, host.Pops);
+    }
+
+    /// <summary>The page on a module imported with the Amiga disks: the clerk's offers of its own script are heard in a running game,
+    /// kept in its save, and listed with its cells.</summary>
+    [PorAmigaFact]
+    public void The_page_works_on_a_module_with_the_Amiga_disks()
+    {
+        var content = GameModule.OpenContent(TestImportCache.ClientModule(
+            PorData.Dir!, PorAmigaData.Dir));
+        Assert.Contains(PorAmigaArt.Variant, content.Modules.Main.Manifest.Art!.Variants);
+        int disk = Enumerable.Range(1, 8).First(d => content.LoadBlock(d, PorQuests.CouncilScript) is not null);
+        var council = content.LoadBlock(disk, PorQuests.CouncilScript)!;
+        var game = PorGame.NewGame(content, PorViewArt.Load(content), new Core.Ecl.EclParty(), new PorPlayer(new Core.Ecl.ScriptedEclHost(),
+            new Core.Game.ScriptedEncounterUi(), new Core.Game.RecordingCombatRunner(), null!), 1);
+        var log = new QuestLog();
+        QolSaveSections qol = new();
+        log.Follow(() => game, qol);
+        Assert.Same(game, log.Game);
+        game.Vm.LoadScriptBlock(council, PorQuests.CouncilScript, disk);
+        foreach (int at in new[] { 0xA8B6, 0xA8F7, 0xA927, 0xAB26, 0xAB89, 0xABCB, 0xAC2C, 0xAC63 })
+        {
+            var rig = new PatchRig(Core.Ecl.Profiles.EclProfiles.Default, "por", PorQuests.CouncilScript, council, repaired: false);
+            rig.RunAt(at, 1);
+            rig.Host.Calls.ForEach(log.Printed);
+        }
+        Assert.Equal(8, log.Told.Count);
+        Assert.Equal(8, qol.Attach(Blank()).Qol!["quests"]!["told"]!.AsArray().Count);
+
+        game.Memory.Write(0x4ABB, 12);
+        var quests = PorQuests.List(a => game.Memory.Read((ushort)a), log.Told.Contains);
+        Assert.Equal(8, quests.Count);
+        Assert.Equal("12 OF 25", quests.Single(q => q.Id == "slums").Count!.ToString());
+        var frame = new IndexedFrame(320, 200);
+        var art = PorViewArt.Load(content);
+        new QuestScreen(art.Font, new HostStub(), () => quests, () => PorQuests.Blocks(a => game.Memory.Read((ushort)a)))
+            .Draw(frame, new ActionInput(InputBindings.Defaults()));
+        Assert.True(frame.Pixels.ToArray().Distinct().Count() > 1);
     }
 
     private static EngineSaveDocument Blank() => new()
