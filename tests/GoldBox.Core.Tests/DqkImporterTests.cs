@@ -23,7 +23,7 @@ public sealed class DqkImporterTests : IDisposable
         var d = GameDetector.Detect(DqkData.Dir!);
         Assert.Equal((GameProfiles.Dqk, "1.1"), (d.Game, d.Release));
         Assert.Throws<WrongGameFolderException>(() => GameDetector.Require(DqkData.Dir!, GameProfiles.Pod));
-        Assert.False(GameProfiles.Dqk.Importable); // not offered before the Client hosts it
+        Assert.True(GameProfiles.Dqk.Importable); // offered since s239
     }
 
     [DqkFact]
@@ -49,7 +49,24 @@ public sealed class DqkImporterTests : IDisposable
         }
         var names = ModuleJson.Read<SpecialItemsDocument>(Path.Combine(_out, "rules", "specialItems.json"));
         Assert.Equal((0x6F, 40, 10), (names.FirstCell, names.Names.Length, names.Names.Count(n => n.StartsWith("Item ", StringComparison.Ordinal))));
-        Assert.Throws<EclProfileNotRunnableException>(() => GameModule.Open(_out));
+        Assert.Equal(GameProfiles.Dqk, GameModule.Open(_out).Game); // the host plays it
+    }
+
+    /// <summary>A library cut short stops the import, and the message names the file.</summary>
+    [DqkFact]
+    public void A_cut_library_is_named()
+    {
+        var game = Path.Combine(_out, "game");
+        foreach (var dir in DqkFiles.Folders(DqkData.Dir!))
+        {
+            var to = Directory.CreateDirectory(Path.Combine(game, Path.GetRelativePath(DqkData.Dir!, dir))).FullName;
+            foreach (var f in Directory.GetFiles(dir))
+                File.WriteAllBytes(Path.Combine(to, Path.GetFileName(f)), File.ReadAllBytes(f));
+        }
+        var monsters = DqkFiles.Find(game, "MONCHA.GLB")!;
+        File.WriteAllBytes(monsters, File.ReadAllBytes(monsters)[..5000]);
+        var e = Assert.Throws<InvalidDataException>(() => DqkImporter.Import(game, Path.Combine(_out, "module")));
+        Assert.StartsWith("MONCHA.GLB is damaged or cut short", e.Message);
     }
 
     /// <summary>The Sahuagin Lord's short record (docs/re/original-bugs.md) is repaired on its way in, every other one stays as it is.</summary>

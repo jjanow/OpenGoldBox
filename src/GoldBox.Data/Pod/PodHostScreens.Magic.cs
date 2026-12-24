@@ -18,8 +18,8 @@ public static partial class PodHostScreens
     public static string MagicText(int at) =>
         CastProgram is { } prog && Cs(prog, Unit006b, at) is { Length: > 0 } s ? s.Trim() : $"[{at:X4}]";
 
-    /// <summary>The same text from the module's keys, for a game without the program's.</summary>
-    private static string MagicText(PodGame g, int at) => CastProgram is not null ? MagicText(at) : Text(g, at switch
+    /// <summary>The same text from the module's keys, for a game without the program's; our words where the module has none (Pools').</summary>
+    public static string MagicText(PodGame g, int at) => CastProgram is not null ? MagicText(at) : Text(g, at switch
     {
         PodCampSpells.CastNoneText => "Msg.NoSpellsMemorised",
         PodCampSpells.MemorizeNoneText => "Msg.CannotMemorise",
@@ -29,7 +29,17 @@ public static partial class PodHostScreens
         PodCampSpells.ScribeLevelText => "Msg.CannotScribe",
         PodCampSpells.DisplayNoneText => "Msg.NoSpellEffects",
         _ => "",
-    }, MagicText(at));
+    }, at switch
+    {
+        PodCampSpells.CastNoneText => "has no spells ready",
+        PodCampSpells.MemorizeNoneText => "can't memorize any spells",
+        PodCampSpells.ScribeNoneText => "has no scrolls to copy",
+        PodCampSpells.ScribeKnownText => "You already know that spell.",
+        PodCampSpells.ScribeMarkedText => "You are already scribing that spell.",
+        PodCampSpells.ScribeLevelText => "You can't scribe that spell.",
+        PodCampSpells.DisplayNoneText => "No spell effects",
+        _ => MagicText(at),
+    });
 
     /// <summary>The spell's casting class (DS:6518 + 16 · id, byte 0) and level (byte 1) from the kit's table.</summary>
     private static int SpellClass(PodGame g, int id) => g.Kit?.Spells[id].CastClass ?? 0;

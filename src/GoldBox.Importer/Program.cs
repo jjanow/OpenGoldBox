@@ -12,8 +12,8 @@ const string usage = """
            goldbox-import dqk GAMEDIR OUTDIR [--no-verify]
            goldbox-import detect GAMEDIR   (names the Gold Box game a folder holds)
            goldbox-import schemas DIR   (writes the module JSON schemas, src/GoldBox.Data/Module/Schemas/)
-           goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; any of the six games)
-           goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json   (original save + its CHRDAT files → engine save; any of the six games, by size and MODULEDIR)
+           goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; any of the seven games)
+           goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json   (original save + its CHRDAT files → engine save; any of the seven games, by size and MODULEDIR)
       por    Pool of Radiance (DOS): GAMEDIR is the player's game folder (ECL1.DAX …); OUTDIR must not exist or be
              empty. Writes the module (docs/module-format.md), then checks that every imported block rebuilds
              byte for byte from the module (skipped with --no-verify). AMIGADIR holds the unpacked Amiga v1.0
@@ -38,9 +38,9 @@ const string usage = """
              templates (ITEM0), the item table, the DOS art, the shipped save with its vault, the program's tables and
              texts and the sound data. Playable. AMIGADIR holds the unpacked Amiga v1.0 disks: their art and sound
              are added (docs/re/dkk-amiga-art.md).
-      dqk    The Dark Queen of Krynn (DOS v1.1), content part: scripts, maps, areas, monsters with their items and
-             effects, the item templates and types, INV's names, the art, the program's tables and texts. Not
-             playable yet (no sound or save).
+      dqk    The Dark Queen of Krynn (DOS v1.1, v1.0 and German read too): scripts, maps, areas, monsters with their items and
+             effects, the item templates and types, INV's names, the art, the shipped save, the program's tables
+             and texts and the sound data. Playable.
              Each importer refuses another game's folder and names it.
     """;
 

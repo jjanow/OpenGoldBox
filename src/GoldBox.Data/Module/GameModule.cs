@@ -58,7 +58,7 @@ public sealed class GameModule : IGameContent
 
     /// <param name="modules">The module and its dependencies.</param>
     /// <param name="playable">True for the game host (the Client, saves): a profile whose handler set the host does not
-    /// play (<see cref="Playable"/>: PoR's, Curse's, SotSB's, PoD's, CoK's and Death Knights') is refused. False opens any known profile's module
+    /// play (<see cref="Playable"/>: PoR's, Curse's, SotSB's, PoD's, CoK's, Death Knights' and the Dark Queen's) is refused. False opens any known profile's module
     /// as content only (the headless VM, the importer's check).</param>
     /// <exception cref="UnknownEclProfileException">The manifest names a VM profile the engine does not have.</exception>
     /// <exception cref="ModuleHasNoVmException">No module in the chain names a <c>vm</c>: PoR content is ECL scripts.</exception>
@@ -86,11 +86,12 @@ public sealed class GameModule : IGameContent
     /// and start menu; PLAN step 2), and PoD's since its G6 ledger closed (s185: no game routine P or U,
     /// docs/re/pod-routine-ledger.md; the Client hosts it through <c>PodModule</c>; PLAN step 3), and
     /// CoK's since its own closed (s227: docs/re/cok-routine-ledger.md; PLAN step 4), and Death Knights' since its own
-    /// closed (s232: docs/re/dkk-routine-ledger.md; PLAN step 5).
+    /// closed (s232: docs/re/dkk-routine-ledger.md; PLAN step 5), and the Dark Queen's (s239; her gate:
+    /// docs/re/dqk-g9-gate.md, docs/re/dqk-routine-ledger.md; the Client hosts her through <c>DqkModule</c>; PLAN step 6).
     /// </summary>
     public static bool Playable(EclProfile profile) =>
         profile.Handlers is EclHandlerSet.Por13 or EclHandlerSet.Cotab or EclHandlerSet.Sotsb or EclHandlerSet.Pod
-            or EclHandlerSet.Cok or EclHandlerSet.Dkk;
+            or EclHandlerSet.Cok or EclHandlerSet.Dkk or EclHandlerSet.Dqk;
 
     /// <summary>A module the game host plays (<see cref="Playable"/>; <see cref="EclProfileNotRunnableException"/> otherwise).</summary>
     public static GameModule Open(string moduleRoot, IEnumerable<string>? searchFolders = null) =>

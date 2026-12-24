@@ -45,7 +45,7 @@ public sealed class DqkEffectLabelTests
     public void Her_module_uses_them()
     {
         var dir = TestImportCache.Import("dqk-module", DqkData.Dir!, importer: (g, o) => GoldBox.Data.Module.Dqk.DqkImporter.Import(g, o)).Dir;
-        var module = DqkModule.Open(ClientOptions.Parse(["--module", dir, "--unplayable"]), null, Path.GetTempPath())!;
+        var module = DqkModule.Open(ClientOptions.Parse(["--module", dir]), null, Path.GetTempPath())!;
         Assert.Equal("DRAGONLANCE", module.EffectLabelTable()[214].Name);
     }
 }

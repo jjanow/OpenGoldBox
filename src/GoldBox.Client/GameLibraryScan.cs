@@ -52,6 +52,19 @@ public static class GameLibraryScan
         }
     }
 
+    /// <summary>A folder that goes away or fails while it is looked at is no game: the scan goes on.</summary>
+    private static bool IsDarkQueen(string dir)
+    {
+        try
+        {
+            return Data.Dqk.DqkFiles.IsGame(dir);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return false;
+        }
+    }
+
     public static LibraryScanResult Scan(string root, CancellationToken cancel = default)
     {
         var found = new List<FoundGame>();
@@ -96,13 +109,13 @@ public static class GameLibraryScan
                     notMatched.Add((dir, $"{krynn.Title}: not playable yet")); // as its DOS folder below
                 subdirs = [.. subdirs.Where(s => !HasAmigaArt(s, options))];
             }
-            else if (files.Any(IsEclDax))
+            else if (files.Any(IsEclDax) || IsDarkQueen(dir)) // the Dark Queen has libraries in DISK1-3, no DAX
             {
                 var d = GameDetector.Detect(dir);
                 if (d.Game is { Importable: true } g)
                     found.Add(new FoundGame(g.Id, g.Title, dir, Amiga: false, d.Release));
                 else if (d.Game is { } notYet)
-                    notMatched.Add((dir, $"{notYet.Title}: not playable yet")); // known, not hosted yet (none since Death Knights, s232)
+                    notMatched.Add((dir, $"{notYet.Title}: not playable yet")); // known, not hosted yet (none since the Dark Queen, s239)
                 else
                     notMatched.Add((dir, d.Reason));
             }

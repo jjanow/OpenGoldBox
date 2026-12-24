@@ -59,14 +59,14 @@ public class DqkProfileTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void The_profile_is_registered_and_not_playable_yet()
+    public void The_profile_is_registered_and_playable()
     {
         Assert.Same(D, EclProfiles.Get("ecl-dqk-1.1"));
         Assert.Equal(EclHandlerSet.Dqk, D.Handlers);
         Assert.Equal((ushort)0x8000, D.ScriptBase);
         Assert.Equal((ushort)0xAEE2, D.ScriptEnd);
         Assert.Equal(0x19E, D.RecordSize);
-        Assert.False(GoldBox.Data.Module.GameModule.Playable(D));
+        Assert.True(GoldBox.Data.Module.GameModule.Playable(D));
         Assert.Empty(D.Opcodes.MisSkips); // IF skips whole instructions, variable lists included
     }
 

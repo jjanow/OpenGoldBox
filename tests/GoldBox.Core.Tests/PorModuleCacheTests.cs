@@ -26,6 +26,29 @@ public class PorModuleCacheTests
         return dir;
     }
 
+    /// <summary>Nearly all of the Dark Queen is in her DISK folders: another library there is another import (s239: the key read the
+    /// top folder only, so a repaired copy kept the broken import).</summary>
+    [Fact]
+    public void The_dark_queens_key_reads_her_disk_folders()
+    {
+        var root = NewRoot();
+        try
+        {
+            var disk = Directory.CreateDirectory(Path.Combine(root, "game", "DISK2")).FullName;
+            var game = Path.GetDirectoryName(disk)!;
+            File.WriteAllText(Path.Combine(game, "DQK.EXE"), "program");
+            File.WriteAllText(Path.Combine(disk, "MONCHA.GLB"), "one");
+            var before = PorModuleCache.DqkSourceKey(game);
+            Assert.Equal(before, PorModuleCache.DqkSourceKey(game));
+            File.WriteAllText(Path.Combine(disk, "MONCHA.GLB"), "two");
+            Assert.NotEqual(before, PorModuleCache.DqkSourceKey(game));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
     [Fact]
     public void The_key_changes_with_the_build_and_only_with_it()
     {

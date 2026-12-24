@@ -5,15 +5,15 @@ Backlog step 6: nothing that changes play may stay unread. Every `[?]` of `dqk-*
 (answered before, marker removed). Model: `dkk-g9-gate.md`. Evidence: "oracle" is the v1.1 program run beside the port, "read" the program's code (file offsets in
 `DQK.EXE`), "scan" all 47 scripts or all shipped data.
 
-Result: **outside the effects no point that changes play is left open.** The game is not flipped to Playable here. Still to do:
+Result: **no point that changes play is left open, and the game is Playable (s240).**
 
-- **The Effects rows** of `dqk-routine-ledger.md`. s239: `dqk_effects_oracle.py` has run and `DqkEffectHandlerTests` replays it: 193 of 208 ids agree in every case, 91, 117 and 124
-  by an oracle of their own. Fifteen ids still differ in some cases, each traced to a fault of the script that is mended since; the next run has to confirm it. On main the ledger
-  still has the 211 rows at B; branch `s239-final` has 195 of them at W.
-- **The live rechecks in the Client.** s239: keyboard, mouse and pad passes done, with the ending from its script and a square that asks $003D. Left: a fight past column 15
-  (script 14 or 62), and the LEVEL 0 headings in the fight's cast list.
+- **The Effects rows: done.** `dqk_effects_oracle.py` ran once more in s240 (5,016 cases, 24 for each of 209 ids) and `DqkEffectHandlerTests` replays it: every id agrees in
+  every case; 91, 117 and 124 by an oracle of their own. One difference is on purpose and named in the test: a drain that takes the last mage level leaves the program's
+  count of spare spells unset, so it keeps mage spells at random (`original-bugs.md`); ours keeps none.
+- **The live rechecks in the Client: done.** s239: keyboard, mouse and pad passes, the ending from its script, a square that asks $003D. s240: a fight past column 15
+  (script 60, map 58, party at 17,12) and the cast list's level headings.
 
-Without the effects the ledger has no row at B, P or U: 546 rows, 454 W, 92 N.
+The ledger has no row at B, P or U: 758 rows, 666 W, 92 N.
 
 ## Play
 

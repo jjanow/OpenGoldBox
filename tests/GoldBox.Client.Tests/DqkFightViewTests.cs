@@ -19,7 +19,7 @@ public sealed class DqkFightViewTests
     private static void Fought(Action<Fight, CombatMap, CombatView, CombatChooser> run)
     {
         var dir = TestImportCache.Import("dqk-module", DqkData.Dir!, importer: (g, o) => DqkImporter.Import(g, o)).Dir;
-        var module = DqkModule.Open(ClientOptions.Parse(["--module", dir, "--unplayable"]), null, Path.GetTempPath())!;
+        var module = DqkModule.Open(ClientOptions.Parse(["--module", dir]), null, Path.GetTempPath())!;
         module.Attach(null);
         using var runner = new ScriptRunner();
         PodGame game = null!;

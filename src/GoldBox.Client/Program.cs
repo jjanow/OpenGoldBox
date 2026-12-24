@@ -63,7 +63,7 @@ if (options.ModuleDirectory is null)
         gameDir = Path.GetFullPath(given);
         if (Directory.Exists(gameDir) && GameDetector.Detect(gameDir).Game is { Importable: false } notYet && !options.Unplayable)
         {
-            // A game the engine knows but cannot host yet (none since Death Knights, s232): refused, not taken as PoR's.
+            // A game the engine knows but cannot host yet (none since the Dark Queen, s239): refused, not taken as PoR's.
             Console.Error.WriteLine($"{gameDir} is {notYet.Title}: this version cannot play it yet");
             return 1;
         }
@@ -251,10 +251,19 @@ PartyMenuFlow? menuFlow = null;
 // A load in the game: the slot and the hook called with the loaded game before its entry runs.
 Func<char, Action<PorGame>, PorGame>? loadSlot = null;
 // Pools of Darkness: its own rules host (PodModule, PodGame) behind the same player and screens as every game.
-PodModule? pod = showMainMenu ? null : PodModule.Open(options, gameDir, ClientSettings.ModuleCacheFolder,
-    gameFolderIsPod ? amigaDir : null, importWarnings.Add)
-    ?? DqkModule.Open(options, gameDir, ClientSettings.ModuleCacheFolder, importWarnings.Add); // The Dark Queen on Pools' host, --unplayable only
-if (showMainMenu)
+PodModule? pod = null;
+try
+{
+    pod = showMainMenu ? null : PodModule.Open(options, gameDir, ClientSettings.ModuleCacheFolder,
+        gameFolderIsPod ? amigaDir : null, importWarnings.Add)
+        ?? DqkModule.Open(options, gameDir, ClientSettings.ModuleCacheFolder, importWarnings.Add); // The Dark Queen on Pools' host
+}
+catch (Exception e) when (e is IOException or InvalidDataException or FormatException or ArgumentException or UnauthorizedAccessException
+                               or GoldBox.Data.Dax.DaxFormatException)
+{
+    problem = "could not load the game files: " + e.Message; // a damaged game folder: the main menu says so
+}
+if (showMainMenu || problem is not null)
 {
     // The main menu: no game loaded.
 }
@@ -627,6 +636,8 @@ Dictionary<string, string> GameFolders()
         d[GoldBox.Characters.PodCharacterCodec.FormatId] = pools;
     if (DkkFolder() is { } dkk)
         d[GoldBox.Characters.DkkCharacterCodec.FormatId] = dkk;
+    if ((options.ModuleDirectory is null && pod?.Content.Game == GameProfiles.Dqk ? gameDir : settings.ReadyFolder(GameProfiles.Dqk.Id)) is { } dqk)
+        d[GoldBox.Characters.DqkCharacterCodec.FormatId] = dqk;
     return d;
 }
 // Champions of Krynn's rules for the character manager's check: this run's module when it is Champions', else the

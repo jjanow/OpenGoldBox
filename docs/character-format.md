@@ -372,7 +372,7 @@ Keyboard, mouse and pad each work it alone. `--cotab DIR` gives it the Curse pro
 
 ## 9. Open
 
-A whole save game's export is done for all six games (section 8). Silver Blades' vault is written as `vault.dat`
+A whole save game's export is done for all seven games (section 8). Silver Blades' vault is written as `vault.dat`
 (s235), the one file all saves of a DOS folder share. Hillsfar has no codec for writing. A PoR item built here (no raw record) keeps an empty 41-byte name cache, which does not matter: DOS PoR
 names every item it shows itself (START 0x0FE2) and rewrites the cache as it goes (DOSBox-X: a cache set to "ZZZZ" and
 an empty one showed FLAIL and BANDED MAIL on View and Items, and the save wrote the composed names back;

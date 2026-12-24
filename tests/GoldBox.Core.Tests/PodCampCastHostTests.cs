@@ -239,6 +239,26 @@ public class PodCampCastHostTests
         }
     }
 
+    /// <summary>Without the game's folder a refusal reads in words, never as the text's code offset ("[0905]").</summary>
+    [PodFact]
+    public void Camp_refusals_have_words_without_the_program()
+    {
+        if (Start() is not { } s)
+            return;
+        var (g, _, restore) = s;
+        try
+        {
+            PodHostScreens.CastProgram = null;
+            int[] all = [PodCampSpells.CastNoneText, PodCampSpells.MemorizeNoneText, PodCampSpells.ScribeNoneText, PodCampSpells.ScribeKnownText,
+                PodCampSpells.ScribeMarkedText, PodCampSpells.ScribeLevelText, PodCampSpells.DisplayNoneText];
+            Assert.All(all, at => Assert.Matches("^[^\\[]{5,}$", PodHostScreens.MagicText(g, at)));
+        }
+        finally
+        {
+            restore();
+        }
+    }
+
     [PodFact]
     public void Spell_names_are_the_programs()
     {

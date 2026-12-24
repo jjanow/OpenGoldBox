@@ -60,7 +60,7 @@ public static class GameDetector
         }
         if (signs.Count == 0)
             return new GameDetection(null, null,
-                $"{folder} has Gold Box scripts but no sign of {string.Join(", ", GameProfiles.All.Select(g => g.Title))}");
+                $"{folder} holds a Gold Box game this version cannot play");
         if (signs.Count > 1 && text is not null
             && signs.Where(kv => kv.Value.Contains($"START.EXE names {kv.Key.ConfigFile}")).ToList() is [var named])
             signs = new Dictionary<GameProfile, List<string>> { [named.Key] = named.Value }; // the program decides: CoK's folder holds TILES.DAX and SOUND.DAX too

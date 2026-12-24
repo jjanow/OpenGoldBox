@@ -33,16 +33,22 @@ public sealed class DqkFiles(string root) : IEclScriptSource
 
     public string Root { get; } = root;
 
+    /// <summary>A folder that may not be read counts as empty: the library's scan asks <see cref="IsGame"/> about every folder it meets.</summary>
+    private static readonly EnumerationOptions Readable = new() { IgnoreInaccessible = true, AttributesToSkip = 0 };
+
+    /// <summary>The folder and its DISK folders, in order.</summary>
+    public static IEnumerable<string> Folders(string root) => Directory.EnumerateDirectories(root, "*", Readable)
+        .Where(d => Path.GetFileName(d).StartsWith("DISK", StringComparison.OrdinalIgnoreCase))
+        .Order(StringComparer.OrdinalIgnoreCase).Prepend(root);
+
     /// <summary>The path of <paramref name="name"/> in the folder or one of its DISK folders, or null.</summary>
     public static string? Find(string root, string name)
     {
         if (!Directory.Exists(root))
             return null;
-        foreach (var dir in Directory.EnumerateDirectories(root)
-                     .Where(d => Path.GetFileName(d).StartsWith("DISK", StringComparison.OrdinalIgnoreCase))
-                     .Order(StringComparer.OrdinalIgnoreCase).Prepend(root))
+        foreach (var dir in Folders(root))
         {
-            if (Directory.EnumerateFiles(dir).FirstOrDefault(f => Path.GetFileName(f).Equals(name, StringComparison.OrdinalIgnoreCase)) is { } f)
+            if (Directory.EnumerateFiles(dir, "*", Readable).FirstOrDefault(f => Path.GetFileName(f).Equals(name, StringComparison.OrdinalIgnoreCase)) is { } f)
                 return f;
         }
         return null;
@@ -58,7 +64,16 @@ public sealed class DqkFiles(string root) : IEclScriptSource
         lock (_libraries)
         {
             if (!_libraries.TryGetValue(name, out var lib))
-                _libraries[name] = lib = Read(name) is { } d ? new HlibFile(d) : null;
+            {
+                try
+                {
+                    _libraries[name] = lib = Read(name) is { } d ? new HlibFile(d) : null;
+                }
+                catch (InvalidDataException e)
+                {
+                    throw new InvalidDataException($"{name} is damaged or cut short ({e.Message})", e);
+                }
+            }
             return lib;
         }
     }

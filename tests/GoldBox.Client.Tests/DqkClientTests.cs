@@ -13,15 +13,16 @@ namespace GoldBox.Client.Tests;
 public sealed class DqkClientTests
 {
     [DqkFact]
-    public void The_module_opens_only_as_unplayable_and_loads_the_shipped_save()
+    public void The_module_opens_and_loads_the_shipped_save()
     {
         var dir = TestImportCache.Import("dqk-module", DqkData.Dir!, importer: (g, o) => DqkImporter.Import(g, o)).Dir;
-        Assert.Null(DqkModule.Open(ClientOptions.Parse(["--module", dir]), null, Path.GetTempPath()));
-        string[] args = ["--module", dir, "--unplayable"];
+        string[] args = ["--module", dir];
         Assert.Null(PodModule.Open(ClientOptions.Parse(args), null, Path.GetTempPath()));
         var module = DqkModule.Open(ClientOptions.Parse(args), null, Path.GetTempPath())!;
         Assert.Equal(GameProfiles.Dqk, module.Content.Game);
-        Assert.Equal("Special", ClientResources.Load(module.Content).LevelName(0)); // the deity's spells in the cast list, not "LEVEL 0"
+        // The fight's cast list reads the player's own resources: "Special" for the deity's spells, not "LEVEL 0"
+        var words = module.NewPlayer(new ScriptRunner(), () => null, new MenuHighlight()).Chooser.Resources();
+        Assert.Equal(["Special", "1st Level", "2nd Level", "3rd Level", "9th Level"], new[] { 0, 1, 2, 3, 9 }.Select(l => words.LevelName(l)));
         var none = Path.Combine(Path.GetTempPath(), "goldbox-tests", "no-saves");
         module.Attach(null);
         var save = module.SavePath("A", none);

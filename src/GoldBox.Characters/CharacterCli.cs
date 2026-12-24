@@ -34,7 +34,7 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
                                                   Amiga stores it, added to charlist.txt); S defaults to the DOS name. The character must be in that
                                                   format already (transfer it first)
           to-roster KEY [DIR]                     into the Client's PoR party-menu roster (default its folder)
-          check KEY (--game DIR | --module DIR)   legal under its game's rules (all six games), read from
+          check KEY (--game DIR | --module DIR)   legal under its game's rules (not The Dark Queen's), read from
                                                   that game's program (--module: not Curse)
           transfer KEY --to TARGET [--game DIR] [--apply]
                                                   the target's transfer rules (built in: cotab-dos, which needs the

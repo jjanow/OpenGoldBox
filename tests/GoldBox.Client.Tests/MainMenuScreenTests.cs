@@ -125,6 +125,30 @@ public class MainMenuScreenTests : IDisposable
         Assert.Null(s.ReadyFolder("por"));
     }
 
+    /// <summary>The Dark Queen's test looks into every folder and its DISK folders: one that may not be read must not end the scan.</summary>
+    [Fact]
+    public void A_folder_that_may_not_be_read_does_not_end_the_scan()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+            return; // needs folders the user may not read
+        var curse = Game("gog/curse", "curse.cfg");
+        string locked = Path.Combine(_root, "a-locked"), disk = Path.Combine(_root, "b", "DISK1");
+        Directory.CreateDirectory(locked);
+        Directory.CreateDirectory(disk);
+        File.WriteAllText(Path.Combine(_root, "b", "DQK.EXE"), "");
+        File.SetUnixFileMode(locked, UnixFileMode.None);
+        File.SetUnixFileMode(disk, UnixFileMode.None);
+        try
+        {
+            Assert.Equal(curse, Assert.Single(GameLibraryScan.Scan(_root).Found).Folder);
+        }
+        finally
+        {
+            foreach (var d in new[] { locked, disk })
+                File.SetUnixFileMode(d, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     [Fact]
     public void Pools_of_darkness_is_found_and_listed()
     {
@@ -146,7 +170,6 @@ public class MainMenuScreenTests : IDisposable
         Assert.Empty(scan.NotMatched);
         Assert.Equal("cok", Assert.Single(scan.Found).Id);
         Assert.Contains(MainMenuScreen.Listed, g => g.Id == "cok");
-        Assert.Null(MainMenuScreen.Coming); // every known game is offered
         var s = new ClientSettings();
         GameLibraryScan.Apply(scan, s);
         Assert.Equal(cok, s.ReadyFolder("cok"));
@@ -165,10 +188,27 @@ public class MainMenuScreenTests : IDisposable
         Assert.Empty(scan.NotMatched);
         Assert.Equal("dkk", Assert.Single(scan.Found).Id);
         Assert.Equal(GameProfiles.All.Where(g => g.Importable), MainMenuScreen.Listed); // every playable game is offered
-        Assert.Null(MainMenuScreen.Coming);
         var s = new ClientSettings();
         GameLibraryScan.Apply(scan, s);
         Assert.Equal(dkk, s.ReadyFolder("dkk"));
+    }
+
+    /// <summary>The Dark Queen has no DAX files: she is known by her program and the script library in DISK1.</summary>
+    [Fact]
+    public void The_dark_queen_of_krynn_is_found_and_offered()
+    {
+        var dqk = Path.Combine(_root, "gog", "queen");
+        foreach (var disk in new[] { "DISK1", "DISK2", "DISK3" })
+            Directory.CreateDirectory(Path.Combine(dqk, disk));
+        File.WriteAllText(Path.Combine(dqk, Data.Dqk.DqkFiles.Program), "");
+        File.WriteAllText(Path.Combine(dqk, "DISK1", "ECL.GLB"), "");
+        var scan = GameLibraryScan.Scan(_root);
+        Assert.Empty(scan.NotMatched);
+        Assert.Equal(("dqk", dqk), Assert.Single(scan.Found) is var f ? (f.Id, f.Folder) : default);
+        Assert.Contains(MainMenuScreen.Listed, g => g.Id == "dqk"); // playable since s239 (step 6)
+        var s = new ClientSettings();
+        Assert.Contains("THE DARK QUEEN OF KRYNN (DOS)", GameLibraryScan.Apply(scan, s));
+        Assert.Equal(dqk, s.ReadyFolder("dqk"));
     }
 
     /// <summary>All the games and more under one folder: the report is cut to the note's rows, every line accounted for
@@ -185,20 +225,23 @@ public class MainMenuScreenTests : IDisposable
         Assert.Equal($"AND {10 - rows + 1} MORE LINES", many[^1]);
     }
 
-    /// <summary>Six games: every row above the note, the note above the frame, and every row's explanation inside it.</summary>
+    /// <summary>Seven games: every row above the note, the note above the frame, every row's explanation inside it, and no title
+    /// under its state word.</summary>
     [Fact]
-    public void Six_games_fit()
+    public void Seven_games_fit()
     {
-        Assert.Equal((18, 6), MainMenuScreen.NoteFor(5));
-        Assert.Equal((20, 4), MainMenuScreen.NoteFor(6));
+        Assert.Equal((18, 6), MainMenuScreen.NoteFor(7));
+        Assert.Equal((19, 5), MainMenuScreen.NoteFor(9));
         var s = new ClientSettings();
         GameLibraryScan.Apply(GameLibraryScan.Scan(Path.GetDirectoryName(Game("a folder with a rather long name/and another one below/pools", "pool4.cfg"))!), s);
         var menu = new MainMenuScreen(new Host(), s, _ => { }, _ => { }, start: _root, options: () => throw new InvalidOperationException(),
             games: MainMenuScreen.Listed);
-        Assert.Equal(10, menu.RowLines.Count());
+        Assert.Equal(11, menu.RowLines.Count());
         Assert.Equal(menu.RowLines.Count(), menu.RowLines.Distinct().Count());
         Assert.True(menu.RowLines.Max() < menu.NoteRow);
         Assert.All(menu.Explanations, lines => Assert.InRange(lines.Count, 1, menu.NoteRows));
+        Assert.All(MainMenuScreen.Listed, g => Assert.InRange(3 + g.Title.Length, 4, MainMenuScreen.StateColumn - 1));
+        Assert.All(MainMenuScreen.Listed, g => Assert.InRange(MainMenuScreen.StateColumn + menu.StateWord(g.Id).Length, 1, 39));
     }
 
     [Fact]
@@ -256,10 +299,11 @@ public class MainMenuScreenTests : IDisposable
         Assert.Equal("SECRET OF THE SILVER BLADES", menu.SelectedLabel);
         Assert.Equal("READY, AMIGA ART", menu.State("sotsb"));
         Assert.StartsWith("FOLDER MISSING", menu.State("cotab"));
+        Assert.Equal(("READY", "MISSING", "NOT SET"), (menu.StateWord("sotsb"), menu.StateWord("cotab"), menu.StateWord("dqk")));
         var input = new ActionInput(InputBindings.Defaults());
         Idle(menu, input);
         Assert.Empty(host.Pushed); // a game is ready: no automatic ADD A GAME
-        string[] order = ["POOLS OF DARKNESS", "CHAMPIONS OF KRYNN", "DEATH KNIGHTS OF KRYNN", "ADD A GAME", "CHARACTER MANAGER", "OPTIONS", "QUIT", "POOL OF RADIANCE", "CURSE OF THE AZURE BONDS"];
+        string[] order = ["POOLS OF DARKNESS", "CHAMPIONS OF KRYNN", "DEATH KNIGHTS OF KRYNN", "THE DARK QUEEN OF KRYNN", "ADD A GAME", "CHARACTER MANAGER", "OPTIONS", "QUIT", "POOL OF RADIANCE", "CURSE OF THE AZURE BONDS"];
         foreach (var label in order)
         {
             Press(menu, input, GameAction.MenuDown);
@@ -297,7 +341,7 @@ public class MainMenuScreenTests : IDisposable
     }
 
     [Fact]
-    public void A_click_on_a_games_state_line_picks_it_and_cancel_quits()
+    public void A_click_on_a_games_row_picks_it_and_cancel_quits()
     {
         var s = new ClientSettings();
         s.Entry("cotab").Folder = Game("curse", "curse.cfg");
@@ -307,8 +351,9 @@ public class MainMenuScreenTests : IDisposable
         var input = new ActionInput(InputBindings.Defaults());
         Idle(menu, input);
         input.Update(default, default, default, TimeSpan.Zero, _ => null);
-        // Rows 4 / 5: Pool of Radiance and its state; 6 / 7: Curse.
-        Assert.Equal(GameAction.Confirm, menu.MapClick(new ScreenClick(40, 7 * 8 + 3, false)));
+        // Row 4: Pool of Radiance; row 5: Curse, its state word at the right too; row 11 is empty.
+        Assert.Null(menu.MapClick(new ScreenClick(40, 11 * 8 + 3, false)));
+        Assert.Equal(GameAction.Confirm, menu.MapClick(new ScreenClick(33 * 8, 5 * 8 + 3, false)));
         input.Inject(GameAction.Confirm);
         menu.Update(input);
         Assert.Equal("cotab", played);

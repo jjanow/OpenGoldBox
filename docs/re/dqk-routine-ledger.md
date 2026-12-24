@@ -41,7 +41,7 @@ program. The text is in the project folders' `decomp/*.c` (`dqk`, `pod110`, `dko
 
 | Area | W | B | P | N |
 |---|---|---|---|---|
-| Effects | 1 | 211 | 0 | 0 |
+| Effects | 212 | 0 | 0 | 0 |
 | Common | 55 | 0 | 0 | 1 |
 | Spells | 131 | 0 | 0 | 0 |
 | Combat | 101 | 0 | 0 | 5 |
@@ -53,7 +53,7 @@ program. The text is in the project folders' `decomp/*.c` (`dqk`, `pod110`, `dko
 | Shops | 27 | 0 | 0 | 4 |
 | Script | 44 | 0 | 0 | 28 |
 | Screens | 0 | 0 | 0 | 50 |
-| **total** | 455 | 211 | 0 | 92 |
+| **total** | 666 | 0 | 0 | 92 |
 
 0 of them have a partner that was not located or only paired by script, and no proof of ours (verdict with `[?]`). A routine with several effect ids has a row for each.
 <!-- /gen:totals -->
@@ -144,218 +144,218 @@ Table DS:BEE8, 4 bytes an id.
 <!-- gen:effects -->
 | DQK | Bytes | Partner | What / ids | C# (ours or the partner) | Verdict | Difference | St |
 |---|---|---|---|---|---|---|---|
-| 0x4DFC2 | 20 | PoD tpov_007c:0128 | effect 1 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4DFD6 | 34 | PoD tpov_007c:013e | effect 2 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x537B9 | 108 | PoD tpov_007c:017a | effect 3 | PodEffects.Handler via EffectHandlers.PodRun; nothing outside a fight (DqkNeedCombat) | same |  | B |
-| 0x4DFF8 | 28 | PoD tpov_007c:020f | effect 4 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x52DBF | 5 | PoD tpov_007c:328d | effect 5 | PodEffects.Handler via EffectHandlers.PodRun | same | no handler: a flag other rules test | B |
-| 0x4E014 | 20 | PoD tpov_007c:0230 | effect 6 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x53825 | 5 | PoD tpov_007c:0244 | effect 7 | EffectHandlers.DqkHandler (DqkEmptied: does nothing) | changed | empty: Pools' attack roll + 1 against a flag 4 creature is gone | B |
-| 0x4E028 | 46 | PoD tpov_007c:027e | effect 8 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4E056 | 46 | PoD tpov_007c:02b9 | effect 9 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4E084 | 36 | PoD tpov_007c:02f4 | effect 10 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x5382A | 178 | PoD tpov_007c:031b | effect 11 | DqkEffects via EffectHandlers.DqkRunUnit | small change | sets morale 100; on "add" only when the param's bit 0x20 is clear; a creature with no combat record is skipped | B |
-| 0x4E0A8 | 5 | PoD tpov_007c:03ff | effect 12 | PodEffects.Handler via EffectHandlers.PodRun | same | empty in both | B |
-| 0x4E0AD | 27 | PoD tpov_007c:0406 | effect 13 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4E0C8 | 5 | PoD tpov_007c:0424 | effect 14 | PodEffects.Handler via EffectHandlers.PodRun | same | empty in both | B |
-| 0x4E0CD | 119 | PoD tpov_007c:042b | effect 15 | DqkEffects via EffectHandlers.DqkRunUnit | small change | adds effect 26 for 10 where Pools re-adds 15, and takes 1 hit point above 1 when it is given and when it ends | B |
-| 0x4E144 | 5 | PoD tpov_007c:04b3 | effect 16 | PodEffects.Handler via EffectHandlers.PodRun | same | empty in both | B |
-| 0x4E149 | 45 | PoD tpov_007c:04ba | effect 17 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4E176 | 45 | PoD tpov_007c:04f1 | effect 18 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x52DBF | 5 | PoD tpov_007c:328d | effect 19 | PodEffects.Handler via EffectHandlers.PodRun | same | no handler: a flag other rules test | B |
-| 0x4E1A3 | 36 | PoD tpov_007c:051b | effect 20 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x538DC | 155 | PoD tpov_007c:0542 | effect 21 | DqkEffects via EffectHandlers.DqkRunUnit | small change | a spell being cast is lost through 0x0AF26; text "is silenced" only when the combat byte + 2 was set | B |
-| 0x4E1C7 | 96 | PoD tpov_007c:060d | effect 22 | DqkEffects via EffectHandlers.DqkRunUnit | small change | says "dies from poison" and adds Pools' lock round the removal of effect 15 | B |
-| 0x4E227 | 435 | PoD tpov_007c:068b | effect 23 | DqkEffects via EffectHandlers.DqkRunUnit | small change | item type 6, name word 0x79, effect 0x17; not added above 15 items (record 0xC9) | B |
-| 0x52DBF | 5 | PoD tpov_007c:328d | effect 24 | PodEffects.Handler via EffectHandlers.PodRun | same | no handler: a flag other rules test | B |
-| 0x4E3DA | 54 | PoD tpov_007c:0886 | effect 25 | DqkEffects via EffectHandlers.DqkRunUnit | small change | also sets DS:AE66 (the target can't be picked) unless the current creature has 24 | B |
-| 0x53977 | 52 | PoD tpov_007c:08b6 | effect 26 | PodEffects.Handler via EffectHandlers.PodRun; nothing outside a fight (DqkNeedCombat) | same |  | B |
-| 0x4DF9D | 18 | PoD tpov_007c:00f5 | effect 27 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4E410 | 212 | PoD tpov_007c:0903 | effect 28 | DqkEffects via EffectHandlers.DqkRunUnit | small change | only in a fight and only for a single target or a spell without an area (spell row + 0x13); Pools tests the effect lock instead | B |
-| 0x4E4E4 | 30 | PoD tpov_007c:09e5 | effect 29 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x539AB | 145 | PoD tpov_007c:0a11 | effect 30 | DqkEffects via EffectHandlers.DqkRunUnit | small change | a creature with no combat record is skipped | B |
-| 0x4DF9D | 18 | none | effect 31 | PodEffects.Handler via EffectHandlers.PodRun | same | the routine of effect 27 | B |
-| 0x53A3C | 179 | PoD tpov_007c:0aea | effect 32 | DqkEffects via EffectHandlers.DqkRunUnit | small change | the save is type 4 and rolled either way; tests record 0xC7 bit 1; ends effects 4 and 0x20 | B |
-| 0x4E502 | 36 | PoD tpov_007c:0bb2 | effect 33 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4E526 | 61 | PoD tpov_007c:0be1 | effect 34 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x53AEF | 389 | PoD tpov_007c:0c4a | effect 35 | DqkEffects via EffectHandlers.DqkRunUnit | small change | a creature with no combat record is skipped; the bands 1-10, 11-60, 61-80, 81-100 and the closing save (type 4, -2) are Pools' | B |
-| 0x4E563 | 21 | PoD tpov_007c:0e16 | effect 36 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x53D3C | 45 | PoD tpov_007c:0e2d | effect 37 | DqkEffects via EffectHandlers.DqkRunUnit | small change | a creature with no combat record is skipped; attack roll 0xFF | B |
-| 0x4E0A8 | 5 | PoD tpov_007c:03ff | effect 38 | PodEffects.Handler via EffectHandlers.PodRun | same | empty in both | B |
-| 0x4E578 | 83 | PoD tpov_007c:0e5b | effect 39 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4E5CB | 51 | PoD tpov_007c:0ed5 | effect 40 | DqkEffects via EffectHandlers.DqkRunUnit | same | stops a spell of a level below 8 | B |
-| 0x4E6C2 | 69 | PoD tpov_007c:0fee | effect 41 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4E707 | 67 | PoD tpov_007c:1030 | effect 42 | DqkEffects via EffectHandlers.DqkRunUnit | small change | does nothing while effect 0x96 (150) is on | B |
-| 0x4E74A | 102 | PoD tpov_007c:105c | effect 43 | DqkEffects via EffectHandlers.DqkRunUnit | changed | Pools counts down a charge; here Strength (record 0x79) falls by 1 an hour, below 4 effect 0x1F; it adds itself again | B |
-| 0x4E7B0 | 146 | PoD tpov_007c:10f1 | effect 44 | DqkEffects via EffectHandlers.DqkRunUnit | small change | 1 damage every 10 minutes; at 1 hit point effect 0x1F | B |
-| 0x4E028 | 46 | PoD tpov_007c:027e | effect 45 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4E056 | 46 | PoD tpov_007c:02b9 | effect 46 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4E842 | 28 | PoD tpov_007c:119e | effect 47 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4E85E | 5 | PoD tpov_007c:11c1 | effect 48 | EffectHandlers.DqkHandler (DqkEmptied: does nothing) | changed | empty: Pools' attack roll - 4 is gone | B |
-| 0x4E863 | 79 | PoD tpov_007c:11e4 | effect 49 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4E8B2 | 92 | PoD tpov_007c:1237 | effect 50 | DqkEffects via EffectHandlers.DqkRunUnit | changed | cold with the save made (DS:B182) does nothing at all, else half and save + 2; fire not saved x 2 | B |
-| 0x4DF9D | 18 | none | effect 51 | PodEffects.Handler via EffectHandlers.PodRun | same | the routine of effect 27 | B |
-| 0x4DF9D | 18 | none | effect 52 | PodEffects.Handler via EffectHandlers.PodRun | same | the routine of effect 27 | B |
-| 0x4DF9D | 18 | none | effect 53 | PodEffects.Handler via EffectHandlers.PodRun | same | the routine of effect 27 | B |
-| 0x4E90E | 76 | PoD tpov_007c:126e | effect 54 | DqkEffects via EffectHandlers.DqkRunUnit | changed | as 50 with fire and cold exchanged | B |
-| 0x4E95A | 5 | PoD tpov_007c:12a5 | effect 55 | PodEffects.Handler via EffectHandlers.PodRun | same | empty in both | B |
-| 0x4E95F | 66 | PoD tpov_007c:12ac | effect 56 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4E9A1 | 63 | PoD tpov_007c:12f6 | effect 57 | DqkEffects via EffectHandlers.DqkRunUnit | small change | only magic damage (element 8) of a spell below level 5 | B |
-| 0x4E9E0 | 480 | PoD tpov_007c:134e | effect 58 | DqkEffects via EffectHandlers.DqkRunUnit | same | gaze "turns to stone": mirror (0x3B) and reflection (0x48) as Pools; the save category is pushed at 0x4E9E0 | B |
-| 0x4EBC0 | 5 | PoD tpov_007c:152f | effect 59 | PodEffects.Handler via EffectHandlers.PodRun | same | empty in both | B |
-| 0x4EC1C | 13 | PoD tpov_007c:15aa | effect 60 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4EC29 | 93 | PoD tpov_007c:15b8 | effect 61 | DqkEffects via EffectHandlers.DqkRunUnit | small change | 2 off per die, not below the dice count (DS:B7F4); save + 4; non-magic fire does nothing | B |
-| 0x4EC86 | 72 | PoD tpov_007c:161f | effect 62 | DqkEffects via EffectHandlers.DqkRunUnit | small change | adds itself again for 60 and heals 1, without a test of "removed" | B |
-| 0x4ECCE | 63 | PoD tpov_007c:1672 | effect 63 | DqkEffects via EffectHandlers.DqkRunUnit | small change | as 57 for its level | B |
-| 0x4ED0D | 27 | PoD tpov_007c:1760 | effect 64 | PodEffects.Handler via EffectHandlers.PodRun | same | poison, save modifier 0 | B |
-| 0x53E4F | 87 | PoD tpov_007c:178e | effect 65 | DqkEffects via EffectHandlers.DqkRunUnit | small change | save type 1 | B |
-| 0x4ED28 | 83 | PoD tpov_007c:17f2 | effect 66 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4ED7B | 72 | PoD tpov_007c:1841 | effect 67 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x53EA6 | 210 | PoD tpov_007c:18ad | effect 68 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Intelligence and Wisdom 3; loses the spell being cast; clears the slots marked with bit 0x80 | B |
-| 0x4EDC3 | 56 | PoD tpov_007c:19aa | effect 69 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4EDFB | 315 | PoD tpov_007c:1a05 | effect 70 | DqkEffects via EffectHandlers.DqkRunUnit | small change | gaze within 1 square: element 0x10, save, not with effect 0x7E: "stares blankly" effect 0x23 for 1d10 + 2 | B |
-| 0x4EF36 | 26 | PoD tpov_007c:1b4e | effect 71 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4EF50 | 5 | PoD tpov_007c:1b7a | effect 72 | PodEffects.Handler via EffectHandlers.PodRun | same | empty in both | B |
-| 0x4EF55 | 27 | PoD tpov_007c:1b81 | effect 73 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4EF70 | 19 | PoD tpov_007c:1ba0 | effect 74 | DqkEffects via EffectHandlers.DqkRunUnit | changed | not removed: attack rate x 2 (Pools: nothing) | B |
-| 0x53F78 | 87 | PoD tpov_007c:1bba | effect 75 | DqkEffects via EffectHandlers.DqkRunUnit | small change | against flag 1 of record 0xC8: damage 6d6 + damage bonus, attack roll + 1 | B |
-| 0x4EF83 | 19 | PoD tpov_007c:1c1f | effect 76 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x53FCF | 284 | PoD tpov_007c:1c42 | effect 77 | DqkEffects via EffectHandlers.DqkRunUnit | same | berserk; picks the target from the near list | B |
-| 0x4EF96 | 15 | PoD tpov_007c:1da3 | effect 78 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4EFA5 | 188 | PoD tpov_007c:1db6 | effect 79 | DqkEffects via EffectHandlers.DqkRunUnit | small change | magic fire heals to the maximum, electricity slows (0x2A, 3 minutes); then everything is stopped | B |
-| 0x4F061 | 67 | PoD tpov_007c:1ec3 | effect 80 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4F0A4 | 67 | PoD tpov_007c:1f06 | effect 81 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4F0E7 | 67 | PoD tpov_007c:1f52 | effect 82 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x54A51 | 868 | PoD tpov_00bb:6874 | effect 83 | DqkEffects via EffectHandlers.DqkRunUnit | same | breath: fire, length 9, width 3, 24d10 + 12, save half; 3 a fight; any target of the breather's own side cancels it | B |
-| 0x54A51 | 868 | PoD tpov_00bb:6874 | effect 84 | DqkEffects via EffectHandlers.DqkRunUnit | same | breath: fire, 9, 3 | B |
-| 0x54A51 | 868 | PoD tpov_00bb:6874 | effect 85 | DqkEffects via EffectHandlers.DqkRunUnit | same | breath: cold, 7, 3 | B |
-| 0x4F12A | 27 | PoD tpov_007c:1fa3 | effect 86 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x52DBF | 5 | PoD tpov_007c:328d | effect 87 | PodEffects.Handler via EffectHandlers.PodRun | same | no handler: a flag other rules test | B |
-| 0x4F145 | 62 | PoD tpov_007c:1fbe | effect 88 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4F183 | 65 | PoD tpov_007c:2003 | effect 89 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x5466F | 492 | PoD tpov_00bb:652d | effect 90 | DqkEffects via EffectHandlers.DqkRunUnit | same | poison breath: damage = maximum hit points, save half; 3 a fight | B |
-| 0x5485B | 299 | PoD tpov_00bb:6728 | effect 91 | PodEffects.Handler via EffectHandlers.PodRun | same | lightning, length 9, bounces; damage = maximum hit points; 3 a fight | B |
-| 0x4F1C4 | 19 | PoD tpov_007c:2054 | effect 92 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4F1D7 | 14 | PoD tpov_007c:206a | effect 93 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4F1E5 | 104 | PoD tpov_007c:2078 | effect 94 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4F26F | 45 | PoD tpov_007c:2100 | effect 95 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x54A51 | 868 | PoD tpov_00bb:6874 | effect 96 | DqkEffects via EffectHandlers.DqkRunUnit | same | breath: acid, 6, 1 | B |
-| 0x4F29C | 94 | PoD tpov_007c:212c | effect 97 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4F31C | 26 | PoD tpov_007c:21ad | effect 98 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4F336 | 43 | PoD tpov_007c:21cc | effect 99 | PodEffects.Handler via EffectHandlers.PodRun | same | 1 in 4: 8 attacks half-steps, else 4 | B |
-| 0x4F361 | 188 | PoD tpov_007c:2209 | effect 100 | DqkEffects via EffectHandlers.DqkRunUnit | small change | enemies below level 7 without 0x78 and 0x5C get 0x78, no save | B |
-| 0x540EB | 37 | PoD tpov_007c:2827 | effect 101 | DqkEffects via EffectHandlers.DqkRunUnit | same | the level drain 0x4F66D, 1 level | B |
-| 0x54110 | 37 | PoD tpov_007c:284f | effect 102 | DqkEffects via EffectHandlers.DqkRunUnit | same | the level drain 0x4F66D, 2 levels | B |
-| 0x4F925 | 13 | PoD tpov_007c:2877 | effect 103 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x54135 | 99 | PoD tpov_007c:2885 | effect 104 | DqkEffects via EffectHandlers.DqkRunUnit | small change | damage 4d6 (element 9), save type 4 for half | B |
-| 0x4F932 | 87 | PoD tpov_007c:28ea | effect 105 | DqkEffects via EffectHandlers.DqkRunUnit | small change | only within 1 square; ranger level (class 4) | B |
-| 0x4F989 | 18 | PoD tpov_007c:295c | effect 106 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x54198 | 241 | PoD tpov_007c:297a | effect 107 | DqkEffects via EffectHandlers.DqkRunUnit | same | berserk (the second one) | B |
-| 0x54289 | 99 | PoD tpov_007c:2a92 | effect 108 | DqkEffects via EffectHandlers.DqkRunUnit | small change | damage 2d6 (element 9), save type 4 for half | B |
-| 0x52DBF | 5 | PoD tpov_007c:328d | effect 109 | PodEffects.Handler via EffectHandlers.PodRun | same | no handler: a flag other rules test | B |
-| 0x4F99B | 46 | PoD tpov_007c:2af7 | effect 110 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x542EC | 56 | PoD tpov_007c:2b2a | effect 111 | PodEffects.Handler via EffectHandlers.PodRun; nothing outside a fight (DqkNeedCombat) | same |  | B |
-| 0x4F9C9 | 156 | PoD tpov_007c:2b79 | effect 112 | DqkEffects via EffectHandlers.DqkRunUnit | small change | attacker within 1 square; the attacker takes twice the damage as element 8 under spell 0x55; the cells are put back | B |
-| 0x4FA65 | 61 | PoD tpov_007c:2c10 | effect 113 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4FAA2 | 484 | PoD tpov_007c:2c72 | effect 114 | DqkEffects via EffectHandlers.DqkRunUnit | small change | gaze, save; failed and no 0x7E: 0x34 "paralyzed" for 10 | B |
-| 0x54324 | 76 | PoD tpov_007c:2e7e | effect 115 | PodEffects.Handler via EffectHandlers.PodRun; nothing outside a fight (DqkNeedCombat) | same |  | B |
-| 0x4FC86 | 547 | PoD tpov_007c:2ee2 | effect 116 | DqkEffects via EffectHandlers.DqkRunUnit | same | the six damage kinds: 1d10, 2d4, 1d8, 1d8, 1d4, 1d6, each + Strength bonus + 4 | B |
-| 0x29D31 | 787 | PoD tpov_00a1:4c33 | effect 117 | PodEffects.Handler via EffectHandlers.PodRun | small change | the beholder's rays: same order by distance (2, 3, 4, 5 squares), then spells 0x54, 0x37, 0x15 once each | B |
-| 0x4FEB5 | 20 | PoD tpov_007c:30df | effect 118 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4FEC9 | 114 | PoD tpov_007c:30fe | effect 119 | DqkEffects via EffectHandlers.DqkRunUnit | changed | tests element 1 (fire), Pools element 0 (a weapon): a ward of param x 12 points | B |
-| 0x4FF3B | 30 | PoD tpov_007c:319d | effect 120 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x54289 | 99 | PoD tpov_007c:31bc | effect 121 | DqkEffects via EffectHandlers.DqkRunUnit | same | same routine as 108 | B |
-| 0x4FF59 | 20 | PoD tpov_007c:3221 | effect 122 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4FF6D | 45 | PoD tpov_007c:3240 | effect 123 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x54986 | 203 | PoD tpov_00bb:6b64 | effect 124 | PodEffects.Handler via EffectHandlers.PodRun | same | gaze: Charm Person (spell 10) on the picked target | B |
-| 0x4FF9A | 13 | PoD tpov_007c:326a | effect 125 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x4FFA7 | 17 | PoD tpov_007c:3278 | effect 126 | PodEffects.Handler via EffectHandlers.PodRun | same |  | B |
-| 0x52DC4 | 126 | PoD tpov_007c:3294 | effect 127 | DqkEffects via EffectHandlers.DqkRunUnit | small change | the item's effect byte is at item + 0x37; effect 0x96 is added without the "run on removal" mark | B |
-| 0x54370 | 104 | DKoK tpov_0068:0124 | effect 129 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 2. save category 1; failed: effect 0x82 (130) for 3 | B |
-| 0x4FFB8 | 18 | DKoK tpov_0068:00e7 | effect 130 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 6. the carrier's actions end | B |
-| 0x543D8 | 223 | DKoK tpov_0068:0239 | effect 131 | DqkEffects via EffectHandlers.DqkRunUnit | changed | Death Knights' effect 7. the bow and blade of its carrier: within 1 square 1d6 + plus + 2 + Strength bonus, else 1d4 + plus + 1; the attack value is record 0x87 + the bonus | B |
-| 0x4FFCA | 24 | DKoK tpov_0068:0ed3 | effect 132 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 41. other kinds of missile always miss | B |
-| 0x4FFE2 | 194 | DKoK tpov_0068:186e | effect 133 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 70. fire aura: everybody of Near(1) from the second entry of the list on, both sides, 1d6 fire, no save | B |
-| 0x500A4 | 20 | DKoK tpov_0068:1c64 | effect 134 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 75. | B |
-| 0x500B8 | 87 | DKoK tpov_0068:1c7e | effect 135 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 76. as Death Knights' | B |
-| 0x5010F | 274 | DKoK tpov_0068:25bb | effect 136 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 107. berserk | B |
-| 0x50221 | 272 | DKoK tpov_0068:1e47 | effect 137 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 79. enemies within 1 square: save type 4, not with 0x76: gets 0x94 (148). **The effect is added to the carrier, not to the victim** (0x50221): original bug, see original-bugs.md | B |
-| 0x50331 | 13 | DKoK tpov_0068:1f6b | effect 138 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 80. | B |
-| 0x5033E | 21 | DKoK tpov_0068:1ff2 | effect 139 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 86. poison, save - 2, through 0x53D69 | B |
-| 0x50353 | 5 | DKoK tpov_0068:28df | effect 140 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 38. empty | B |
-| 0x50358 | 21 | DKoK tpov_0068:2261 | effect 141 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 96. | B |
-| 0x5036D | 13 | DKoK tpov_0068:2276 | effect 142 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 97. | B |
-| 0x5037A | 33 | DKoK tpov_0068:229b | effect 143 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 99. spares from saves of category 0 (poison), and from the stinking cloud on the ground | B |
-| 0x544B7 | 47 | DKoK tpov_0068:282d | effect 145 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 115. | B |
-| 0x52DBF | 5 | none | effect 146 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | B |
-| 0x544E6 | 144 | DKoK tpov_0068:286b | effect 147 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 117. flag 0x20 of record 0xC7: x 2; else undead (word 0x5C not 0), or one in two of a carrier of 0xC6 (198): status 8 | B |
-| 0x5039B | 10 | DKoK tpov_0068:28d3 | effect 148 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 118. | B |
-| 0x503A5 | 136 | none | effect 149 | DqkEffects via EffectHandlers.DqkRunUnit | new | under water: no weapon or effect 150: nothing; a weapon with range: damage 0; a piercing or bashing one: the lower of the damage and the damage bonus + 1; slashing unchanged | B |
-| 0x52DBF | 5 | none | effect 150 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | B |
+| 0x4DFC2 | 20 | PoD tpov_007c:0128 | effect 1 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4DFD6 | 34 | PoD tpov_007c:013e | effect 2 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x537B9 | 108 | PoD tpov_007c:017a | effect 3 | PodEffects.Handler via EffectHandlers.PodRun; nothing outside a fight (DqkNeedCombat) | same |  | W |
+| 0x4DFF8 | 28 | PoD tpov_007c:020f | effect 4 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x52DBF | 5 | PoD tpov_007c:328d | effect 5 | PodEffects.Handler via EffectHandlers.PodRun | same | no handler: a flag other rules test | W |
+| 0x4E014 | 20 | PoD tpov_007c:0230 | effect 6 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x53825 | 5 | PoD tpov_007c:0244 | effect 7 | EffectHandlers.DqkHandler (DqkEmptied: does nothing) | changed | empty: Pools' attack roll + 1 against a flag 4 creature is gone | W |
+| 0x4E028 | 46 | PoD tpov_007c:027e | effect 8 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4E056 | 46 | PoD tpov_007c:02b9 | effect 9 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4E084 | 36 | PoD tpov_007c:02f4 | effect 10 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x5382A | 178 | PoD tpov_007c:031b | effect 11 | DqkEffects via EffectHandlers.DqkRunUnit | small change | sets morale 100; on "add" only when the param's bit 0x20 is clear; a creature with no combat record is skipped | W |
+| 0x4E0A8 | 5 | PoD tpov_007c:03ff | effect 12 | PodEffects.Handler via EffectHandlers.PodRun | same | empty in both | W |
+| 0x4E0AD | 27 | PoD tpov_007c:0406 | effect 13 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4E0C8 | 5 | PoD tpov_007c:0424 | effect 14 | PodEffects.Handler via EffectHandlers.PodRun | same | empty in both | W |
+| 0x4E0CD | 119 | PoD tpov_007c:042b | effect 15 | DqkEffects via EffectHandlers.DqkRunUnit | small change | adds effect 26 for 10 where Pools re-adds 15, and takes 1 hit point above 1 when it is given and when it ends | W |
+| 0x4E144 | 5 | PoD tpov_007c:04b3 | effect 16 | PodEffects.Handler via EffectHandlers.PodRun | same | empty in both | W |
+| 0x4E149 | 45 | PoD tpov_007c:04ba | effect 17 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4E176 | 45 | PoD tpov_007c:04f1 | effect 18 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x52DBF | 5 | PoD tpov_007c:328d | effect 19 | PodEffects.Handler via EffectHandlers.PodRun | same | no handler: a flag other rules test | W |
+| 0x4E1A3 | 36 | PoD tpov_007c:051b | effect 20 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x538DC | 155 | PoD tpov_007c:0542 | effect 21 | DqkEffects via EffectHandlers.DqkRunUnit | small change | a spell being cast is lost through 0x0AF26; text "is silenced" only when the combat byte + 2 was set | W |
+| 0x4E1C7 | 96 | PoD tpov_007c:060d | effect 22 | DqkEffects via EffectHandlers.DqkRunUnit | small change | says "dies from poison" and adds Pools' lock round the removal of effect 15 | W |
+| 0x4E227 | 435 | PoD tpov_007c:068b | effect 23 | DqkEffects via EffectHandlers.DqkRunUnit | small change | item type 6, name word 0x79, effect 0x17; not added above 15 items (record 0xC9) | W |
+| 0x52DBF | 5 | PoD tpov_007c:328d | effect 24 | PodEffects.Handler via EffectHandlers.PodRun | same | no handler: a flag other rules test | W |
+| 0x4E3DA | 54 | PoD tpov_007c:0886 | effect 25 | DqkEffects via EffectHandlers.DqkRunUnit | small change | also sets DS:AE66 (the target can't be picked) unless the current creature has 24 | W |
+| 0x53977 | 52 | PoD tpov_007c:08b6 | effect 26 | PodEffects.Handler via EffectHandlers.PodRun; nothing outside a fight (DqkNeedCombat) | same |  | W |
+| 0x4DF9D | 18 | PoD tpov_007c:00f5 | effect 27 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4E410 | 212 | PoD tpov_007c:0903 | effect 28 | DqkEffects via EffectHandlers.DqkRunUnit | small change | only in a fight and only for a single target or a spell without an area (spell row + 0x13); Pools tests the effect lock instead | W |
+| 0x4E4E4 | 30 | PoD tpov_007c:09e5 | effect 29 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x539AB | 145 | PoD tpov_007c:0a11 | effect 30 | DqkEffects via EffectHandlers.DqkRunUnit | small change | a creature with no combat record is skipped | W |
+| 0x4DF9D | 18 | none | effect 31 | PodEffects.Handler via EffectHandlers.PodRun | same | the routine of effect 27 | W |
+| 0x53A3C | 179 | PoD tpov_007c:0aea | effect 32 | DqkEffects via EffectHandlers.DqkRunUnit | small change | the save is type 4 and rolled either way; tests record 0xC7 bit 1; ends effects 4 and 0x20 | W |
+| 0x4E502 | 36 | PoD tpov_007c:0bb2 | effect 33 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4E526 | 61 | PoD tpov_007c:0be1 | effect 34 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x53AEF | 389 | PoD tpov_007c:0c4a | effect 35 | DqkEffects via EffectHandlers.DqkRunUnit | small change | a creature with no combat record is skipped; the bands 1-10, 11-60, 61-80, 81-100 and the closing save (type 4, -2) are Pools' | W |
+| 0x4E563 | 21 | PoD tpov_007c:0e16 | effect 36 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x53D3C | 45 | PoD tpov_007c:0e2d | effect 37 | DqkEffects via EffectHandlers.DqkRunUnit | small change | a creature with no combat record is skipped; attack roll 0xFF | W |
+| 0x4E0A8 | 5 | PoD tpov_007c:03ff | effect 38 | PodEffects.Handler via EffectHandlers.PodRun | same | empty in both | W |
+| 0x4E578 | 83 | PoD tpov_007c:0e5b | effect 39 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4E5CB | 51 | PoD tpov_007c:0ed5 | effect 40 | DqkEffects via EffectHandlers.DqkRunUnit | same | stops a spell of a level below 8 | W |
+| 0x4E6C2 | 69 | PoD tpov_007c:0fee | effect 41 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4E707 | 67 | PoD tpov_007c:1030 | effect 42 | DqkEffects via EffectHandlers.DqkRunUnit | small change | does nothing while effect 0x96 (150) is on | W |
+| 0x4E74A | 102 | PoD tpov_007c:105c | effect 43 | DqkEffects via EffectHandlers.DqkRunUnit | changed | Pools counts down a charge; here Strength (record 0x79) falls by 1 an hour, below 4 effect 0x1F; it adds itself again | W |
+| 0x4E7B0 | 146 | PoD tpov_007c:10f1 | effect 44 | DqkEffects via EffectHandlers.DqkRunUnit | small change | 1 damage every 10 minutes; at 1 hit point effect 0x1F | W |
+| 0x4E028 | 46 | PoD tpov_007c:027e | effect 45 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4E056 | 46 | PoD tpov_007c:02b9 | effect 46 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4E842 | 28 | PoD tpov_007c:119e | effect 47 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4E85E | 5 | PoD tpov_007c:11c1 | effect 48 | EffectHandlers.DqkHandler (DqkEmptied: does nothing) | changed | empty: Pools' attack roll - 4 is gone | W |
+| 0x4E863 | 79 | PoD tpov_007c:11e4 | effect 49 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4E8B2 | 92 | PoD tpov_007c:1237 | effect 50 | DqkEffects via EffectHandlers.DqkRunUnit | changed | cold with the save made (DS:B182) does nothing at all, else half and save + 2; fire not saved x 2 | W |
+| 0x4DF9D | 18 | none | effect 51 | PodEffects.Handler via EffectHandlers.PodRun | same | the routine of effect 27 | W |
+| 0x4DF9D | 18 | none | effect 52 | PodEffects.Handler via EffectHandlers.PodRun | same | the routine of effect 27 | W |
+| 0x4DF9D | 18 | none | effect 53 | PodEffects.Handler via EffectHandlers.PodRun | same | the routine of effect 27 | W |
+| 0x4E90E | 76 | PoD tpov_007c:126e | effect 54 | DqkEffects via EffectHandlers.DqkRunUnit | changed | as 50 with fire and cold exchanged | W |
+| 0x4E95A | 5 | PoD tpov_007c:12a5 | effect 55 | PodEffects.Handler via EffectHandlers.PodRun | same | empty in both | W |
+| 0x4E95F | 66 | PoD tpov_007c:12ac | effect 56 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4E9A1 | 63 | PoD tpov_007c:12f6 | effect 57 | DqkEffects via EffectHandlers.DqkRunUnit | small change | only magic damage (element 8) of a spell below level 5 | W |
+| 0x4E9E0 | 480 | PoD tpov_007c:134e | effect 58 | DqkEffects via EffectHandlers.DqkRunUnit | same | gaze "turns to stone": mirror (0x3B) and reflection (0x48) as Pools; the save category is pushed at 0x4E9E0 | W |
+| 0x4EBC0 | 5 | PoD tpov_007c:152f | effect 59 | PodEffects.Handler via EffectHandlers.PodRun | same | empty in both | W |
+| 0x4EC1C | 13 | PoD tpov_007c:15aa | effect 60 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4EC29 | 93 | PoD tpov_007c:15b8 | effect 61 | DqkEffects via EffectHandlers.DqkRunUnit | small change | 2 off per die, not below the dice count (DS:B7F4); save + 4; non-magic fire does nothing | W |
+| 0x4EC86 | 72 | PoD tpov_007c:161f | effect 62 | DqkEffects via EffectHandlers.DqkRunUnit | small change | adds itself again for 60 and heals 1, without a test of "removed" | W |
+| 0x4ECCE | 63 | PoD tpov_007c:1672 | effect 63 | DqkEffects via EffectHandlers.DqkRunUnit | small change | as 57 for its level | W |
+| 0x4ED0D | 27 | PoD tpov_007c:1760 | effect 64 | PodEffects.Handler via EffectHandlers.PodRun | same | poison, save modifier 0 | W |
+| 0x53E4F | 87 | PoD tpov_007c:178e | effect 65 | DqkEffects via EffectHandlers.DqkRunUnit | small change | save type 1 | W |
+| 0x4ED28 | 83 | PoD tpov_007c:17f2 | effect 66 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4ED7B | 72 | PoD tpov_007c:1841 | effect 67 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x53EA6 | 210 | PoD tpov_007c:18ad | effect 68 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Intelligence and Wisdom 3; loses the spell being cast; clears the slots marked with bit 0x80 | W |
+| 0x4EDC3 | 56 | PoD tpov_007c:19aa | effect 69 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4EDFB | 315 | PoD tpov_007c:1a05 | effect 70 | DqkEffects via EffectHandlers.DqkRunUnit | small change | gaze within 1 square: element 0x10, save, not with effect 0x7E: "stares blankly" effect 0x23 for 1d10 + 2 | W |
+| 0x4EF36 | 26 | PoD tpov_007c:1b4e | effect 71 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4EF50 | 5 | PoD tpov_007c:1b7a | effect 72 | PodEffects.Handler via EffectHandlers.PodRun | same | empty in both | W |
+| 0x4EF55 | 27 | PoD tpov_007c:1b81 | effect 73 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4EF70 | 19 | PoD tpov_007c:1ba0 | effect 74 | DqkEffects via EffectHandlers.DqkRunUnit | changed | not removed: attack rate x 2 (Pools: nothing) | W |
+| 0x53F78 | 87 | PoD tpov_007c:1bba | effect 75 | DqkEffects via EffectHandlers.DqkRunUnit | small change | against flag 1 of record 0xC8: damage 6d6 + damage bonus, attack roll + 1 | W |
+| 0x4EF83 | 19 | PoD tpov_007c:1c1f | effect 76 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x53FCF | 284 | PoD tpov_007c:1c42 | effect 77 | DqkEffects via EffectHandlers.DqkRunUnit | same | berserk; picks the target from the near list | W |
+| 0x4EF96 | 15 | PoD tpov_007c:1da3 | effect 78 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4EFA5 | 188 | PoD tpov_007c:1db6 | effect 79 | DqkEffects via EffectHandlers.DqkRunUnit | small change | magic fire heals to the maximum, electricity slows (0x2A, 3 minutes); then everything is stopped | W |
+| 0x4F061 | 67 | PoD tpov_007c:1ec3 | effect 80 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4F0A4 | 67 | PoD tpov_007c:1f06 | effect 81 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4F0E7 | 67 | PoD tpov_007c:1f52 | effect 82 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x54A51 | 868 | PoD tpov_00bb:6874 | effect 83 | DqkEffects via EffectHandlers.DqkRunUnit | same | breath: fire, length 9, width 3, 24d10 + 12, save half; 3 a fight; any target of the breather's own side cancels it | W |
+| 0x54A51 | 868 | PoD tpov_00bb:6874 | effect 84 | DqkEffects via EffectHandlers.DqkRunUnit | same | breath: fire, 9, 3 | W |
+| 0x54A51 | 868 | PoD tpov_00bb:6874 | effect 85 | DqkEffects via EffectHandlers.DqkRunUnit | same | breath: cold, 7, 3 | W |
+| 0x4F12A | 27 | PoD tpov_007c:1fa3 | effect 86 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x52DBF | 5 | PoD tpov_007c:328d | effect 87 | PodEffects.Handler via EffectHandlers.PodRun | same | no handler: a flag other rules test | W |
+| 0x4F145 | 62 | PoD tpov_007c:1fbe | effect 88 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4F183 | 65 | PoD tpov_007c:2003 | effect 89 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x5466F | 492 | PoD tpov_00bb:652d | effect 90 | DqkEffects via EffectHandlers.DqkRunUnit | same | poison breath: damage = maximum hit points, save half; 3 a fight | W |
+| 0x5485B | 299 | PoD tpov_00bb:6728 | effect 91 | PodEffects.Handler via EffectHandlers.PodRun | same | lightning, length 9, bounces; damage = maximum hit points; 3 a fight | W |
+| 0x4F1C4 | 19 | PoD tpov_007c:2054 | effect 92 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4F1D7 | 14 | PoD tpov_007c:206a | effect 93 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4F1E5 | 104 | PoD tpov_007c:2078 | effect 94 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4F26F | 45 | PoD tpov_007c:2100 | effect 95 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x54A51 | 868 | PoD tpov_00bb:6874 | effect 96 | DqkEffects via EffectHandlers.DqkRunUnit | same | breath: acid, 6, 1 | W |
+| 0x4F29C | 94 | PoD tpov_007c:212c | effect 97 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4F31C | 26 | PoD tpov_007c:21ad | effect 98 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4F336 | 43 | PoD tpov_007c:21cc | effect 99 | PodEffects.Handler via EffectHandlers.PodRun | same | 1 in 4: 8 attacks half-steps, else 4 | W |
+| 0x4F361 | 188 | PoD tpov_007c:2209 | effect 100 | DqkEffects via EffectHandlers.DqkRunUnit | small change | enemies below level 7 without 0x78 and 0x5C get 0x78, no save | W |
+| 0x540EB | 37 | PoD tpov_007c:2827 | effect 101 | DqkEffects via EffectHandlers.DqkRunUnit | same | the level drain 0x4F66D, 1 level | W |
+| 0x54110 | 37 | PoD tpov_007c:284f | effect 102 | DqkEffects via EffectHandlers.DqkRunUnit | same | the level drain 0x4F66D, 2 levels | W |
+| 0x4F925 | 13 | PoD tpov_007c:2877 | effect 103 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x54135 | 99 | PoD tpov_007c:2885 | effect 104 | DqkEffects via EffectHandlers.DqkRunUnit | small change | damage 4d6 (element 9), save type 4 for half | W |
+| 0x4F932 | 87 | PoD tpov_007c:28ea | effect 105 | DqkEffects via EffectHandlers.DqkRunUnit | small change | only within 1 square; ranger level (class 4) | W |
+| 0x4F989 | 18 | PoD tpov_007c:295c | effect 106 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x54198 | 241 | PoD tpov_007c:297a | effect 107 | DqkEffects via EffectHandlers.DqkRunUnit | same | berserk (the second one) | W |
+| 0x54289 | 99 | PoD tpov_007c:2a92 | effect 108 | DqkEffects via EffectHandlers.DqkRunUnit | small change | damage 2d6 (element 9), save type 4 for half | W |
+| 0x52DBF | 5 | PoD tpov_007c:328d | effect 109 | PodEffects.Handler via EffectHandlers.PodRun | same | no handler: a flag other rules test | W |
+| 0x4F99B | 46 | PoD tpov_007c:2af7 | effect 110 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x542EC | 56 | PoD tpov_007c:2b2a | effect 111 | PodEffects.Handler via EffectHandlers.PodRun; nothing outside a fight (DqkNeedCombat) | same |  | W |
+| 0x4F9C9 | 156 | PoD tpov_007c:2b79 | effect 112 | DqkEffects via EffectHandlers.DqkRunUnit | small change | attacker within 1 square; the attacker takes twice the damage as element 8 under spell 0x55; the cells are put back | W |
+| 0x4FA65 | 61 | PoD tpov_007c:2c10 | effect 113 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4FAA2 | 484 | PoD tpov_007c:2c72 | effect 114 | DqkEffects via EffectHandlers.DqkRunUnit | small change | gaze, save; failed and no 0x7E: 0x34 "paralyzed" for 10 | W |
+| 0x54324 | 76 | PoD tpov_007c:2e7e | effect 115 | PodEffects.Handler via EffectHandlers.PodRun; nothing outside a fight (DqkNeedCombat) | same |  | W |
+| 0x4FC86 | 547 | PoD tpov_007c:2ee2 | effect 116 | DqkEffects via EffectHandlers.DqkRunUnit | same | the six damage kinds: 1d10, 2d4, 1d8, 1d8, 1d4, 1d6, each + Strength bonus + 4 | W |
+| 0x29D31 | 787 | PoD tpov_00a1:4c33 | effect 117 | PodEffects.Handler via EffectHandlers.PodRun | small change | the beholder's rays: same order by distance (2, 3, 4, 5 squares), then spells 0x54, 0x37, 0x15 once each | W |
+| 0x4FEB5 | 20 | PoD tpov_007c:30df | effect 118 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4FEC9 | 114 | PoD tpov_007c:30fe | effect 119 | DqkEffects via EffectHandlers.DqkRunUnit | changed | tests element 1 (fire), Pools element 0 (a weapon): a ward of param x 12 points | W |
+| 0x4FF3B | 30 | PoD tpov_007c:319d | effect 120 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x54289 | 99 | PoD tpov_007c:31bc | effect 121 | DqkEffects via EffectHandlers.DqkRunUnit | same | same routine as 108 | W |
+| 0x4FF59 | 20 | PoD tpov_007c:3221 | effect 122 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4FF6D | 45 | PoD tpov_007c:3240 | effect 123 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x54986 | 203 | PoD tpov_00bb:6b64 | effect 124 | PodEffects.Handler via EffectHandlers.PodRun | same | gaze: Charm Person (spell 10) on the picked target | W |
+| 0x4FF9A | 13 | PoD tpov_007c:326a | effect 125 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x4FFA7 | 17 | PoD tpov_007c:3278 | effect 126 | PodEffects.Handler via EffectHandlers.PodRun | same |  | W |
+| 0x52DC4 | 126 | PoD tpov_007c:3294 | effect 127 | DqkEffects via EffectHandlers.DqkRunUnit | small change | the item's effect byte is at item + 0x37; effect 0x96 is added without the "run on removal" mark | W |
+| 0x54370 | 104 | DKoK tpov_0068:0124 | effect 129 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 2. save category 1; failed: effect 0x82 (130) for 3 | W |
+| 0x4FFB8 | 18 | DKoK tpov_0068:00e7 | effect 130 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 6. the carrier's actions end | W |
+| 0x543D8 | 223 | DKoK tpov_0068:0239 | effect 131 | DqkEffects via EffectHandlers.DqkRunUnit | changed | Death Knights' effect 7. the bow and blade of its carrier: within 1 square 1d6 + plus + 2 + Strength bonus, else 1d4 + plus + 1; the attack value is record 0x87 + the bonus | W |
+| 0x4FFCA | 24 | DKoK tpov_0068:0ed3 | effect 132 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 41. other kinds of missile always miss | W |
+| 0x4FFE2 | 194 | DKoK tpov_0068:186e | effect 133 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 70. fire aura: everybody of Near(1) from the second entry of the list on, both sides, 1d6 fire, no save | W |
+| 0x500A4 | 20 | DKoK tpov_0068:1c64 | effect 134 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 75. | W |
+| 0x500B8 | 87 | DKoK tpov_0068:1c7e | effect 135 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 76. as Death Knights' | W |
+| 0x5010F | 274 | DKoK tpov_0068:25bb | effect 136 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 107. berserk | W |
+| 0x50221 | 272 | DKoK tpov_0068:1e47 | effect 137 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 79. enemies within 1 square: save type 4, not with 0x76: gets 0x94 (148). **The effect is added to the carrier, not to the victim** (0x50221): original bug, see original-bugs.md | W |
+| 0x50331 | 13 | DKoK tpov_0068:1f6b | effect 138 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 80. | W |
+| 0x5033E | 21 | DKoK tpov_0068:1ff2 | effect 139 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 86. poison, save - 2, through 0x53D69 | W |
+| 0x50353 | 5 | DKoK tpov_0068:28df | effect 140 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 38. empty | W |
+| 0x50358 | 21 | DKoK tpov_0068:2261 | effect 141 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 96. | W |
+| 0x5036D | 13 | DKoK tpov_0068:2276 | effect 142 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 97. | W |
+| 0x5037A | 33 | DKoK tpov_0068:229b | effect 143 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 99. spares from saves of category 0 (poison), and from the stinking cloud on the ground | W |
+| 0x544B7 | 47 | DKoK tpov_0068:282d | effect 145 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 115. | W |
+| 0x52DBF | 5 | none | effect 146 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | W |
+| 0x544E6 | 144 | DKoK tpov_0068:286b | effect 147 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 117. flag 0x20 of record 0xC7: x 2; else undead (word 0x5C not 0), or one in two of a carrier of 0xC6 (198): status 8 | W |
+| 0x5039B | 10 | DKoK tpov_0068:28d3 | effect 148 | DqkEffects via EffectHandlers.DqkRunUnit | same | Death Knights' effect 118. | W |
+| 0x503A5 | 136 | none | effect 149 | DqkEffects via EffectHandlers.DqkRunUnit | new | under water: no weapon or effect 150: nothing; a weapon with range: damage 0; a piercing or bashing one: the lower of the damage and the damage bonus + 1; slashing unchanged | W |
+| 0x52DBF | 5 | none | effect 150 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | W |
 | 0x5042D | 736 | none | effect 151 | DqkEffects.AurakTurn | new | the aurak's breath and bolts; **no class runs it** (class 14 lists 152 in its place), so it never happens | W |
-| 0x5070D | 204 | none | effect 152 | DqkEffects via EffectHandlers.DqkRunUnit | new | on death: stands again with full strength ("goes mad"), gets 160, 161, 162 and 163 (6), loses its spells | B |
-| 0x507D9 | 469 | none | effect 153 | DqkEffects via EffectHandlers.DqkRunUnit | new | statue: killed by a weapon from within 1 square and 1d20 at least the attacker's Dexterity - 3: the weapon is stuck (pool DS:B415) until the fight ends; not a cursed one, not the Spiritual Hammer | B |
-| 0x509AE | 96 | none | effect 154 | DqkEffects via EffectHandlers.DqkRunUnit | new | on death on the list DS:C282, status 10; the blast 0x097A8: 1d6 to everybody within 1 square, no save | B |
-| 0x4FFCA | 24 | DKoK tpov_0068:0ed3 | effect 155 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 41. the handler of 132 | B |
-| 0x50BC8 | 283 | none | effect 156 | DqkEffects via EffectHandlers.DqkRunUnit | new | on death: its own square always, each of the 8 round it 1 in 2, plain floor only: acid for 1d6 | B |
-| 0x50CE3 | 13 | none | effect 158 | DqkEffects via EffectHandlers.DqkRunUnit | new | stops effect 0x34 | B |
-| 0x52DBF | 5 | none | effect 159 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | B |
-| 0x50CF0 | 257 | none | effect 160 | DqkEffects via EffectHandlers.DqkRunUnit | new | on the second death: stands with 20 hit points; adds 165, 210, 166 (3, no mark), 167; removes 160, 151, 161, 162, 163, whose end adds 165, 166 (3, with mark), 213 | B |
-| 0x50DF1 | 328 | none | effect 161 | DqkEffects via EffectHandlers.DqkRunUnit | new | each turn everyone within 1 square of the side against the carrier: 1d6 fire, no save | B |
-| 0x50F39 | 25 | none | effect 162 | DqkEffects via EffectHandlers.DqkRunUnit | new | attack roll + 2 and both AC + 2 at every roll: they pile up until the next recount | B |
-| 0x50F52 | 170 | none | effect 163 | DqkEffects via EffectHandlers.DqkRunUnit | new | when it ends: adds 165, 166 (3, with mark), 213; removes 151, 160, 161, 162 | B |
-| 0x52DBF | 5 | none | effect 164 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | B |
-| 0x50FFC | 19 | none | effect 165 | DqkEffects via EffectHandlers.DqkRunUnit | new | no damage at all | B |
-| 0x5100F | 706 | none | effect 166 | DqkEffects via EffectHandlers.DqkRunUnit | new | when it ends: explodes: everybody within the list takes dice damage (more with 0xBF, the dice at 0x5100F), a failed save without 152, 160, 166: stunned 0x35 | B |
-| 0x512D1 | 393 | none | effect 167 | DqkEffects via EffectHandlers.DqkRunUnit | new | the first enemy in reach is zapped (dice at 0x512D1, more with 0xBF); its turn ends | B |
-| 0x5145A | 30 | none | effect 168 | DqkEffects via EffectHandlers.DqkRunUnit | new | magic fire: + 1 per die | B |
-| 0x51478 | 56 | none | effect 169 | DqkEffects via EffectHandlers.DqkRunUnit | new | half damage from weapons with a plus | B |
-| 0x514B0 | 187 | none | effect 170 | DqkEffects via EffectHandlers.DqkRunUnit | new | mummy rot: the victim without 0x32 and 0xD7: effect 0xD7 for 0x3840 minutes and 0xAC with 1d6 in the high bits | B |
-| 0x5156B | 207 | none | effect 171 | DqkEffects via EffectHandlers.DqkRunUnit | new | each creature of the side against the carrier: save or 0x34 for 1d4; see dqk-effects.md | B |
-| 0x5163A | 152 | none | effect 172 | DqkEffects via EffectHandlers.DqkRunUnit | new | Charisma falls by 2, not below 3; the counter in the param's high bits: at the end status 8 | B |
-| 0x516D2 | 42 | none | effect 173 | DqkEffects via EffectHandlers.DqkRunUnit | new | electricity: no damage, heals 8. **The 1d8 is rolled and thrown away** (0x516D2): original bug | B |
-| 0x516FC | 88 | none | effect 174 | DqkEffects via EffectHandlers.DqkRunUnit | new | fire or cold: half; saved and the spell has "save negates or half": none | B |
-| 0x51754 | 17 | none | effect 175 | DqkEffects via EffectHandlers.DqkRunUnit | new | half damage | B |
-| 0x51765 | 330 | none | effect 176 | DqkEffects via EffectHandlers.DqkRunUnit | new | on the second hit of a round: engulfs: 178 and 177 (2d4) on the victim, 179 on itself; not with 0x96 | B |
-| 0x518AF | 46 | none | effect 177 | DqkEffects via EffectHandlers.DqkRunUnit | new | a counter; at 0 "suffocates", status 6 | B |
-| 0x54576 | 39 | none | effect 178 | DqkEffects via EffectHandlers.DqkRunUnit | new | held: its movement is 0 | B |
-| 0x518DD | 349 | none | effect 179 | DqkEffects via EffectHandlers.DqkRunUnit | new | while both stand: 2 attacks of 2d8 + the bonus on the held one, the turn ends; else lets go; see dqk-effects.md | B |
-| 0x54A51 | 868 | none | effect 180 | DqkEffects via EffectHandlers.DqkRunUnit | same | the routine of effect 83 | B |
-| 0x51A3A | 48 | none | effect 181 | DqkEffects via EffectHandlers.DqkRunUnit | new | regenerates 1 hit point; can stand up again (0x092E7, 0x0B45A) | B |
-| 0x51A6A | 412 | none | effect 182 | DqkEffects via EffectHandlers.DqkRunUnit | new | on death, not with 194: Near(2), both sides, without 183: 6d6, save half; the carrier status 6; then the waiting death blasts | B |
-| 0x52DBF | 5 | none | effect 183 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | B |
-| 0x51C06 | 159 | none | effect 184 | DqkEffects via EffectHandlers.DqkRunUnit | new | after any hit: the other without 76 gets 185 for 0x5A0, no save; the carrier gets 194 and dies (status 6) | B |
-| 0x51CA5 | 33 | none | effect 185 | DqkEffects via EffectHandlers.DqkRunUnit | new | when it ends: dies from disease | B |
-| 0x51CC6 | 290 | none | effect 186 | DqkEffects via EffectHandlers.DqkRunUnit | new | every readied item worn on the body: plus - 1, at the floor (0; - 1 for types 0x23, 0x24, 0x26) it is gone; with at least one such item the damage is 0 | B |
-| 0x51DE8 | 495 | none | effect 187 | DqkEffects via EffectHandlers.DqkRunUnit | new | damage not 0 and divisible by 3, and 153's test: the attacker loses the weapon; the damage counts | B |
-| 0x51FD7 | 96 | none | effect 188 | DqkEffects via EffectHandlers.DqkRunUnit | new | as 154 with the list DS:AD70: blast 0x0993F, ice storm within 2 squares | B |
-| 0x52037 | 96 | none | effect 189 | DqkEffects via EffectHandlers.DqkRunUnit | new | as 154 with the list DS:ADC4: blast 0x09A8B, casts meteor swarm | B |
-| 0x52DBF | 5 | none | effect 190 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | B |
-| 0x52DBF | 5 | none | effect 191 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | B |
-| 0x52097 | 28 | none | effect 192 | DqkEffects via EffectHandlers.DqkRunUnit | new | cold: damage + 20% | B |
-| 0x520B3 | 56 | none | effect 193 | DqkEffects via EffectHandlers.DqkRunUnit | new | no blow with or without a weapon hurts it (the plus is compared with 255, unsigned); spells do | B |
-| 0x52DBF | 5 | none | effect 194 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | B |
-| 0x527D9 | 121 | none | effect 195 | DqkEffects via EffectHandlers.DqkRunUnit | new | the carrier gets 203 (duration 255, param 4) if it has none | B |
-| 0x522EC | 314 | none | effect 196 | DqkEffects via EffectHandlers.DqkRunUnit | new | green fire: 1d8 fire a round (10 minutes outside a fight), no save; at 0 hit points status 6; healed to the maximum it goes out; waits during a night's rest | B |
-| 0x52426 | 76 | none | effect 197 | DqkEffects via EffectHandlers.DqkRunUnit | new | within 1 square only a weapon with a plus hurts | B |
-| 0x52472 | 590 | none | effect 198 | DqkEffects via EffectHandlers.DqkRunUnit | new | a ray 13 long, 1 wide, once in 6 rounds: 4d4, the save halves nothing; at 0 hit points status 8 | B |
-| 0x526C0 | 67 | none | effect 199 | DqkEffects via EffectHandlers.DqkRunUnit | new | save type 4 at - 4; failed: 3d6 is rolled and dropped (original bug), then poison 0x4DE90 with modifier 0: a second save or effect 52 for 10 | B |
-| 0x5459D | 55 | none | effect 200 | DqkEffects via EffectHandlers.DqkRunUnit | new | against flag 0x80 of record 0xC8: damage = the carrier's hit points (a Dragonlance) | B |
-| 0x52703 | 214 | none | effect 201 | DqkEffects via EffectHandlers.DqkRunUnit | new | a failed save: green fire (196) on the victim | B |
-| 0x54A51 | 868 | none | effect 202 | DqkEffects via EffectHandlers.DqkRunUnit | new | breath, 1 in 2 each: paralysis 5 long, 4 wide, or cold 7 long, 3 wide; both end in save type 3 or effect 52 for 10: the cold one does no damage (original bug `[?]`) | B |
-| 0x520EB | 513 | none | effect 203 | DqkEffects via EffectHandlers.DqkRunUnit | new | petrifying breath 6 long, 2 wide; one a charge: save or status 7 | B |
-| 0x5466F | 492 | none | effect 204 | DqkEffects via EffectHandlers.DqkRunUnit | same | the routine of effect 90 | B |
-| 0x52852 | 34 | none | effect 205 | DqkEffects via EffectHandlers.DqkRunUnit | new | fire: damage - 20%, save + 4 | B |
-| 0x52874 | 132 | none | effect 206 | DqkEffects via EffectHandlers.DqkRunUnit | new | save type 0 or 0xCF (207) for 1d4 | B |
-| 0x528F8 | 37 | none | effect 207 | DqkEffects via EffectHandlers.DqkRunUnit | new | attack roll - 1 | B |
-| 0x5291D | 351 | none | effect 208 | DqkEffects via EffectHandlers.DqkRunUnit | new | 4 in 10: constricts, as 176 | B |
-| 0x52A7C | 515 | none | effect 209 | DqkEffects via EffectHandlers.DqkRunUnit | new | a ray 3 long, 2 wide: save or effect 0x34 for 2d4; no limit | B |
-| 0x52DBF | 5 | none | effect 210 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | B |
-| 0x52C7F | 116 | none | effect 211 | DqkEffects via EffectHandlers.DqkRunUnit | new | save type 0; failed: the 1d6 is added after the damage was dealt and is lost (original bug), effect 52 for 3d6 | B |
-| 0x52CF3 | 132 | none | effect 212 | DqkEffects via EffectHandlers.DqkRunUnit | new | who hits it from within 1 square with at most 15 damage: 3d4 acid, no save | B |
-| 0x52DBF | 5 | none | effect 213 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | B |
-| 0x545D4 | 155 | none | effect 214 | DqkEffects via EffectHandlers.DqkRunUnit | new | in a fight against a dragon (flag 0x80 of record 0xC8): one with effect 84 damage + 6, any other damage becomes 3d12 + Strength bonus + 6; **a dragon's attack roll against the carrier + 3** | B |
-| 0x52D77 | 72 | none | effect 215 | DqkEffects via EffectHandlers.DqkRunUnit | new | mummy rot's clock: every ten days added again and 1 hit point back by the way mummy rot does not refuse | B |
+| 0x5070D | 204 | none | effect 152 | DqkEffects via EffectHandlers.DqkRunUnit | new | on death: stands again with full strength ("goes mad"), gets 160, 161, 162 and 163 (6), loses its spells | W |
+| 0x507D9 | 469 | none | effect 153 | DqkEffects via EffectHandlers.DqkRunUnit | new | statue: killed by a weapon from within 1 square and 1d20 at least the attacker's Dexterity - 3: the weapon is stuck (pool DS:B415) until the fight ends; not a cursed one, not the Spiritual Hammer | W |
+| 0x509AE | 96 | none | effect 154 | DqkEffects via EffectHandlers.DqkRunUnit | new | on death on the list DS:C282, status 10; the blast 0x097A8: 1d6 to everybody within 1 square, no save | W |
+| 0x4FFCA | 24 | DKoK tpov_0068:0ed3 | effect 155 | DqkEffects via EffectHandlers.DqkRunUnit | small change | Death Knights' effect 41. the handler of 132 | W |
+| 0x50BC8 | 283 | none | effect 156 | DqkEffects via EffectHandlers.DqkRunUnit | new | on death: its own square always, each of the 8 round it 1 in 2, plain floor only: acid for 1d6 | W |
+| 0x50CE3 | 13 | none | effect 158 | DqkEffects via EffectHandlers.DqkRunUnit | new | stops effect 0x34 | W |
+| 0x52DBF | 5 | none | effect 159 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | W |
+| 0x50CF0 | 257 | none | effect 160 | DqkEffects via EffectHandlers.DqkRunUnit | new | on the second death: stands with 20 hit points; adds 165, 210, 166 (3, no mark), 167; removes 160, 151, 161, 162, 163, whose end adds 165, 166 (3, with mark), 213 | W |
+| 0x50DF1 | 328 | none | effect 161 | DqkEffects via EffectHandlers.DqkRunUnit | new | each turn everyone within 1 square of the side against the carrier: 1d6 fire, no save | W |
+| 0x50F39 | 25 | none | effect 162 | DqkEffects via EffectHandlers.DqkRunUnit | new | attack roll + 2 and both AC + 2 at every roll: they pile up until the next recount | W |
+| 0x50F52 | 170 | none | effect 163 | DqkEffects via EffectHandlers.DqkRunUnit | new | when it ends: adds 165, 166 (3, with mark), 213; removes 151, 160, 161, 162 | W |
+| 0x52DBF | 5 | none | effect 164 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | W |
+| 0x50FFC | 19 | none | effect 165 | DqkEffects via EffectHandlers.DqkRunUnit | new | no damage at all | W |
+| 0x5100F | 706 | none | effect 166 | DqkEffects via EffectHandlers.DqkRunUnit | new | when it ends: explodes: everybody within the list takes dice damage (more with 0xBF, the dice at 0x5100F), a failed save without 152, 160, 166: stunned 0x35 | W |
+| 0x512D1 | 393 | none | effect 167 | DqkEffects via EffectHandlers.DqkRunUnit | new | the first enemy in reach is zapped (dice at 0x512D1, more with 0xBF); its turn ends | W |
+| 0x5145A | 30 | none | effect 168 | DqkEffects via EffectHandlers.DqkRunUnit | new | magic fire: + 1 per die | W |
+| 0x51478 | 56 | none | effect 169 | DqkEffects via EffectHandlers.DqkRunUnit | new | half damage from weapons with a plus | W |
+| 0x514B0 | 187 | none | effect 170 | DqkEffects via EffectHandlers.DqkRunUnit | new | mummy rot: the victim without 0x32 and 0xD7: effect 0xD7 for 0x3840 minutes and 0xAC with 1d6 in the high bits | W |
+| 0x5156B | 207 | none | effect 171 | DqkEffects via EffectHandlers.DqkRunUnit | new | each creature of the side against the carrier: save or 0x34 for 1d4; see dqk-effects.md | W |
+| 0x5163A | 152 | none | effect 172 | DqkEffects via EffectHandlers.DqkRunUnit | new | Charisma falls by 2, not below 3; the counter in the param's high bits: at the end status 8 | W |
+| 0x516D2 | 42 | none | effect 173 | DqkEffects via EffectHandlers.DqkRunUnit | new | electricity: no damage, heals 8. **The 1d8 is rolled and thrown away** (0x516D2): original bug | W |
+| 0x516FC | 88 | none | effect 174 | DqkEffects via EffectHandlers.DqkRunUnit | new | fire or cold: half; saved and the spell has "save negates or half": none | W |
+| 0x51754 | 17 | none | effect 175 | DqkEffects via EffectHandlers.DqkRunUnit | new | half damage | W |
+| 0x51765 | 330 | none | effect 176 | DqkEffects via EffectHandlers.DqkRunUnit | new | on the second hit of a round: engulfs: 178 and 177 (2d4) on the victim, 179 on itself; not with 0x96 | W |
+| 0x518AF | 46 | none | effect 177 | DqkEffects via EffectHandlers.DqkRunUnit | new | a counter; at 0 "suffocates", status 6 | W |
+| 0x54576 | 39 | none | effect 178 | DqkEffects via EffectHandlers.DqkRunUnit | new | held: its movement is 0 | W |
+| 0x518DD | 349 | none | effect 179 | DqkEffects via EffectHandlers.DqkRunUnit | new | while both stand: 2 attacks of 2d8 + the bonus on the held one, the turn ends; else lets go; see dqk-effects.md | W |
+| 0x54A51 | 868 | none | effect 180 | DqkEffects via EffectHandlers.DqkRunUnit | same | the routine of effect 83 | W |
+| 0x51A3A | 48 | none | effect 181 | DqkEffects via EffectHandlers.DqkRunUnit | new | regenerates 1 hit point; can stand up again (0x092E7, 0x0B45A) | W |
+| 0x51A6A | 412 | none | effect 182 | DqkEffects via EffectHandlers.DqkRunUnit | new | on death, not with 194: Near(2), both sides, without 183: 6d6, save half; the carrier status 6; then the waiting death blasts | W |
+| 0x52DBF | 5 | none | effect 183 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | W |
+| 0x51C06 | 159 | none | effect 184 | DqkEffects via EffectHandlers.DqkRunUnit | new | after any hit: the other without 76 gets 185 for 0x5A0, no save; the carrier gets 194 and dies (status 6) | W |
+| 0x51CA5 | 33 | none | effect 185 | DqkEffects via EffectHandlers.DqkRunUnit | new | when it ends: dies from disease | W |
+| 0x51CC6 | 290 | none | effect 186 | DqkEffects via EffectHandlers.DqkRunUnit | new | every readied item worn on the body: plus - 1, at the floor (0; - 1 for types 0x23, 0x24, 0x26) it is gone; with at least one such item the damage is 0 | W |
+| 0x51DE8 | 495 | none | effect 187 | DqkEffects via EffectHandlers.DqkRunUnit | new | damage not 0 and divisible by 3, and 153's test: the attacker loses the weapon; the damage counts | W |
+| 0x51FD7 | 96 | none | effect 188 | DqkEffects via EffectHandlers.DqkRunUnit | new | as 154 with the list DS:AD70: blast 0x0993F, ice storm within 2 squares | W |
+| 0x52037 | 96 | none | effect 189 | DqkEffects via EffectHandlers.DqkRunUnit | new | as 154 with the list DS:ADC4: blast 0x09A8B, casts meteor swarm | W |
+| 0x52DBF | 5 | none | effect 190 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | W |
+| 0x52DBF | 5 | none | effect 191 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | W |
+| 0x52097 | 28 | none | effect 192 | DqkEffects via EffectHandlers.DqkRunUnit | new | cold: damage + 20% | W |
+| 0x520B3 | 56 | none | effect 193 | DqkEffects via EffectHandlers.DqkRunUnit | new | no blow with or without a weapon hurts it (the plus is compared with 255, unsigned); spells do | W |
+| 0x52DBF | 5 | none | effect 194 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | W |
+| 0x527D9 | 121 | none | effect 195 | DqkEffects via EffectHandlers.DqkRunUnit | new | the carrier gets 203 (duration 255, param 4) if it has none | W |
+| 0x522EC | 314 | none | effect 196 | DqkEffects via EffectHandlers.DqkRunUnit | new | green fire: 1d8 fire a round (10 minutes outside a fight), no save; at 0 hit points status 6; healed to the maximum it goes out; waits during a night's rest | W |
+| 0x52426 | 76 | none | effect 197 | DqkEffects via EffectHandlers.DqkRunUnit | new | within 1 square only a weapon with a plus hurts | W |
+| 0x52472 | 590 | none | effect 198 | DqkEffects via EffectHandlers.DqkRunUnit | new | a ray 13 long, 1 wide, once in 6 rounds: 4d4, the save halves nothing; at 0 hit points status 8 | W |
+| 0x526C0 | 67 | none | effect 199 | DqkEffects via EffectHandlers.DqkRunUnit | new | save type 4 at - 4; failed: 3d6 is rolled and dropped (original bug), then poison 0x4DE90 with modifier 0: a second save or effect 52 for 10 | W |
+| 0x5459D | 55 | none | effect 200 | DqkEffects via EffectHandlers.DqkRunUnit | new | against flag 0x80 of record 0xC8: damage = the carrier's hit points (a Dragonlance) | W |
+| 0x52703 | 214 | none | effect 201 | DqkEffects via EffectHandlers.DqkRunUnit | new | a failed save: green fire (196) on the victim | W |
+| 0x54A51 | 868 | none | effect 202 | DqkEffects via EffectHandlers.DqkRunUnit | new | breath, 1 in 2 each: paralysis 5 long, 4 wide, or cold 7 long, 3 wide; both end in save type 3 or effect 52 for 10: the cold one does no damage (original bug `[?]`) | W |
+| 0x520EB | 513 | none | effect 203 | DqkEffects via EffectHandlers.DqkRunUnit | new | petrifying breath 6 long, 2 wide; one a charge: save or status 7 | W |
+| 0x5466F | 492 | none | effect 204 | DqkEffects via EffectHandlers.DqkRunUnit | same | the routine of effect 90 | W |
+| 0x52852 | 34 | none | effect 205 | DqkEffects via EffectHandlers.DqkRunUnit | new | fire: damage - 20%, save + 4 | W |
+| 0x52874 | 132 | none | effect 206 | DqkEffects via EffectHandlers.DqkRunUnit | new | save type 0 or 0xCF (207) for 1d4 | W |
+| 0x528F8 | 37 | none | effect 207 | DqkEffects via EffectHandlers.DqkRunUnit | new | attack roll - 1 | W |
+| 0x5291D | 351 | none | effect 208 | DqkEffects via EffectHandlers.DqkRunUnit | new | 4 in 10: constricts, as 176 | W |
+| 0x52A7C | 515 | none | effect 209 | DqkEffects via EffectHandlers.DqkRunUnit | new | a ray 3 long, 2 wide: save or effect 0x34 for 2d4; no limit | W |
+| 0x52DBF | 5 | none | effect 210 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | W |
+| 0x52C7F | 116 | none | effect 211 | DqkEffects via EffectHandlers.DqkRunUnit | new | save type 0; failed: the 1d6 is added after the damage was dealt and is lost (original bug), effect 52 for 3d6 | W |
+| 0x52CF3 | 132 | none | effect 212 | DqkEffects via EffectHandlers.DqkRunUnit | new | who hits it from within 1 square with at most 15 damage: 3d4 acid, no save | W |
+| 0x52DBF | 5 | none | effect 213 | DqkEffects via EffectHandlers.DqkRunUnit | new | no handler: a flag other rules test | W |
+| 0x545D4 | 155 | none | effect 214 | DqkEffects via EffectHandlers.DqkRunUnit | new | in a fight against a dragon (flag 0x80 of record 0xC8): one with effect 84 damage + 6, any other damage becomes 3d12 + Strength bonus + 6; **a dragon's attack roll against the carrier + 3** | W |
+| 0x52D77 | 72 | none | effect 215 | DqkEffects via EffectHandlers.DqkRunUnit | new | mummy rot's clock: every ten days added again and 1 hit point back by the way mummy rot does not refuse | W |
 <!-- /gen:effects -->
 
 ## Common rules
@@ -565,7 +565,7 @@ Table DS:BEE8, 4 bytes an id.
 | DQK | Bytes | Partner | What / ids | C# (ours or the partner) | Verdict | Difference | St |
 |---|---|---|---|---|---|---|---|
 | 0x2299D | 494 | PoD tpov_005f:010e |  | Fight.StartRoundsPod, RoundPod | same | the fight: leadership, start, class 0x18, rounds; the turn loop stops when a side is empty | W |
-| 0x22401 | 302 | PoD tpov_005f:0000 |  | Fight.EndPod, Fight.EndDqk | small change | clean-up: effects 0xB0 and 0xD0 are removed too | W |
+| 0x22401 | 302 | PoD tpov_005f:0000 |  | Fight.EndPod | small change | clean-up: effects 0xB0 and 0xD0 are removed too | W |
 | 0x2252F | 792 | PoD tpov_005f:03e1 |  | PodAging.DqkLimits, PodAging.AfterFight | small change | ageing; as Pools, with her own limits by race (DS:58D8) | W |
 | 0x22847 | 342 | PoD tpov_005f:0707 |  | FightRules.TurnOrderSotsb | same | turn order | W |
 | 0x22B8B | 324 | PoD tpov_005f:086f |  | Fight.TurnSotsb | same | a turn: classes 7, 0x0F, 0x15 | W |
@@ -923,7 +923,7 @@ The other opcodes: survey-dqk.md's table and dqk-ecl.md section 5.
 | 0x2BF75 | 529 | PoD tpov_0065:02a5 |  | ArenaBuilder.CornerNorthWest (dqk) | small change | fight map: the north west corner; no wall north, a door west and both neighbours open give terrain 14, Pools 1 | W |
 | 0x2C397 |  | PoD tpov_0065:065f |  | ArenaBuilder.BuildDungeonPod | same | builds the dungeon's combat map from 5 x 13 cells | W |
 | 0x2CB2B |  | PoD tpov_0065:0e34 |  | ArenaBuilder.BuildOutdoorPod | small change | builds the wilderness' combat map; the feature class of the ground's kind (global byte 0x1A2), Pools always 15 | W |
-| 0x2F817 | 279 | PoD tpov_0062:02e8 |  | PodAi.SpellOrder | small change | the memorised spells by priority; from slot 0; Pools' program from slot 1, mended in ours s238 | W |
+| 0x2F817 | 279 | PoD tpov_0062:02e8 |  | PodAi.SpellOrder | small change | the memorised spells by priority; from slot 0, Pools from slot 1 | W |
 <!-- /gen:area-script -->
 
 ## Screens and small helpers

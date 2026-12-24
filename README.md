@@ -42,10 +42,10 @@ The OPTIONS page: player preferences and the Companion's tools, each with its ex
 
 ## Status
 
-**6.1: Pool of Radiance, Curse of the Azure Bonds, Secret of the Silver Blades, Pools of Darkness, Champions of
-Krynn and Death Knights of Krynn**, all six playing in one shell, from the introduction to the ending, all reached from
-one main menu that finds your games. The character manager carries a party through the first four, one game to the next,
-and from Champions to Death Knights. The Dark Queen of Krynn and the Savage Frontier games follow.
+**7.0: Pool of Radiance, Curse of the Azure Bonds, Secret of the Silver Blades, Pools of Darkness, Champions of
+Krynn, Death Knights of Krynn and The Dark Queen of Krynn**, all seven playing in one shell, from the introduction to the
+ending, all reached from one main menu that finds your games. The character manager carries a party through the first four,
+one game to the next, and through the three Krynn games. The Savage Frontier games follow.
 
 - **Pool of Radiance (DOS v1.3)** imports and plays: introduction, party creation, training hall, the 3D view and
   area map, the overland map, encounters, the full tactical combat (every spell, monster AI, items), shops, temples,
@@ -60,6 +60,9 @@ and from Champions to Death Knights. The Dark Queen of Krynn and the Savage Fron
   character manager.
 - **Death Knights of Krynn (DOS v1.10)** (6.0) plays the same way, its rules ported and checked like the others'; it takes
   your Champions characters from the party menu, as the original does.
+- **The Dark Queen of Krynn (DOS v1.1)** (7.0) plays the same way, with its 256-colour art, its music, its large maps and its
+  own rules, ported and checked like the others'; it takes your Death Knights characters, one by one or a whole save, from the
+  party menu, as the original does. The English v1.0 and the German version import too.
 - **The 1992 features are standard in every game**: camp FIX, REST that re-memorises spells, five difficulty levels,
   temple REPAIR, melee and missile weapons both ready (FIRE in the fight menu), save anywhere, the status panel.
 - **Amiga art and sound** for Pool of Radiance, Curse, Silver Blades, Champions and Death Knights when you also have the game's Amiga v1.0 version (`--art amiga` or
@@ -81,11 +84,11 @@ and from Champions to Death Knights. The Dark Queen of Krynn and the Savage Fron
   Secret of the Silver Blades and Pools of Darkness import and export, Curse's own Pool of Radiance and Hillsfar
   imports, Silver Blades' own Curse import and Pools of Darkness's own Silver Blades import, Champions of Krynn import and
   export (that game takes no characters from the others), Death Knights of Krynn import and export with its own Champions
-  import, a roster library with undo, rules checks
+  import, The Dark Queen of Krynn import and export with its own Death Knights import, a roster library with undo, rules checks
   read from each game's program, an editor, the `goldbox-chars` tool and the Client's CHARACTER MANAGER screen
   ([docs/character-format.md](docs/character-format.md)).
 - **Keyboard, mouse and gamepad** each play every screen.
-- **Not yet**: the later games (The Dark Queen of Krynn, the Savage Frontier games, Buck Rogers), the module
+- **Not yet**: the later games (the Savage Frontier games, Buck Rogers), the module
   editor and community module import.
 
 ## Download and play
@@ -99,12 +102,13 @@ Downloads are on the [releases page](https://github.com/jjanow/OpenGoldBox/relea
 | macOS (Apple silicon / Intel) | `OpenGoldBox-<version>-osx-arm64.tar.gz` / `-osx-x64.tar.gz` | unpack, open `OpenGoldBox.app` (not notarised: right-click → Open the first time) |
 
 You need your own copy of **Pool of Radiance, Curse of the Azure Bonds or Secret of the Silver Blades for DOS,
-v1.3, Pools of Darkness for DOS, v1.10, Champions of Krynn for DOS, v1.2, or Death Knights of Krynn for DOS, v1.10** (other versions are refused with a message). The Client opens on its main menu, one row per game. On the
+v1.3, Pools of Darkness for DOS, v1.10, Champions of Krynn for DOS, v1.2, Death Knights of Krynn for DOS, v1.10, or The
+Dark Queen of Krynn for DOS, v1.1** (games it cannot play yet are refused with a message). The Client opens on its main menu, one row per game. On the
 first start ADD A GAME opens by itself: pick a folder, with keyboard, mouse or pad, and that folder and the folders
-under it are searched for the games (the folders holding `START.EXE` and `GAME.OVR`), so one folder holding all your
+under it are searched for the games (the folders holding `START.EXE` and `GAME.OVR`; for The Dark Queen `DQK.EXE` with `DISK1`, `DISK2` and `DISK3`), so one folder holding all your
 games sets them all up. Pick a game on the menu to play it; it is imported once into the cache. Nothing in your game
 folders is changed. Each game keeps its own saves; CONTINUE, at the top of the menu, loads the newest save of the game
-you played last. Behind the highlighted game the menu shows its title picture once the game has been played. In a
+you played last. Behind the highlighted game the menu shows its title picture once the game has been played (not for Pools of Darkness and The Dark Queen). In a
 game, F1 → MAIN MENU goes back to the menu (choose it twice: progress since your last save is lost). `--game FOLDER`
 starts a game straight away (and adds it to the menu), `--last` the game you played last.
 

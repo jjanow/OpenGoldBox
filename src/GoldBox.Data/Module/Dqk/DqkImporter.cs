@@ -11,8 +11,7 @@ namespace GoldBox.Data.Module.Dqk;
 /// their own size and areas under <c>ecl-dqk-1.1</c>, the monsters (414-byte records,
 /// <see cref="PorRecordFields.DqkCreature"/>) with their item and effect lists, the item templates and types, and INV's
 /// names; the program's tables, messages and names by <see cref="DqkProgramImport"/>; the art by <see cref="DqkArtImport"/>, the
-/// sound by <see cref="DqkSound"/>, the shipped save by <see cref="DqkEngineSave"/>. Every kind is bank 0. No host plays it
-/// yet; <see cref="GameModule.Playable"/> refuses the handler set.
+/// sound by <see cref="DqkSound"/>, the shipped save by <see cref="DqkEngineSave"/>. Every kind is bank 0.
 /// </summary>
 public static class DqkImporter
 {

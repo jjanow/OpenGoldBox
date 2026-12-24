@@ -196,7 +196,7 @@ public static class GameProfiles
     /// <summary>
     /// The Dark Queen of Krynn (DOS v1.1; docs/re/survey-dqk.md): no DAX files, one HLIB library per kind in <c>DISK1</c>-<c>DISK3</c>
     /// below the program (<see cref="Dqk.DqkFiles"/>). <c>goldbox-import dqk</c> writes the content part
-    /// (<see cref="Module.Dqk.DqkImporter"/>); <see cref="Importable"/> stays false until the Client hosts the game (step 6).
+    /// (<see cref="Module.Dqk.DqkImporter"/>). Playable since s239 (step 6).
     /// v1.0 and the German release play by the same rules with their own words (<see cref="Dqk.DqkRelease"/>).
     /// </summary>
     public static GameProfile Dqk { get; } = new()
@@ -217,7 +217,7 @@ public static class GameProfiles
             ["b39d85ea51475e8b94b19556871bc124b50f91fe71b0590772eb03fe886408d6"] = "1.0",
             ["0ed3f1f446d28fdaf52d0f4f99ace0b0c45711c0d535135c8897fffe9594fe63"] = "1.0-de",
         },
-        Importable = false,
+        Importable = true,
     };
 
     public static IReadOnlyList<GameProfile> All { get; } = [Por, Cotab, Sotsb, Pod, Cok, Dkk, Dqk];

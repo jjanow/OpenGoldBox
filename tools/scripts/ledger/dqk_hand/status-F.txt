@@ -3,7 +3,7 @@
 # no ledger row: 0x06CF5|W|Fight.DqkTaunt|live: FightMenu.Pod.cs:244; DqkFightProgramTests taunt, DqkFightTests.A_kender_taunts_once
 # no ledger row: 0x07F9B|W|EffectHandlers.TerrainPod|live: FightKit.PodWiring.cs:84; DqkFightProgramTests act (stinking cloud, killing cloud, blades and acid; class 9 trapped), DqkFightTests.Acid_under_a_creature_hurts
 0x0A63F|W|Fight.PodMovement|live: Fight.Pod.cs:140, FightKit.PodWiring.cs:136, FightMoves.Pod.cs:187, EffectHandlers.DqkHost.cs:104; DqkFightProgramTests speed (water, 150 and 178 with it)
-0x22401|W|Fight.EndPod, Fight.EndDqk|live: Fight.cs:252, Fight.PodEnd.cs:27; DqkFightTests.The_end_of_a_fight_takes_176_and_208_off, the rest is Pools' end
+0x22401|W|Fight.EndPod|live: Fight.cs:252, Fight.PodEnd.cs:27; DqkFightTests.The_end_of_a_fight_takes_176_and_208_off, the rest is Pools' end
 0x2252F|W|PodAging.DqkLimits, PodAging.AfterFight|live: Fight.PodEnd.cs:30; DqkFightProgramTests age, DqkFightTests.Old_age_takes_a_member_after_the_fight
 0x22847|W|FightRules.TurnOrderSotsb|live: Fight.Pod.cs:143; DqkFightProgramTests order
 0x2299D|N|Fight.Pod|not run by an oracle; live fights run it to the end (DqkFightTests.Every_shipped_monster_fights_to_the_end), nothing compared

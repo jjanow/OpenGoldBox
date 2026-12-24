@@ -11,7 +11,7 @@ public sealed class UnknownEclProfileException(string name)
 
 /// <summary>
 /// A VM profile the engine knows but the game host does not play (<c>GameModule.Playable</c>): its scripts run only in
-/// the headless VM. None since s232 (Death Knights' flip); the check stays for the next game.
+/// the headless VM. None since s239 (the Dark Queen's flip); the check stays for the next game.
 /// </summary>
 public sealed class EclProfileNotRunnableException(EclProfile profile)
     : NotSupportedException($"VM profile {profile.Name}: handler set {profile.Handlers} runs in the headless VM " +

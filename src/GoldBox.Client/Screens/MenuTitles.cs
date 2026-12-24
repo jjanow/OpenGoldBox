@@ -45,7 +45,7 @@ public static class MenuTitles
                 }
             }
             module ??= PorModuleCache.Find(folder, cacheRoot);
-            if (module is null)
+            if (module is null || PorModuleCache.IsDqk(folder)) // her title has more than the menu's 32 colours: none, as Pools
                 return null;
             return Pick(GameModule.OpenContent(module), withAmiga ? choice : PorArtChoice.Dos);
         }

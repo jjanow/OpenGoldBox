@@ -436,8 +436,23 @@ public sealed class PodModule
             PodItemNames = true, // PoD's item naming tpov_00ec:0484 (PodItemNames, pod_names_oracle.py)
             ItemTypes = content.ItemTypes(), // the Items page's DETAILS, SORT ITEMS and WEAPON SETS marks (step 18d)
             SpellName = id => spells is { } sn && id >= 1 && id <= sn.Count && sn[id - 1] is { Length: > 0 } nm ? nm : null,
+            LevelName = l => LevelHeading(keyed, l),
         };
     }
+
+    /// <summary>A spell list's level heading: the module's text (Pools), else our words (a Dark Queen module holds none); level 0 is
+    /// the spells of a cleric's deity (0x41D6E in her program).</summary>
+    public static string? LevelHeading(IReadOnlyDictionary<string, string>? keyed, int level) =>
+        keyed?.GetValueOrDefault(Data.Cotab.CotabTextCatalog.SpellLevelKey + level.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        ?? level switch
+        {
+            0 => "Special",
+            1 => "1st Level",
+            2 => "2nd Level",
+            3 => "3rd Level",
+            <= 9 and > 3 => $"{level}th Level",
+            _ => null,
+        };
 
     /// <summary>The module's texts with PoD's aim line in the fight's own keys (its program has the whole menu in one text).</summary>
     public static IReadOnlyDictionary<string, string>? FightTexts(IReadOnlyDictionary<string, string>? keyed)

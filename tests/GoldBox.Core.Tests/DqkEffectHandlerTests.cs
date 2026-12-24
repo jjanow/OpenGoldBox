@@ -339,6 +339,12 @@ public sealed class DqkEffectHandlerTests
             (_blasts.TryGetValue(effect.ToString(), out var l) ? l : _blasts[effect.ToString()] = []).Add(Who(c));
 
         // ---- what is left behind
+        /// <summary>The one difference on purpose (original-bugs.md, "a drained mage may keep spells at random"): a drain that takes the last mage level
+        /// leaves 0x4F41D's spare count unset, so the program keeps mage spells by what the stack held; ours keeps none.</summary>
+        private bool SparedAtRandom(EclCharacter c, int at, int was, int want, int mageLevelBefore) =>
+            Id is 101 or 102 && at is >= 0xCE and < 0x157 && mageLevelBefore > 0 && c.Record[0xAA] == 0
+            && c.Record[at] == 0 && want == was && want is > 0 and < 0x80 && _shared.Spell(want, 0) == 2;
+
         /// <summary>Every difference between what the program left and what ours did.</summary>
         public IEnumerable<string> Differences()
         {
@@ -360,7 +366,7 @@ public sealed class DqkEffectHandlerTests
                 for (int at = 0x10; at < DqkRecord.Size; at++)
                 {
                     int want = Int(now["rec"]![at.ToString()] ?? was[at.ToString()]);
-                    if (at is < 0x40 or > 0x43 && want != C[i].Record[at]) // the pointers
+                    if (at is < 0x40 or > 0x43 && want != C[i].Record[at] && !SparedAtRandom(C[i], at, Int(was[at.ToString()]), want, Int(was["170"]))) // the pointers
                         yield return $"c{i} record 0x{at:X} {Int(was[at.ToString()])}: the program {want}, ours {C[i].Record[at]}";
                 }
                 string items = string.Join(",", now["items"]!.AsArray().Select(x => x!.GetValue<string>())), mine = string.Join(",", C[i].Items.Select(Thing));
@@ -418,9 +424,6 @@ public sealed class DqkEffectHandlerTests
 
     // ---- the program's run ---------------------------------------------------------------------------------------
 
-    /// <summary>NOT PROVED: some cases of these differ (3 has none), each followed to a fault of the script.</summary>
-    private static readonly int[] Waiting = [3, 23, 70, 77, 86, 101, 102, 107, 129, 131, 136, 147, 186, 201, 206, 212];
-
     /// <summary>Every case of the oracle. Set DQK_EFFECTS_REPORT to a file to get all differences instead of the first lines.</summary>
     [OracleFact]
     public void Every_handler_does_what_the_program_does()
@@ -442,16 +445,10 @@ public sealed class DqkEffectHandlerTests
         }
         if (Environment.GetEnvironmentVariable("DQK_EFFECTS_REPORT") is { Length: > 0 } report)
             File.WriteAllLines(report, run.Select(p => $"{p.Key}: {p.Value} cases, {(wrong.TryGetValue(p.Key, out var w) ? w.Count : 0)} differ").Concat(wrong.SelectMany(w => w.Value)));
-        // these wait for a new run of the script (docs/plan/lanes/s239-E.md): any other id must match in every case, and one of these that has begun to
-        // match, or has got its cases, has to leave the list
-        var settled = Waiting.Where(id => run.ContainsKey(id) && !wrong.ContainsKey(id)).ToList();
-        Assert.True(settled.Count == 0, "no longer waiting: " + string.Join(" ", settled));
-        foreach (int id in Waiting)
-            wrong.Remove(id);
         Assert.True(wrong.Count == 0, $"{wrong.Count} ids of {run.Count} differ: {string.Join(" ", wrong.Select(w => $"{w.Key}({w.Value.Count}/{run[w.Key]})"))}\n" +
             string.Join("\n", wrong.Select(w => w.Value[0]).Take(12)));
         // every id of the table was run: one the oracle dropped would else pass unseen
-        var missing = Enumerable.Range(1, EffectHandlers.DqkLastEffect).Except(Elsewhere).Except(run.Keys).Except([128, 144, 157]).Except(Waiting); // no entry in the handler table
+        var missing = Enumerable.Range(1, EffectHandlers.DqkLastEffect).Except(Elsewhere).Except(run.Keys).Except([128, 144, 157]); // no entry in the handler table
         Assert.True(!missing.Any(), "no case of ids " + string.Join(" ", missing));
     }
 

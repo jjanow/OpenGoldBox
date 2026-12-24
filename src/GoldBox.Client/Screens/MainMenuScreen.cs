@@ -7,9 +7,9 @@ using GoldBox.Data.Por;
 namespace GoldBox.Client.Screens;
 
 /// <summary>
-/// The Client's first screen (backlog step 17, s168; not a screen of the original): the game library. A row per game
-/// (Pool of Radiance, Curse, Secret of the Silver Blades) with its state under it (ready, with Amiga art, not set up,
-/// folder missing), the next game as COMING, then ADD A GAME, CHARACTER MANAGER, OPTIONS and QUIT. A ready game's row
+/// The Client's first screen (backlog step 17, s168; not a screen of the original): the game library. A line per game
+/// with its state at the right (ready, not set up, folder missing; the whole state with the Amiga art and the folder is in the
+/// explanation; until s239 it had a line of its own, too many with seven games), then ADD A GAME, CHARACTER MANAGER, OPTIONS and QUIT. A ready game's row
 /// hands its id to <c>play</c> (the Client starts again into that game, which runs its own introduction and party menu
 /// as before). ADD A GAME opens the folder picker and scans the chosen folder and the folders under it
 /// (<see cref="GameLibraryScan"/>), then shows what it found; it opens by itself when no game is set up. A game row
@@ -29,10 +29,13 @@ public sealed class MainMenuScreen : IScreen
 {
     internal const int FirstRow = 4, Width = 36;
 
-    /// <summary>The note's first row under <paramref name="games"/> games of two lines and the last four rows, and its rows down to the
-    /// frame: 18 and 6 with five games, 20 and 4 with six.</summary>
+    /// <summary>The note's first row under <paramref name="games"/> games of one line, an empty line, the last four rows and another
+    /// empty line, and its rows down to the frame: 18 and 6 up to eight games.</summary>
     internal static (int Row, int Rows) NoteFor(int games) =>
-        Math.Max(18, FirstRow + 2 * games + 4) is var row ? (row, 24 - row) : default;
+        Math.Max(18, FirstRow + games + 6) is var row ? (row, 24 - row) : default;
+
+    /// <summary>The column of a game's state word: past the longest title (27 letters from column 3), seven letters to the frame.</summary>
+    internal const int StateColumn = 31;
 
     /// <summary>This menu's note.</summary>
     internal int NoteRow { get; }
@@ -41,14 +44,8 @@ public sealed class MainMenuScreen : IScreen
     /// <summary>Each choice's row (tests: none may run into the note).</summary>
     internal IEnumerable<int> RowLines => _rows.Select(r => r.Row);
 
-    /// <summary>The games the library lists, in the series' order: those the importer takes (the next one shows as <see cref="Coming"/>).</summary>
+    /// <summary>The games the library lists, in the series' order: those the importer takes.</summary>
     public static IReadOnlyList<GameProfile> Listed { get; } = [.. GameProfiles.All.Where(g => g.Importable)];
-
-    /// <summary>The next game, shown as coming (not selectable): the first known game the importer does not take yet;
-    /// null once every known game is playable (s186: PoD's flip left a COMING row that pushed QUIT off the list).</summary>
-    /// <remarks>Null with five games or more listed: the menu has no row left for it (the sixth takes two of the note's).</remarks>
-    public static string? Coming { get; } = Listed.Count >= 5 ? null
-        : GameProfiles.All.FirstOrDefault(g => !g.Importable)?.Title.ToUpperInvariant();
 
     private enum Kind { Continue, Game, Add, Characters, Options, Quit }
 
@@ -119,10 +116,9 @@ public sealed class MainMenuScreen : IScreen
         foreach (var g in _games)
         {
             rows.Add((Kind.Game, g.Id, row));
-            row += 2;
+            row++;
         }
-        if (Coming is not null)
-            row++; // the COMING row: one line, so it takes less than a playable game's two
+        row++;
         rows.Add((Kind.Add, null, row++));
         rows.Add((Kind.Characters, null, row++));
         if (options is not null)
@@ -133,10 +129,7 @@ public sealed class MainMenuScreen : IScreen
         int ready = Array.FindIndex(_rows, r => r.Id is not null && settings.ReadyFolder(r.Id) is not null);
         _selected = _continue is not null ? 0 : last >= 0 ? last : ready >= 0 ? ready : Array.FindIndex(_rows, r => r.Kind == Kind.Add);
         if (problem is not null)
-        {
-            _report = SetupWrap(problem);
-            _reportIsProblem = true;
-        }
+            ShowReport([problem], problem: true);
     }
 
     /// <summary>A font with no game glyphs: the readable font's characters, plus '_' and '\' for folder names.</summary>
@@ -200,7 +193,11 @@ public sealed class MainMenuScreen : IScreen
         _ => "QUIT",
     };
 
-    /// <summary>The state line under a game's row.</summary>
+    /// <summary>A game's state in one word, at the right of its row.</summary>
+    internal string StateWord(string id) => State(id) is var s && s.StartsWith("READY", StringComparison.Ordinal) ? "READY"
+        : s.StartsWith("FOLDER", StringComparison.Ordinal) ? "MISSING" : "NOT SET";
+
+    /// <summary>A game's whole state (in its explanation).</summary>
     internal string State(string id)
     {
         if (!_settings.Games.TryGetValue(id, out var e) || e.Folder is not { Length: > 0 } folder)
@@ -215,9 +212,9 @@ public sealed class MainMenuScreen : IScreen
         Kind.Continue when _continue is ({ } id, { } save) => "LOAD THE NEWEST SAVE OF " +
             GameProfiles.ById(id)!.Title.ToUpperInvariant() + ": " + SlotName(save) + ", " + save.Area + ", SAVED " +
             save.Written.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + ".",
-        Kind.Game when _settings.ReadyFolder(r.Id!) is { } f => "PLAY " + Label(r) + " FROM " + FolderBrowser.Shorten(f, Width) + ". " +
+        Kind.Game when _settings.ReadyFolder(r.Id!) is { } f => State(r.Id!) + ". PLAY " + Label(r) + " FROM " + FolderBrowser.Shorten(f, Width) + ". " +
             "SAVES AND CHARACTERS ARE KEPT FOR EACH GAME.",
-        Kind.Game => "NOT SET UP: CHOOSE IT TO PICK ITS DOS FOLDER (OR A FOLDER ABOVE IT).",
+        Kind.Game => State(r.Id!) + ". CHOOSE IT TO PICK ITS DOS FOLDER (OR A FOLDER ABOVE IT).",
         Kind.Add => "PICK A FOLDER: IT AND THE FOLDERS UNDER IT ARE SEARCHED FOR GOLD BOX GAMES (DOS) AND THEIR " +
             "UNPACKED AMIGA DISKS. NOTHING IN THEM IS CHANGED.",
         Kind.Characters => CharacterGame() is { } id
@@ -345,8 +342,8 @@ public sealed class MainMenuScreen : IScreen
             _selected = i;
     }
 
-    /// <summary>The selectable row on text row <paramref name="textRow"/> (a game's state line counts as its row).</summary>
-    private int RowAt(int textRow) => Array.FindIndex(_rows, r => textRow == r.Row || (r.Kind is Kind.Game or Kind.Continue && (textRow == r.Row + 1)));
+    /// <summary>The selectable row on text row <paramref name="textRow"/> (CONTINUE's game line counts as its row).</summary>
+    private int RowAt(int textRow) => Array.FindIndex(_rows, r => textRow == r.Row || (r.Kind == Kind.Continue && textRow == r.Row + 1));
 
     public void Update(ActionInput input)
     {
@@ -423,14 +420,9 @@ public sealed class MainMenuScreen : IScreen
                 Text(f, 5, r.Row + 1, GameProfiles.ById(r.Id)!.Title.ToUpperInvariant(), Chrome.Grey);
             if (r.Kind == Kind.Game)
             {
-                var state = State(r.Id!);
-                Text(f, 5, r.Row + 1, state, state.StartsWith("READY", StringComparison.Ordinal) ? Chrome.Grey : Chrome.LightRed);
+                var state = StateWord(r.Id!);
+                Text(f, StateColumn, r.Row, state, state == "READY" ? Chrome.Grey : Chrome.LightRed);
             }
-        }
-        if (Coming is { } next)
-        {
-            int coming = _rows.Last(r => r.Kind == Kind.Game).Row + 2;
-            Text(f, 3, coming, next + " (COMING)", Chrome.Grey);
         }
         var lines = _report.Count > 0 ? _report : SetupWrap(Explanation(_rows[_selected]));
         byte colour = _report.Count == 0 ? Chrome.Cyan : _reportIsProblem ? Chrome.LightRed : Chrome.Yellow;
