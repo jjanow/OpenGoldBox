@@ -562,8 +562,9 @@ Tests: `PodRecalcTests.Pod_con_effect_0x3E_is_added_once`, `PodRecalcTests.Pod_i
 | Bug | What the original does | What we do | Code | Spec |
 |---|---|---|---|---|
 | PoD AI readying loop | The move / attack `tpov_0062:0c1a`, holding a ranged weapon that is not thrown (range byte 2 or more, `tpov_00ec:3280`) with an enemy adjacent, readies (`tpov_0062:14e5`) and leaves with "not done"; the turn `tpov_0062:000f` calls it again while not done. When the readying keeps the ranged weapon (cursed, a swap the class or slots refuse, a range-2 weapon without flag bit 3 that the readying counts as melee) the same branch runs forever: the screen freezes, keys are not read, the CPU spins (seen in s211 on an allied creature's turn). | Two calls in a row that did nothing but ready end the creature's actions (`Finish`). | `PodAi.Turn`, `PodAi.ReadiedOnly` (s212) | `pod-combat-ai.md` sections 14, 19 |
+| PoD: the computer's first memorised spell | The computer's spell list (`tpov_0062:02e8`) begins at the second of the 141 memorised spell places, so it never casts a spell that stands in the first, for an enemy or a member on Quick. The Dark Queen of Krynn's program begins at the first. It hardly shows: the game's own monsters leave the first place empty, and the camp fills it last. | The list begins at the first place. | `PodAi.SpellOrder` (s238); `SpellOrderAsProgram` keeps the program's way for the oracle test | `pod-combat-ai.md` section 15 |
 
-Test: `PodAiReadyLoopTests.A_kept_ranged_weapon_with_an_enemy_adjacent_ends_the_actions`.
+Tests: `PodAiReadyLoopTests.A_kept_ranged_weapon_with_an_enemy_adjacent_ends_the_actions`, `PodAiSpellOrderTests`.
 
 ## Champions of Krynn (rules tables)
 

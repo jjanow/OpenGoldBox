@@ -923,7 +923,7 @@ The other opcodes: survey-dqk.md's table and dqk-ecl.md section 5.
 | 0x2BF75 | 529 | PoD tpov_0065:02a5 |  | ArenaBuilder.CornerNorthWest (dqk) | small change | fight map: the north west corner; no wall north, a door west and both neighbours open give terrain 14, Pools 1 | W |
 | 0x2C397 |  | PoD tpov_0065:065f |  | ArenaBuilder.BuildDungeonPod | same | builds the dungeon's combat map from 5 x 13 cells | W |
 | 0x2CB2B |  | PoD tpov_0065:0e34 |  | ArenaBuilder.BuildOutdoorPod | small change | builds the wilderness' combat map; the feature class of the ground's kind (global byte 0x1A2), Pools always 15 | W |
-| 0x2F817 | 279 | PoD tpov_0062:02e8 |  | PodAi.SpellOrder | small change | the memorised spells by priority; from slot 0, Pools from slot 1 | W |
+| 0x2F817 | 279 | PoD tpov_0062:02e8 |  | PodAi.SpellOrder | small change | the memorised spells by priority; from slot 0; Pools' program from slot 1, mended in ours s238 | W |
 <!-- /gen:area-script -->
 
 ## Screens and small helpers

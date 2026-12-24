@@ -327,7 +327,8 @@ Heal: not fleeing, combat +0x10 below DS:C592, a cleric level (class 0) above 0 
 
 Cast, new in PoD: not fleeing, the global byte 1 = 0, cast allowed, and +0x147 ≥ 0x7F or quick magic. The memorised
 spells that are not 0, below 0x80 and castable in a fight (table byte 0x0B) are sorted by priority (byte 0x0D), high
-first, an equal one going before those already listed (`:02e8`); down that list, skipping an entry equal to the one
+first, an equal one going before those already listed (`:02e8`; the program begins at the second memorised byte, 0x1F, ours at
+the first, 0x1E, as Dark Queen's 0x2F817: `original-bugs.md`); down that list, skipping an entry equal to the one
 before (`:03ed`), the first whose worth round the caster itself (`tpov_00a1:41ef`, section 2) is above 0 (`:0471`).
 Then the ranger, paladin and fighter levels (classes 4, 3, 2) L: with a spell, 1d100 above 4 × L (a byte) and 1d5 not
 above its priority → the cast `tpov_00a1:24cd`(spell, 1); its result byte is the answer. SotSB's three tries of 1d(count)

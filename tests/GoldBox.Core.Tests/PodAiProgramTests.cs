@@ -309,7 +309,7 @@ public class PodAiProgramTests
         for (int i = 0; i < all.Count; i++)
             for (int j = 0; j < all[i].Items.Count; j++)
                 calls.ItemIds[all[i].Items[j]] = i * 100 + j;
-        var ai = new PodAi(fight, calls, steps, spells);
+        var ai = new PodAi(fight, calls, steps, spells) { SpellOrderAsProgram = true };
         calls.Ai = ai;
         var cells = k.GetProperty("cells");
         int Cell(JsonElement e, string name) => e.GetProperty(name).GetInt32();

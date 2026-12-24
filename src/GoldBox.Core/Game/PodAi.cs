@@ -25,8 +25,13 @@ public sealed partial class PodAi
     public const int RawSpell = 0, RawMayCast = 1, RawInitiative = 3, RawMovement = 5, RawGuard = 6, RawFacing = 8,
         RawForced = 0x0F, RawHealCount = 0x10, RawFleeing = 0x13, RawStepRow = 0x14;
 
-    /// <summary>The memorised spell bytes the cast choice reads: record +0x1E + k, k = 1..0x8C (<c>tpov_0062:02e8</c>).</summary>
+    /// <summary>The last memorised spell byte the cast choice reads: record +0x1E + k, k = 0..0x8C (<c>tpov_0062:02e8</c>
+    /// begins at 1: <see cref="SpellOrderAsProgram"/>).</summary>
     public const int SpellSlots = 0x8C;
+
+    /// <summary>Pools' own spell list, without the first memorised byte (docs/re/original-bugs.md); for the oracle tests.
+    /// Dark Queen's 0x2F817 reads it.</summary>
+    internal bool SpellOrderAsProgram { get; init; }
 
     public PodAi(Fight fight, PodAiCalls calls, IReadOnlyList<byte> steps, SpellTable spells)
     {
@@ -213,14 +218,16 @@ public sealed partial class PodAi
     // ---- tpov_0062:02e8 / :03ed / :0471 / :04e4 the cast ----
 
     /// <summary>
-    /// PoD <c>tpov_0062:02e8</c>: the memorised spells (record +0x1E + k, k = 1..0x8C) that are not 0, below 0x80 and
+    /// PoD <c>tpov_0062:02e8</c>: the memorised spells (record +0x1E + k, k = 0..0x8C) that are not 0, below 0x80 and
     /// castable in a fight (table byte 0x0B ≠ 0), sorted by the AI's priority (table byte 0x0D) high to low; a spell
-    /// goes before the first one of no higher priority, so of equal ones the later read comes first. 0x8D bytes, 0 ends.
+    /// goes before the first one of no higher priority, so of equal ones the later read comes first. 0 ends.
+    /// Original bug, mended: Pools' program begins at k = 1, so the computer never casts a spell in the first byte;
+    /// Dark Queen's 0x2F817 begins at 0 (her 137 bytes; the view gives 0 past them).
     /// </summary>
     public byte[] SpellOrder(EclCharacter c)
     {
-        var list = new byte[SpellSlots + 1];
-        for (int k = Fight.Dqk ? 0 : 1; k <= SpellSlots; k++) // Dark Queen's 0x2F817 reads the first slot too (her 137; the view gives 0 past them)
+        var list = new byte[SpellSlots + 2]; // every byte filled, and the 0 that ends the list
+        for (int k = SpellOrderAsProgram ? 1 : 0; k <= SpellSlots; k++)
         {
             byte s = c.Pools[Spells + k];
             if (s == 0 || s >= 0x80 || SpellRows[s].WhenCast == 0)
@@ -242,7 +249,7 @@ public sealed partial class PodAi
                 {
                     (list[i], s) = (s, list[i]);
                     i++;
-                } while (s != 0 && i <= SpellSlots);
+                } while (s != 0 && i < list.Length);
                 break;
             }
         }

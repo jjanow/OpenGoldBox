@@ -1016,8 +1016,10 @@ public class CotabStartMenuFlowTests
         // the screen goes on with the loaded game: its entry's first question is answered on the new screen
         if (r.Runner.Pending is { } first)
         {
-            for (int i = 0; i < 400 && ReferenceEquals(r.Runner.Pending, first); i++)
+            // the answer is taken on the script's thread: each pass gives it a moment (400 passes in a row were over before it ran)
+            for (int i = 0; i < 2000 && ReferenceEquals(r.Runner.Pending, first); i++)
             {
+                Thread.Sleep(5);
                 input.Update(new Microsoft.Xna.Framework.Input.KeyboardState(i % 2 == 0 ? [Microsoft.Xna.Framework.Input.Keys.Enter] : []), default, default,
                     TimeSpan.FromMilliseconds(50), _ => null);
                 host.Top.Update(input);
