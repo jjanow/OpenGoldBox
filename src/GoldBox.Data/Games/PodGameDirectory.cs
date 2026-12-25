@@ -6,7 +6,8 @@ namespace GoldBox.Data.Games;
 /// The player's Pools of Darkness (DOS v1.10) folder (docs/re/survey-pod.md, docs/re/pod-records.md): no disks, one file
 /// per kind with the digit fixed (<c>ECL1</c>, <c>GEO1</c>, <c>MON1CHA</c> …), scripts under <c>ecl-pod-1.10</c>. The DAX
 /// item lists hold 17-byte records (the 63-byte item's bytes 0x2E–0x3E), so a monster's items come back as 17-byte
-/// records. The program's tables, texts and sound are not read here yet (<see cref="Program"/> answers null).
+/// records. The program's tables, texts and sound are not answered here (<see cref="Program"/> is null): the importer reads them itself
+/// (<see cref="Module.Pod.PodProgramImport"/>).
 /// </summary>
 public sealed class PodGameDirectory(string root) : DaxGameDirectory(root, GameProfiles.Pod), IGameContent
 {
@@ -15,7 +16,6 @@ public sealed class PodGameDirectory(string root) : DaxGameDirectory(root, GameP
 
     protected override int ItemRecordSize => DaxItemRecordSize;
 
-    // TODO(program lane): PodProgramImport reads GAME.EXE / GAME.OVR's tables, texts and sound; answer them here.
     public override PorProgramData? Program() => null;
 
     /// <summary>No script is marked as reading 0 off the map here; PoD's off-map rule is <c>PodExplore.Bounded</c> at play.</summary>

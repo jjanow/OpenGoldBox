@@ -11,9 +11,9 @@ namespace GoldBox.Data.Module.Sotsb;
 /// scripts (22 blocks over ECL1–3), maps (GEO1–3, 17 maps) and areas under <c>ecl-sotsb-1.3</c>, the monsters (always
 /// <c>MON1CHA / MON1ITM / MON1SPC</c>, keyed under bank 0 as the profile does not bank them) with the 439-byte creature
 /// fields (<see cref="PorRecordFields.SotsbCreature"/>), the placed treasure (ITEM1–3), the DOS EGA art (PoR's
-/// formats), <c>ITEMS</c> → <c>records/itemTypes.json</c> with SotSB's usability-bit labels (<see cref="SotsbItemClassBits"/>)
-/// and the shipped save's files as inputs. Not here yet (other parts of the build, see the TODO lines in
-/// <see cref="Import"/>): the engine save, the program's texts and rules tables, the sound.
+/// formats), <c>ITEMS</c> → <c>records/itemTypes.json</c> with SotSB's usability-bit labels (<see cref="SotsbItemClassBits"/>),
+/// the program's texts and rules tables (<see cref="SotsbProgramImport"/>), the sound (<see cref="SotsbSound"/>) and the shipped save's files, as inputs and
+/// as engine saves (<see cref="SotsbEngineSave"/>).
 /// </summary>
 public static class SotsbImporter
 {

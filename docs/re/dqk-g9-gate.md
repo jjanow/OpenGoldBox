@@ -19,7 +19,7 @@ The ledger has no row at B, P or U: 758 rows, 666 W, 92 N.
 
 | Point | Answer | Evidence |
 |---|---|---|
-| Script cell $003D: which map plane | the backdrop bits of the party's square (plane 3, bits 3 and 1), not the event byte. **Ours always read 0: fixed.** Nineteen compares in scripts 14, 15, 34, 46, 50, 52, 62 and 65: broken rests, the lava, the last levels | oracle `DqkGateProgramTests` (0x610E7), `The_games_map_answers_003D`; each compare run on squares of the shipped maps, `The_scripts_compares_of_003D_follow_the_square`. What follows them in play is not yet seen in the Client |
+| Script cell $003D: which map plane | the backdrop bits of the party's square (plane 3, bits 3 and 1), not the event byte. **Ours always read 0: fixed.** Nineteen compares in scripts 14, 15, 34, 46, 50, 52, 62 and 65: broken rests, the lava, the last levels | oracle `DqkGateProgramTests` (0x610E7), `The_games_map_answers_003D`; each compare run on squares of the shipped maps, `The_scripts_compares_of_003D_follow_the_square`. The chasm of script 65 falls as it should (`DqkLastLevelsTests`, s245); not yet seen in the Client |
 | Jewels rolled 41 to 50 (Appraise) | Random(1500) + 250; Pools and Death Knights have 1250. **Fixed**, hers only | oracle, the value at every d100 roll (0x49B6C) |
 | DAMAGE with a saving throw (0x4256C) | everyone or one at random: failed halves and made takes all, an original bug the notes described wrongly. Ours is right | oracle, 400 calls |
 | The other cells with a rule, read and written | as ours | oracle (0x40B57, 0x40992), 1,601 traced instructions |
@@ -48,8 +48,8 @@ The ledger has no row at B, P or U: 758 rows, 666 W, 92 N.
 - LOAD's "Game not saved" question: one camp's save answers for that camp, in the program too (0x47B9F).
 - The library's text decoder, the compiler, the copy protection's headings: no rule.
 - DQK-B8's colour: the ready flag is compared; a hall that teaches none of the ready classes turns it off.
-- DQK-B10, B11, B12: player reports about the original that nobody has reproduced; no routine read so far explains them. The last levels are worth playing in the live rechecks,
-  now that $003D is mended.
+- DQK-B12: a player's report about the original that nobody has reproduced; no routine read so far explains it. DQK-B10 and B11 are explained by the scripts and walked in the
+  running game (s245, `DqkLastLevelsTests`): from the Abyss to the queen, the tower, the last stand, the citadel, the ending and out to the world map in one go, fights won by a hook.
 - `survey-dqk.md` keeps the legend for its first reading.
 
 ## Stale (markers removed)

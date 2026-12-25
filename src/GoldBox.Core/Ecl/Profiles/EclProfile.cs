@@ -183,7 +183,7 @@ public sealed record EclCells
 /// A VM profile (docs/module-format.md section 5.1): the choices of one ECL dialect, named by a module's <c>vm</c>. Choices
 /// that are data are fields here; choices that are code (the opcode handlers, the character view) are named by
 /// <see cref="Handlers"/> and <see cref="CharacterView"/> and live in <see cref="EclVm"/> and <see cref="EclMemory"/>.
-/// The undecided `[?]` switches stay in <see cref="EclVmPolicy"/>, which is per VM instance, not per profile.
+/// What a VM does on undefined ground (an unhandled opcode, a read past a buffer) is <see cref="EclVmPolicy"/>, which is per VM instance, not per profile.
 /// Profiles come from <see cref="EclProfiles"/>.
 /// </summary>
 public sealed record EclProfile

@@ -11,6 +11,10 @@ Send commands with `echo "press A" > <fifo>`. Reads commands from the FIFO, one 
   quit
 """
 import os, sys, time
+if len(sys.argv) != 2 or sys.argv[1].startswith('-'):  # an option is never a pipe name
+  asked = sys.argv[1:] in (['-h'], ['--help'])
+  print(__doc__.strip(), file=sys.stdout if asked else sys.stderr)
+  sys.exit(0 if asked else 2)
 from evdev import UInput, ecodes as e, AbsInfo
 fifo = sys.argv[1]
 caps = {

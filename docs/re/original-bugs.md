@@ -1017,3 +1017,9 @@ Tests: `DqkScriptPatchTests`. The German v1.0 was not compared: an entry whose o
 | The endless special fight | (Gateway.) After a fight that ends when somebody gets away, the clean-up walks past a member who stayed without going on to the next, and never ends. | The member stays in the party and the walk goes on. | tpov_004d:15a1 | `AfterCombat.Gtsf`; `GtsfFightTests` |
 | The poison cure raises anybody | (Gateway.) The temple's Cure Poison, asked for anyway, puts a member back on their feet whatever is wrong: dead of a wound or turned to stone, for 1000 gold instead of 5500. | Only who died of poison lives again. | tpov_004a:0922 | `CotabVenues.CurePoison` |
 | Captains without end at the bridge | (Gateway.) Loudwater's bridge fight starts with 22 fighters and 5 captains; each of the six guard posts beaten takes some away. With all six beaten the script asks for 5 less 6 captains, and the fight fills up with them; the count of guards goes below zero too, so the texts speak of a huge force. | No captain is left, and the texts say so. | script 15, $97D8, $998E, $9C4D | `ScriptPatches.Gtsf`; `GtsfScriptPatchTests` |
+
+## The Dark Queen of Krynn (s245)
+
+| Bug | Original behaviour | Engine | Where | Spec, tests |
+|---|---|---|---|---|
+| The stone at the queen's bell | The script asks who throws, then compares that member's dexterity with another's drawn by lot. It keeps the thrower's place from cell $000D, which nothing in the program (v1.1) or the scripts ever sets, so the first member's dexterity counts whoever throws, and the first member is the current one afterwards. Two misses end the game. | $000D is the current member's place, so the thrower's dexterity counts. | script 67 at 0x8807 (script 42 at 0xA49C reads the cell too, without effect) | `EclMemory.ReadTyped`; dqk-ecl.md section 1; `DqkLastLevelsTests` |

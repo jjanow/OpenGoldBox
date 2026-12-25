@@ -426,7 +426,7 @@ public static class EclProfiles
     /// Champions of Krynn DOS v1.2 (docs/re/cok-ecl.md, cok-view.md; survey-cok.md). SotSB's regions, opcode table,
     /// dispatcher, IF-skip and RETURN-exits; Curse's two wall flags and writer list; its own CALL ids, LOADPIECES and the
     /// $7C00 view of the 409-byte record. Its handlers: <see cref="EclHandlerSet.Cok"/>, played since
-    /// s227 (docs/re/cok-routine-ledger.md). v1.1 not compared [?]. Offsets are CoK
+    /// s227 (docs/re/cok-routine-ledger.md). v1.1 has the same scripts and data files; its program was not compared. Offsets are CoK
     /// v1.2 GAME.OVR file offsets; <c>tpov_NNNN:off</c> are the cok12 Ghidra project's.
     /// </summary>
     public static EclProfile Cok12 { get; } = new()
@@ -707,7 +707,7 @@ public static class EclProfiles
             [0] = "the start / character menu",
             [1] = "save, then the ending and quit (0x264F:03CB)",
             [2] = "quit to DOS",
-            [3] = "0x4F66D (current character, 1): training [?]",
+            [3] = "0x4F66D (current character, 1): one level drained from the current character (the coffin vampire)",
             [9] = "camp (vector 2, the camp menu, vector 3 if interrupted), then EXIT only while $0024 = 1",
         }.ToFrozenDictionary(),
         CharacterView = EclCharacterView.DqkRecordWindow,

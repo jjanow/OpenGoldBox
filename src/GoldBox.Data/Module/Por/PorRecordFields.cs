@@ -418,8 +418,8 @@ public static partial class PorRecordFields
     /// 0x5F (effect 0x6E, <c>tpov_0065:3643</c>), the undead turn index 0xDA, the random byte 0x115, the druid slots 0x121
     /// (the ranger's gain <c>tpov_00f7:02a9</c>), the creature-type flags 0x13F / 0x140 (combat, <c>tpov_0065</c>) and the
     /// magic resistance 0x187 (<c>tpov_00db:04fc</c>). The known-spell bytes are one flag per spell id: 0x62 + id, ids
-    /// 1..0x6B (<c>tpov_00f7:0141</c>). Raw only: the far pointers 0xE3, 0x143–0x17A, 0x17F, 0x183, and the bytes nothing
-    /// reads (<c>[?]</c>): 0x126–0x12A, 0x141.
+    /// 1..0x6B (<c>tpov_00f7:0141</c>). Raw only: the far pointers 0xE3, 0x143–0x17A, 0x17F, 0x183, the slot
+    /// row 0x126–0x12A (cleared with the other rows, never used) and 0x141 (no instruction of the program names it).
     /// </summary>
     public static RecordFieldCodec CokCreature { get; } = new(0x199,
     [

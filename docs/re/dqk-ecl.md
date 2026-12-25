@@ -23,6 +23,7 @@ Global cells with a rule of their own:
 
 | Cell | Read | Write |
 |---|---|---|
+| $000D | plain, and nothing in the program or the scripts ever writes it: 0. Scripts 42 and 67 read it as the current member's place. Ours answers the current member's place (original-bugs.md, s245) | plain |
 | $0010, $0011 | wall ahead / facing, as Pools | $0011 turns the party, as Pools |
 | $001A | | as Pools |
 | $0022 | plain | view flag; unlike Pools the loaded wall set is kept |

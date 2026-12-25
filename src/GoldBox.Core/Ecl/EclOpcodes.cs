@@ -237,7 +237,7 @@ public static class EclOpcodes
         const EclEffectSource P = EclEffectSource.Program;
         var t = Build();
         EclOpcodeInfo R(byte op, string name, params string[] ops) => new(op, name, ops, EclVariadic.None, ops.Length, P);
-        // Handler offsets are GAME.OVR v1.10 (survey-pod.md section 3.5); meanings not yet read in full are `[?]` there.
+        // Handler offsets are GAME.OVR v1.10 (survey-pod.md section 3.5); what each does: pod-ecl.md section 3.
         t[SetupMon] = R(SetupMon, "SETUPMON", "sprite", "distance", "picture", "extra"); // 0x529: 4th → DS:AEE8, the side mask (pod-ecl.md section 6)
         t[PartyStr] = R(PartyStr, "WAITKEY");                       // 0x1887: a one-item "continue" menu
         t[Undefined1F] = R(Undefined1F, "JOURNAL", "entry");        // 0x2643: prints the line naming journal entry n

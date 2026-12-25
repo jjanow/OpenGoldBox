@@ -115,6 +115,9 @@ public sealed partial class EclMemory
             case 0:
                 switch (a)
                 {
+                    // The current member's place. Two scripts keep it to come back to who was picked, but nothing in the program ever sets it, so
+                    // the stone at the queen's bell always flew by the first member's dexterity (docs/re/original-bugs.md).
+                    case 0x000D when _dqk: return (ushort)Math.Max(Party?.CurrentIndex ?? 0, 0);
                     case 0x0010:
                     {
                         // Some list member has effect 5 (tpov_00ec:27c1, the routine 0x3F uses); the walk stops at the first hit.

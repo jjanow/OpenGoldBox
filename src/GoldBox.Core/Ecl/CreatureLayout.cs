@@ -560,8 +560,8 @@ public sealed class CreatureLayout
         [CreatureField.ItemUsability] = S(0x11A),     // tpov_00f7:0555: the sum of DS:38EA[class] (CokItemClassBits)
         [CreatureField.HpRolled] = S(0x11B),          // by SotSB
         [CreatureField.ClericSlots] = S(0x11C, 5),    // by SotSB; CHRDATA clerics hold 4 at 0x11C
-        [CreatureField.DruidSlots] = S(0x121, 5),     // the ranger's gain 0x120 + i (tpov_00f7:02a9); 0x126–0x12A [?]
-        [CreatureField.SpecialSlots] = S(0x126, 5),   // cleared with the others by tpov_00f7:000f
+        [CreatureField.DruidSlots] = S(0x121, 5),     // the ranger's gain 0x120 + i (tpov_00f7:02a9)
+        [CreatureField.SpecialSlots] = S(0x126, 5),   // the row of class 2: cleared with the others (tpov_00f7:000f), never used; special spells are counted by deity (cok-camp.md section 3)
         [CreatureField.MageSlots] = S(0x12B, 5),      // CHRDATA mages hold 2 at 0x12B; the slot gain 0x12A + i, i = 1..5 (tpov_00f7:03a4); rangers 1–2 (:02ea)
         [CreatureField.XpBase] = S(0x130, 2),         // view 0xF7
         [CreatureField.XpPerRolledHp] = S(0x132),     // view 0xF9
@@ -687,7 +687,7 @@ public sealed class CreatureLayout
         [CreatureField.SpellsKnown] = S(DkkCasterPart + 0x49, 0x73),   // spell i at caster 0x49 + i, i = 1..0x72
         [CreatureField.ClericSlots] = S(DkkCasterPart + 0xBC, 8),      // four lists of 8 levels
         [CreatureField.DruidSlots] = S(DkkCasterPart + 0xC4, 8),
-        [CreatureField.SpecialSlots] = S(DkkCasterPart + 0xCC, 8),     // cleared by tpov_00e5:0000 [?] no reader seen
+        [CreatureField.SpecialSlots] = S(DkkCasterPart + 0xCC, 8),     // cleared by tpov_00e5:0000, filled by no class; read only by index with the other lists (sheet, drain)
         [CreatureField.MageSlots] = S(DkkCasterPart + 0xD4, 8),
     });
 
