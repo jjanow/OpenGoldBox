@@ -32,15 +32,17 @@ The net under the late game: every instruction and every entry of all 26 scripts
 - Keyboard: title, song, the six characters, start menu, streets, overland, boat, shop, hall, temple, vault, camp (magic, alter, rest, mission), tavern fight with summary and
   loot, a fight in the maze, the ending from its script and back into play, saving and loading.
 - Pad: creation with the name and the icon, walking, map, search, view, camp, a save, a fight. Mouse: camp, commands, walking, choosing a member, a fight's questions.
-- Read or tested only: leaving a maze fight over the map's edge (`GtsfFightTests`), the bridge at Loudwater, most towns after the first.
+- s246, from edited saves, with the Amiga's art: the mended bridge at Loudwater with all six posts beaten (the fight with nobody left ends at once, the surrender follows), a maze
+  fight left over the south edge (the script sends the party out; "has won" is the program's line as long as one member stands, `tpov_004d:0566`), areas 3 to 8, 14 to 16 and 18 to 20
+  entered and walked, a wilderness fight, the fight under water. Not played from start to end.
 
 ## Presentation or not play
 
 - DS:A1CE and DS:A1D0, the debug menu's switches.
 - Bytes 15 to 23 of the item types: no reader found in the program. Row 0 of the random items: the rolls start at 1.
 - GSF-B5 (the invisible are attacked): the search for a target is Curse's; the player's case is not reproduced.
-- The Amiga's art and sounds are not imported (`gtsf-art.md` section 3, `sound.md` section 17).
-- v1.00 is named, not imported: its program, scripts and monsters differ.
+- The Amiga's art and sounds are imported (s246; `gtsf-art.md` section 3, `sound.md` section 17).
+- DOS v1.00 is imported (s246, `gtsf-tables.md` section 7): v1.2's rules with its own words, scripts and monsters; seen in the Client at Loudwater's bridge.
 
 ## Stale (markers removed)
 

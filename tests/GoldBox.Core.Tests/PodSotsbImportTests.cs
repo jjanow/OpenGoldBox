@@ -154,7 +154,7 @@ public class PodSotsbImportTests
                 bundles++;
             var got = saved
                 ? PodSotsbImport.LoadSaved(Hex(k.GetProperty("who")), stf, Hex(k.GetProperty("sfx")), recalcs)
-                : PodSotsbImport.Import(Hex(k.GetProperty("who")), stf, Hex(k.GetProperty("sfx")), recalcs);
+                : PodSotsbImport.Import(Hex(k.GetProperty("who")), stf, Hex(k.GetProperty("sfx")), recalcs, dropBundles: true);
             if (calls.Count(c => c.TryGetProperty("mode", out var m) && m.GetInt32() == 4) == 2)
                 secondRecount++;
             if (fail is null && step != calls.Count)
@@ -218,7 +218,7 @@ public class PodSotsbImportTests
             var calls = new Queue<JsonElement>(k.GetProperty("calls").EnumerateArray());
             void Next(PodImportedCharacter c) => Set(calls.Dequeue().GetProperty("after"), c);
             var got = PodSotsbImport.Import(Hex(k.GetProperty("who")), Hex(k.GetProperty("stf")), Hex(k.GetProperty("sfx")),
-                new PodSotsbRecalcs { Abilities = (c, _) => Next(c), Stats = Next, ClassStats = Next });
+                new PodSotsbRecalcs { Abilities = (c, _) => Next(c), Stats = Next, ClassStats = Next }, dropBundles: true);
             Assert.Empty(calls);
             var stem = Path.Combine(dir, $"CHRDATB{member}");
             var rec = File.ReadAllBytes(stem + ".SAV");
@@ -248,12 +248,33 @@ public class PodSotsbImportTests
         var bundle = Item(0x49, 1);
         bundle[0x39] = 2;
         items.AddRange([bundle, Item(5, 2), Item(5, 3), Item(0, 4), Item(0x2D, 5), Item(0x3A, 6), Item(0, 7)]);
-        var c = PodSotsbImport.Import(who, [.. items.SelectMany(x => x)], new byte[20]);
+        var c = PodSotsbImport.Import(who, [.. items.SelectMany(x => x)], new byte[20], dropBundles: true);
         Assert.Equal(5, c.Record[0xAD]);
         Assert.Equal(9, c.Record[0x139]);
         Assert.Equal([5, 6, 7], c.Items.Select(x => (int)x[0]));
         Assert.Equal(2, c.Items[0][0x32]);
         Assert.Equal(0x59, c.Items[1][0x3D]);
         Assert.Equal(2, c.Effects.Count);
+    }
+
+    /// <summary>Players' report POD-B6: the program loses a bundle's scrolls; the port brings them singly.</summary>
+    [Fact]
+    public void A_bundles_scrolls_come_along_singly()
+    {
+        byte[] Item(byte type, byte tag, byte spell = 0)
+        {
+            var b = new byte[0x43];
+            (b[0x2E], b[0], b[0x3C], b[0x2A], b[0x2F]) = (type, tag, spell, 0x77, 102);
+            return b;
+        }
+        var bundle = Item(0x49, 1);
+        bundle[0x39] = 3;
+        var stf = new[] { Item(5, 2), bundle, Item(0x27, 3, 9), Item(0x28, 4, 10), Item(0x27, 5, 11), Item(5, 6) }.SelectMany(x => x).ToArray();
+        var c = PodSotsbImport.Import(new byte[PodSotsbImport.SotsbSize], stf, null);
+        Assert.Equal([2, 3, 4, 5, 6], c.Items.Select(x => (int)x[0]));
+        Assert.Equal([0, 9, 10, 11, 0], c.Items.Select(x => (int)x[0x3C]));
+        Assert.All(c.Items, x => Assert.True(x.Length == PodSotsbImport.ItemSize && x[0x2A] == 0));
+        // a file cut off inside the bundle brings the whole scrolls it holds
+        Assert.Equal([2, 3], PodSotsbImport.Import(new byte[PodSotsbImport.SotsbSize], stf[..(3 * 0x43 + 20)], null).Items.Select(x => (int)x[0]));
     }
 }

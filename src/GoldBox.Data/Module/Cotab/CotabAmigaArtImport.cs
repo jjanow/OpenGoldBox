@@ -166,7 +166,7 @@ public static class CotabAmigaArtImport
         ("TITLE.TLB", "title", "title", -1, Shape.Title),
     ];
 
-    private const int SkyFirst = 250;
+    internal const int SkyFirst = 250;
 
     /// <summary>The art category of a container (DAX name without disk digit, any case) of the game, or null.</summary>
     public static string? Category(string container, Profile? profile = null) =>
@@ -301,7 +301,7 @@ public static class CotabAmigaArtImport
     /// The library's pictures (palettes left out), grouped as the shape reads them: (id, tiles, the colours of the
     /// group's first palette entry or null).
     /// </summary>
-    private static List<(int Id, List<CotabAmigaTile> Tiles, byte[]? Palette)> Pictures(CotabAmigaLibrary lib, Shape shape)
+    internal static List<(int Id, List<CotabAmigaTile> Tiles, byte[]? Palette)> Pictures(CotabAmigaLibrary lib, Shape shape)
     {
         var o = new List<(int, List<CotabAmigaTile>, byte[]?)>();
         if (shape is Shape.ById or Shape.Sprite)
@@ -323,7 +323,7 @@ public static class CotabAmigaArtImport
     }
 
     /// <summary>The colours of an entry's first palette tile (a nested library's, depth first), or null.</summary>
-    private static byte[]? OwnPalette(CotabAmigaLibraryEntry e, string type)
+    internal static byte[]? OwnPalette(CotabAmigaLibraryEntry e, string type)
     {
         if (e.Library is { } child)
             return child.Items.Select(x => OwnPalette(x, child.Type)).FirstOrDefault(p => p is not null);
@@ -338,7 +338,7 @@ public static class CotabAmigaArtImport
     /// program draws it, at minus its row and column offsets (SotSB's sky tiles are cropped: 24×15 at row 5 of DOS's
     /// 24×24, 88×45 at row 3 of 88×48), the rest the see-through <paramref name="hole"/>. Null when it does not fit.
     /// </summary>
-    private static List<DaxPicture>? FitPlaced(IReadOnlyList<DaxPicture> dos, byte[] px, CotabAmigaTile t, int hole)
+    internal static List<DaxPicture>? FitPlaced(IReadOnlyList<DaxPicture> dos, byte[] px, CotabAmigaTile t, int hole)
     {
         if (dos.Count != 1 || dos[0].Items.Count != 1)
             return null;
@@ -457,7 +457,7 @@ public static class CotabAmigaArtImport
     }
 
     /// <summary>Amiga indices to EGA order; a hole (<see cref="CotabAmigaTile.Transparent"/>) to <paramref name="hole"/> (0 when none).</summary>
-    private static byte[] Remap(byte[] px, int[] order, int hole)
+    internal static byte[] Remap(byte[] px, int[] order, int hole)
     {
         var o = new byte[px.Length];
         for (int i = 0; i < px.Length; i++)
@@ -554,7 +554,7 @@ public static class CotabAmigaArtImport
     /// Fits one Amiga picture (tiles in EGA order) to the DOS block <paramref name="container"/> <paramref name="id"/> and
     /// adds it for the banks it belongs to (see the class summary), or records why not.
     /// </summary>
-    private static void Place(List<Block> blocks, List<string> skipped, DosArt dos, string container, int id, string file,
+    internal static void Place(List<Block> blocks, List<string> skipped, DosArt dos, string container, int id, string file,
         int amigaId, List<byte[]> px, List<CotabAmigaTile> tiles,
         Func<IReadOnlyList<DaxPicture>, bool, List<DaxPicture>?>? fit = null, byte[]? palette = null)
     {
@@ -650,7 +650,7 @@ public static class CotabAmigaArtImport
     }
 
     /// <summary>The DOS documents of the module being written (the template).</summary>
-    private sealed class DosArt(string root)
+    internal sealed class DosArt(string root)
     {
         private readonly Dictionary<(string, int, int), (ArtDocument Doc, IReadOnlyList<DaxPicture> Frames)?> _cache = [];
 
@@ -765,7 +765,7 @@ public static class CotabAmigaArtImport
         });
     }
 
-    private static void Write(string moduleRoot, Block b, byte[] palette)
+    internal static void Write(string moduleRoot, Block b, byte[] palette)
     {
         var rel = ArtDocument.PathOf(Variant, b.Container, b.Bank, b.Id);
         string Out(string r) => Path.Combine(moduleRoot, r.Replace('/', Path.DirectorySeparatorChar));
@@ -798,6 +798,39 @@ public static class CotabAmigaArtImport
         var r = new RoundTripReport();
         var root = module.Modules.Main.Root;
         var (blocks, palette, _, _) = Build(amigaDir, root);
+        var expected = CheckBlocks(r, root, blocks, palette);
+        if (For(amigaDir).FightPaletteEntry is not null)
+        {
+            expected.Add(CotabAmigaPalettesDocument.RelativePath);
+            var palettesPath = Path.Combine(root, CotabAmigaPalettesDocument.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+            var want = Palettes(amigaDir);
+            if (!File.Exists(palettesPath) || ModuleJson.Read<CotabAmigaPalettesDocument>(palettesPath) is not { } gotPal
+                || !gotPal.Game.SequenceEqual(want.Game) || !gotPal.Fight.SequenceEqual(want.Fight))
+                r.Mismatches.Add($"{CotabAmigaPalettesDocument.RelativePath}: missing or not ALWAYS.TLB's entries 0 and 87");
+        }
+        if (SotsbFont(amigaDir) is (_, { } wantFont))
+        {
+            expected.Add(SotsbAmigaFontDocument.RelativePath);
+            var fontPath = Path.Combine(root, SotsbAmigaFontDocument.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(fontPath) || ModuleJson.Read<SotsbAmigaFontDocument>(fontPath) is not { } gotFont
+                || !gotFont.Rows.SequenceEqual(wantFont.Rows))
+                r.Mismatches.Add($"{SotsbAmigaFontDocument.RelativePath}: missing or not SECRET.FON's bytes");
+        }
+        NothingElse(r, root, expected);
+        return r;
+    }
+
+    /// <summary>The same for blocks that bring their own palettes and nothing beside them (Gateway's import).</summary>
+    internal static RoundTripReport CheckBlocks(string root, IReadOnlyList<Block> blocks)
+    {
+        var r = new RoundTripReport();
+        NothingElse(r, root, CheckBlocks(r, root, blocks, []));
+        return r;
+    }
+
+    /// <summary>Compares each block with its document; the documents' paths.</summary>
+    private static HashSet<string> CheckBlocks(RoundTripReport r, string root, IReadOnlyList<Block> blocks, byte[] palette)
+    {
         var expected = new HashSet<string>(StringComparer.Ordinal);
         foreach (var b in blocks)
         {
@@ -818,26 +851,14 @@ public static class CotabAmigaArtImport
                                                       && p.First.Items.Count == p.Second.Items.Count
                                                       && p.First.Items.Zip(p.Second.Items).All(q => q.First.AsSpan().SequenceEqual(q.Second)));
             var png = Path.Combine(root, PorArtCodec.FramePath(rel[..^5], doc.Animation, 0).Replace('/', Path.DirectorySeparatorChar));
-            if (!same || IndexedPng.Palette(File.ReadAllBytes(png)) is not { } pal || !pal.AsSpan(0, 48).SequenceEqual(b.Palette ?? palette))
+            if (!same || IndexedPng.Palette(File.ReadAllBytes(png)) is not { } pal || !pal.AsSpan(0, (b.Palette ?? palette).Length).SequenceEqual(b.Palette ?? palette))
                 r.Mismatches.Add($"amiga {b.Container} {b.Bank} {b.Id}: frames or palette differ from the Amiga library");
         }
-        if (For(amigaDir).FightPaletteEntry is not null)
-        {
-            expected.Add(CotabAmigaPalettesDocument.RelativePath);
-            var palettesPath = Path.Combine(root, CotabAmigaPalettesDocument.RelativePath.Replace('/', Path.DirectorySeparatorChar));
-            var want = Palettes(amigaDir);
-            if (!File.Exists(palettesPath) || ModuleJson.Read<CotabAmigaPalettesDocument>(palettesPath) is not { } gotPal
-                || !gotPal.Game.SequenceEqual(want.Game) || !gotPal.Fight.SequenceEqual(want.Fight))
-                r.Mismatches.Add($"{CotabAmigaPalettesDocument.RelativePath}: missing or not ALWAYS.TLB's entries 0 and 87");
-        }
-        if (SotsbFont(amigaDir) is (_, { } wantFont))
-        {
-            expected.Add(SotsbAmigaFontDocument.RelativePath);
-            var fontPath = Path.Combine(root, SotsbAmigaFontDocument.RelativePath.Replace('/', Path.DirectorySeparatorChar));
-            if (!File.Exists(fontPath) || ModuleJson.Read<SotsbAmigaFontDocument>(fontPath) is not { } gotFont
-                || !gotFont.Rows.SequenceEqual(wantFont.Rows))
-                r.Mismatches.Add($"{SotsbAmigaFontDocument.RelativePath}: missing or not SECRET.FON's bytes");
-        }
+        return expected;
+    }
+
+    private static void NothingElse(RoundTripReport r, string root, HashSet<string> expected)
+    {
         var amigaRoot = Path.Combine(root, "art", Variant);
         if (Directory.Exists(amigaRoot))
             foreach (var f in Directory.EnumerateFiles(amigaRoot, "*.json", SearchOption.AllDirectories))
@@ -846,6 +867,5 @@ public static class CotabAmigaArtImport
                 if (!expected.Contains(rel))
                     r.Mismatches.Add($"{rel}: not an Amiga block the import writes");
             }
-        return r;
     }
 }

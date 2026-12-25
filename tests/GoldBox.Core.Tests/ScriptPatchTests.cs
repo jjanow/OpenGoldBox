@@ -58,8 +58,9 @@ public sealed class ScriptPatchTests
                 Assert.False(e.OldBytes.AsSpan().SequenceEqual(e.NewBytes), $"{p.Id} ${e.At:X4} changes nothing");
             }
         }
-        // Two repairs of one block never touch the same bytes, so their order doesn't matter.
-        foreach (var block in ScriptPatches.All.GroupBy(p => (p.Game, p.Target, p.Block)))
+        // Two repairs of one release's block never touch the same bytes, so their order doesn't matter.
+        foreach (var block in ScriptPatches.All.SelectMany(p => p.Releases.Select(r => (Patch: p, Release: r)))
+            .GroupBy(x => (x.Patch.Game, x.Patch.Target, x.Patch.Block, x.Release), x => x.Patch))
         {
             var taken = new HashSet<int>();
             foreach (var (p, e) in block.SelectMany(p => p.Edits.Select(e => (p, e))))

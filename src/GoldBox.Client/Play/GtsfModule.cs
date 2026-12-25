@@ -53,7 +53,7 @@ public sealed class GtsfModule(IGameContent content, string? gameDir = null)
     {
         var w = W;
         var blocks = w.ClientArt.GtsfTitleBlocks();
-        var title = new GtsfTitleScreen(blocks, w.Palette.PictureRun,
+        var title = new GtsfTitleScreen(blocks, w.Palette.PictureRun, w.Palette.Base,
             () => (w.Player.Sound as ITitleSound)?.StartTitle(),
             () => w.Player.Sound is GtsfClientSound { SongPlaying: true },
             () =>

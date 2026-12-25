@@ -15,6 +15,7 @@ public class GtsfArtTests
     public void Five_planes_give_indices_up_to_31_and_encode_back()
     {
         var maps = new byte[24];
+        maps[0] = 0x0F; maps[1] = 0x0C; maps[2] = 0x04; // colour 16: gold
         maps[6] = 0xF1; maps[7] = 0x20; maps[8] = 0x03; // colour 18: 1, 0, 3; colour 26: 15, 2, 0
         var b = Block(0x0C, maps, [0b1000_0001, 0b0100_0001, 0b0010_0001, 0b0001_0001, 0b0000_1001]);
         var p = DaxPicture.DecodePlanes(b, 0, out int end);
@@ -23,7 +24,7 @@ public class GtsfArtTests
         Assert.Equal((2, 3), (p.X, p.Y));
         Assert.Equal(b, p.Encode());
         var own = p.OwnColours!;
-        Assert.Equal(new byte[] { 0, 0, 0, 20, 20, 20 }, own[..6]); // 16 and 17: never loaded, the BIOS's
+        Assert.Equal(new byte[] { 243, 195, 65 }, own[..3]);
         Assert.Equal(new byte[] { 4 << 2, 0, 12 << 2 }, own[6..9]);
         Assert.Equal(new byte[] { 243, 8 << 2, 0 }, own[30..33]);
     }

@@ -126,3 +126,12 @@ No reader of byte 15 or of the 8 further bytes was found in the decompiled text:
   `Gtsf.MenuEntryDevice` are Gateway's two more. State words: `Gtsf.State1` to `31`. Whole lines in the data segment:
   `Gtsf.DS.<offset>` (camp 0bee, magic 0c17, alter 0c40, order 0c6a and 0c93, difficulty 0cbc, yes / no 14a8).
 - Page prompt: GAME.OVR 0x51D52.
+
+## 7. v1.00
+
+GAME.OVR 346,335 bytes; unpacked GAME.EXE image 41,136 bytes with DS:xxxx = 0x4C50 + xxxx. The data segment is v1.2's byte for byte but for DS:0B70 to 0B98
+(a line of the map editor) and three bytes at DS:541C. The overlay lines up with v1.2's in 51 runs (shift 0 to -1287); `GtsfRelease` lays both files
+out as v1.2's and leaves what lies between the runs zero. All readers and all texts but three agree there; about 15,500 bytes inside the runs differ (mostly addresses that
+moved) and some 6,000 lie outside them: that code was not read, so what else v1.00's rules did otherwise is `[?]`. Of the texts it lacks
+`Gtsf.006a.3791` (effect 0xA1), `Gtsf.0168.0ae4` (a colon, not used) and `Gtsf.00d3.3af3` (no fireball under water; its own line of the same words is used).
+The bridge at Loudwater (GSF-B2) counts the fighters below zero as well as the captains: script patch `gtsf-loudwater-bridge-v100`. Tests: `GtsfReleaseTests`.

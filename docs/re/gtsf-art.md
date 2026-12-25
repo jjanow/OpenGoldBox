@@ -21,8 +21,9 @@ All 538 pictures decode and encode back to the same bytes. `WALLDEF` and the fon
 ## 2. The colours
 
 Colours 0 to 15 are the EGA ones. Colour 16 + i has red, green and blue in bytes 3i, 3i + 1, 3i + 2 of the 24: low nibbles for colours 16 to 23, high nibbles for 24 to 31
-(`tpov_0149:025d`). The upload `tpov_0150:17ce` waits for the retrace and writes nibble x 4 into the 6-bit DAC **from colour 18 on**, 14 colours. So 16 and 17 are never
-loaded and keep the BIOS's mode 13h colours, black and (5, 5, 5), although the pictures use both. The upload is skipped when the colours are the ones loaded last.
+(`tpov_0149:025d`). The upload `tpov_0150:17ce` waits for the retrace and writes nibble x 4 into the 6-bit DAC from colour 18 on, 14 colours. It is skipped when the
+colours are the ones loaded last. Colours 16 and 17 are the same two golds, F3C341 and F39241, in every file, and the running game shows them: DOSBox-X, v1.2, title
+page 4, has the gold frame in exactly F3C341. So they are loaded once, somewhere not found. (Read wrongly before as "never loaded, black and dark grey".)
 
 The card holds one such set: the last picture drawn decides it. The files are made for that: one set for all combat icons (`CPIC`), three for walls (`8X8D`), one for
 heads and bodies but the last few, and one for each encounter picture (`PIC`). The Client keeps the sets of walls, icons and the current picture apart,
@@ -33,12 +34,20 @@ EGA, Tandy and CGA modes map the 32 colours down with the header's maps, or by a
 The combat icons' loader (`tpov_0138:0000`) swaps colours 0 and 8 and makes 8 see-through; `ICON` alone also turns 13 into 0 (`:028b`). Under water only
 palette entry 8 turns blue (`tpov_012f:0180`, put back by `:01d5`; $4CF7).
 
-## 3. The Amiga's art (not imported, s244)
+## 3. The Amiga's art (imported s246)
 
 `*.TLB` libraries as Curse's, with five planes and 32 colours of 4 bits a gun: the depth of the DOS VGA art. Compared by drawing (each DOS colour against the
 pen that stands in its place): PIC 71 of 73 the same, HEAD 20 of 20, BODY 13 of 17 (4 have no DOS block), CPIC 117 of 130, COMSPR 24 of 26, CBODY 128 of 128, BIGPIC 5 of 12 (its
-frames are drawn anew). The encounter pictures' own colours differ by rounding only. So "Best" is the DOS art, and an import would change only the sixteen common colours.
-Its reader exists (`goldbox-tools cotab-amiga-art DIR OUT` dumps all but eight entries of `WALLS.TLB`).
+frames are drawn anew). The encounter pictures' own colours differ by rounding only, so "Best" is the DOS art and ART: AMIGA shows the Amiga's.
+
+- **Import** `GtsfAmigaArtImport` (over `CotabAmigaArtImport`'s library reader): the blocks under their DOS names and numbers, the pens moved to the DOS order.
+- **Palettes** in the program `h0`, as displacements from A4, 32 words each: fight -$7494; heads and bodies below 50 -$7434, from 50 on -$73D4; 3D view -$7374; overland
+  -$7314; BIGPIC 120 and 121 -$7254, 122 -$71F4, 123 -$7194, 124 -$7134, 125 -$70D4, 126 to 131 -$72B4; title -$5E52 (its pages patch single pens).
+- **Fight pens** the program sets at the start (`h0:28`): under water (+$99EE) pen 0 blue, 13 magenta; in the wilderness (+$97CC = 0) pen 0 brown, 13 blue; else
+  pen 0 $303030, 13 magenta. The Client has one fight palette with the brown at 13 and picks the ground (`CombatArt.AmigaPen0`, `CombatScreen.BlueGround`).
+- **Left out, the DOS block is drawn:** PIC 29, BIGPIC 126 and 131, BODY 1, 7, 50, 52, CPIC 149, 161, 178 and bank 6 of 209. `SPRIT.TLB` and `TILES.TLB` have no DOS counterpart.
+  Entry 209 of wall sets 15, 30, 31, 36 and the common set's entry 202 are filled with the DOS tiles.
+- Seen in the Client: all title pages, the opening, streets of twelve towns, the overland, camp, encounters, and fights in a maze, in the wild and under water; ART switched while playing.
 
 ## 4. Walls, the overland and the pictures' files
 

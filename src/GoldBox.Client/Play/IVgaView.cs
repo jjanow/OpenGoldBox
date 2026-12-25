@@ -13,6 +13,10 @@ public interface IVgaView
     /// <summary>A picture in the window in place of the 3D view.</summary>
     void DrawPicture(IndexedFrame f, int block, PodGame? game = null);
 
+    /// <summary>The data hold that picture: a script asks for some that were never shipped (Pools' spectre in the temple of Tyr,
+    /// PIC 107), and the 3D view stays.</summary>
+    bool HasPicture(int block) => true;
+
     /// <summary>A picture over the whole window, with the party's marker when it is the overland's map.</summary>
     void DrawOutdoor(IndexedFrame f, int v, PodGame game, bool marker);
 

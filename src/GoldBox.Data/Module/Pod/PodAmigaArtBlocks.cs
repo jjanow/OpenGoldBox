@@ -19,7 +19,7 @@ namespace GoldBox.Data.Module.Pod;
 /// <item>A party member's CBODY and CHEAD are recoloured with the member's EGA colours 0–15 (PoD <c>root:3051</c>,
 /// <c>PodMemberIcon</c>): their pens go back to the EGA colour the Amiga program's table <see cref="EgaPens"/> gives
 /// them, and after the recolour <see cref="MemberPens"/> turns EGA colour c into pen <c>EgaPens[c]</c> of the range.</item>
-/// <item>SPRIT (not drawn by the PoD Client) and the blocks the import left to DOS stay DOS.</item>
+/// <item>SPRIT and the blocks the import left to DOS stay DOS.</item>
 /// </list>
 /// </summary>
 public sealed class PodAmigaArtBlocks(GameModule module, Func<PorArtChoice> choice)

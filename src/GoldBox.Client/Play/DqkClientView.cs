@@ -102,6 +102,8 @@ public sealed class DqkClientView : IVgaView
     private long _since;
     private PodStill? _outdoor;
 
+    public bool HasPicture(int block) => _shown == ("PIC1", block) ? _picture is not null : _module.ArtData("PIC1", block) is not null;
+
     public void DrawPicture(IndexedFrame f, int block, PodGame? game = null)
     {
         if (_shown != ("PIC1", block))

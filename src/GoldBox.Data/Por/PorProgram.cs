@@ -25,6 +25,9 @@ public sealed class PorProgram
         Overlay = gameOvr;
     }
 
+    /// <summary>A program whose load image is at hand already.</summary>
+    internal PorProgram(byte[] image, int dataSegment, byte[]? gameOvr) => (Image, DataSegment, Overlay) = (image, dataSegment, gameOvr);
+
     public static PorProgram? Open(PorGameDirectory game)
     {
         var exe = game.Find("START.EXE");

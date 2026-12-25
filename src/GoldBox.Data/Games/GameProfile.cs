@@ -103,7 +103,8 @@ public static class GameProfiles
 
     /// <summary>
     /// Gateway to the Savage Frontier (DOS v1.2; docs/re/survey-gtsf.md): Curse's program, records and rules tables with 32-colour pictures, a vault
-    /// and difficulty levels. The program is GAME.EXE (no START.EXE); v1.00 differs in program, scripts and monsters and is named only.
+    /// and difficulty levels. The program is GAME.EXE (no START.EXE). v1.00 plays by v1.2's rules with its own words, scripts and monsters
+    /// (<see cref="Gtsf.GtsfRelease"/>).
     /// </summary>
     public static GameProfile Gtsf { get; } = new()
     {
@@ -121,6 +122,7 @@ public static class GameProfiles
         KnownReleases = new Dictionary<string, string>
         {
             ["97fdc658a0939a24c63fb0c5786625e3c26924a3550068c70859fcd790470c08"] = "1.2",
+            ["3d8cc7c48c961975937162822a377ffe27236ec3745bd8d032ae768bba9e6393"] = "1.0",
         },
         Importable = true, // since s244 (step 7)
     };

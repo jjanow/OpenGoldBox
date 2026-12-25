@@ -97,7 +97,7 @@ public sealed class DqkPartyRulesTests
     public void The_rules_match_the_program(string kind)
     {
         var ds = Segment.Value;
-        var recalc = new PodRecalc(ds, PodTables.Dqk) { FaithfulConEffect = true, ThiefDexAsProgram = true };
+        var recalc = new PodRecalc(ds, PodTables.Dqk) { FaithfulConEffect = true, FaithfulAttackRate = true, ThiefDexAsProgram = true };
         var training = new PodTraining(ds, PodTables.Dqk) { ByteHp = true, FaithfulConDivision = true, CutBeforeQuestion = true, FaithfulReadyFlag = true };
         var problems = new List<string>();
         int n = 0;
@@ -168,7 +168,7 @@ public sealed class DqkPartyRulesTests
     public void Creation_matches_the_program(string kind)
     {
         var ds = Segment.Value;
-        var recalc = new PodRecalc(ds, PodTables.Dqk) { FaithfulConEffect = true, ThiefDexAsProgram = true };
+        var recalc = new PodRecalc(ds, PodTables.Dqk) { FaithfulConEffect = true, FaithfulAttackRate = true, ThiefDexAsProgram = true };
         var templates = DqkData.Open().Read("ITEM.DAT")!.Chunk(17).Where(t => t.Length == 17).Select(t => DqkRecord.TemplateFromFile(t)).ToList();
         var problems = new List<string>();
         int n = 0;

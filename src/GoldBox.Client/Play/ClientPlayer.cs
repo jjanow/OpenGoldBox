@@ -1584,8 +1584,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         try
         {
             VenueScreens.Loot(t, outcome, state.Duel, Game()?.Encounter.NpcsTakingShare ?? []);
-            if (IsSotsb())
-                CotabAmigaCommand?.Invoke(255); // the Amiga port's loot routine ends with word 255 (h0:30992): track 2 stops
+            if (IsSotsb() || Game()?.Content.Game == GameProfiles.Gtsf)
+                CotabAmigaCommand?.Invoke(255); // the Amiga port's loot routine ends with word 255 (h0:30992, Gateway's h0:2a8fe): the song stops
         }
         finally
         {

@@ -35,8 +35,9 @@ public static class GtsfImporter
         Program(game, im);
         im.Art();
         Sound(game, im);
-        Amiga(amigaDir, outDir, im);
+        Cotab.CotabAmigaArtReport? amigaArt = Amiga(amigaDir, outDir, im);
         im.Inputs();
+        report.Inputs.AddRange(amigaArt?.Inputs ?? []);
         new ModuleManifest
         {
             FormatVersion = ModuleManifest.CurrentFormatVersion,
@@ -46,7 +47,8 @@ public static class GtsfImporter
             Game = GameProfiles.Gtsf.Id,
             Rules = GameProfiles.Gtsf.Rules,
             Vm = Vm.Name,
-            Art = new ModuleArt { Variants = ["dos"] },
+            Art = amigaArt is null ? new ModuleArt { Variants = ["dos"] }
+                : new ModuleArt { Variants = ["dos", GtsfAmigaArtImport.Variant], Defaults = GtsfAmigaArtImport.BestDefaults() },
             Source = new ModuleSource
             {
                 Importer = PorImporter.ImporterName,
@@ -74,10 +76,16 @@ public static class GtsfImporter
     }
 
     /// <summary>The Amiga art and sound from <paramref name="amigaDir"/> (null: none).</summary>
-    private static void Amiga(string? amigaDir, string outDir, DaxImport im)
+    private static Cotab.CotabAmigaArtReport? Amiga(string? amigaDir, string outDir, DaxImport im)
     {
-        if (amigaDir is not null)
-            im.Report.Notes.Add("the Amiga files are not read: this game plays with its DOS art and sound");
+        if (amigaDir is null)
+            return null;
+        ModuleJson.Write(im.Out(CotabAmigaSoundDocument.RelativePath), GtsfAmigaSoundImport.Document(amigaDir));
+        im.Report.Notes.Add($"Amiga sound: {CotabAmigaSoundDocument.RelativePath} from {amigaDir}");
+        var art = GtsfAmigaArtImport.Import(amigaDir, outDir);
+        im.Report.Notes.Add($"Amiga art: {art.Pictures} pictures under art/amiga; {art.Skipped.Count} Amiga pictures left out");
+        im.Report.Notes.AddRange(art.Skipped.Select(s => "  left out: " + s));
+        return art;
     }
 
     /// <summary>The shipped characters (.GUY, .SWG, .FX), after the manifest.</summary>

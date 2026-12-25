@@ -41,6 +41,10 @@ public sealed class SotsbRecalc
     /// program oracle runs with true.</summary>
     public bool FaithfulHumanThiefRow { get; init; }
 
+    /// <summary>The attack rate as the program sets it, class by class, each writing over the last: a former fighter's 3/2 over
+    /// a ranger's 2/1. An original bug (original-bugs.md); the port keeps the best unless this is set, for the oracles.</summary>
+    public bool FaithfulAttackRate { get; init; }
+
     /// <summary>[Test seam] True: the Dexterity table's two typing errors as the program has them (false, the default:
     /// mended, <see cref="LevelStatsTables.MendThiefDex"/>). The oracle tests run with true.</summary>
     public bool ThiefDexAsProgram { get; init; }
@@ -440,6 +444,8 @@ public sealed class SotsbRecalc
     public void Class(EclCharacter c)
     {
         var r = c.Record;
+        byte best = 0;
+        void Rate(byte rate) => r[0x121] = best = FaithfulAttackRate ? rate : Math.Max(best, rate);
         r[0x6A] = 0;
         for (int k = 0; k < 7; k++)
         {
@@ -452,16 +458,16 @@ public sealed class SotsbRecalc
             if (k is 3 or 2)
             {
                 if (lvl > 6)
-                    r[0x121] = 3;
+                    Rate(3);
                 if (lvl > 12)
-                    r[0x121] = 4;
+                    Rate(4);
             }
             else if (k == 4)
             {
                 if (lvl > 7)
-                    r[0x121] = 3;
+                    Rate(3);
                 if (lvl > 14)
-                    r[0x121] = 4;
+                    Rate(4);
             }
         }
         Slots(c);
@@ -483,16 +489,16 @@ public sealed class SotsbRecalc
             if (k is 2 or 3)
             {
                 if (lvl >= 13)
-                    r[0x121] = 4;
+                    Rate(4);
                 else if (lvl > 6)
-                    r[0x121] = 3;
+                    Rate(3);
             }
             else if (k == 4)
             {
                 if (lvl >= 15)
-                    r[0x121] = 4;
+                    Rate(4);
                 else if (lvl > 7)
-                    r[0x121] = 3;
+                    Rate(3);
             }
             else if (k == 6 && lvl > 0)
                 ThiefSkills(r);

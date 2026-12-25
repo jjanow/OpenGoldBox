@@ -11,9 +11,8 @@ namespace GoldBox.Core.Tests;
 /// </summary>
 public sealed class GtsfScriptSweepTests
 {
-    private static List<(int Disk, int Script, byte[] Block)> Scripts()
+    private static List<(int Disk, int Script, byte[] Block)> Scripts(GoldBox.Data.Games.GtsfGameDirectory game)
     {
-        var game = GtsfData.Open();
         return [.. from disk in Enumerable.Range(1, 8)
                    from script in Enumerable.Range(0, 256)
                    let block = game.LoadBlock(disk, script)
@@ -22,12 +21,18 @@ public sealed class GtsfScriptSweepTests
     }
 
     [GtsfFact]
-    public void Every_instruction_and_every_vector_of_every_script_runs()
+    public void Every_instruction_and_every_vector_of_every_script_runs() => Sweep(GtsfData.Open());
+
+    /// <summary>The same of v1.00, eleven of whose scripts are other ones.</summary>
+    [Gtsf10Fact]
+    public void Every_instruction_and_every_vector_of_v1_00_runs() => Sweep(new(GtsfData.Dir10!));
+
+    private static void Sweep(GoldBox.Data.Games.GtsfGameDirectory game)
     {
         var p = EclProfiles.Gtsf12;
         var fails = new List<string>();
         int count = 0;
-        var scripts = Scripts();
+        var scripts = Scripts(game);
         foreach (var (disk, script, block) in scripts)
         {
             foreach (var i in new EclAnalysis(block, p).Instructions.Values)

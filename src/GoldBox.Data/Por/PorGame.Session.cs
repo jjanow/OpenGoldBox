@@ -16,6 +16,7 @@ public sealed partial class PorGame : IGameSession
     /// <summary>PoR's view modes 2–4, or CoK's game mode 3 (<see cref="AreaLoop.CokOverlandMode"/>, command read
     /// <c>tpov_0092:09ec</c>).</summary>
     public bool OnOverland => Overland.Commands(Memory) || Loop.CokOverlandMode;
+    public bool OnTileMap => Loop.InTileMap;
     /// <summary>CoK's overland (game mode 3) takes PgUp / PgDn / End / Home as the diagonals (<c>tpov_0092:09ec</c>).</summary>
     public bool TravelsDiagonally => Loop.CokOverlandMode;
     /// <summary>CoK's mode-3 line has ENCAMP only besides the moves (<c>tpov_0092:09ec</c>, cok-ecl.md section 7.13), as PoD's.</summary>

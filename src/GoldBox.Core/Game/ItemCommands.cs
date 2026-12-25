@@ -30,6 +30,18 @@ public static class ItemCommands
     public const int Readied = 0x34, Cursed = 0x36, Kind = 0x3E;
 
     /// <summary>
+    /// The items with a handler (kind above 0x7F) that <paramref name="change"/> took off <paramref name="c"/>. A class change
+    /// clears +0x34 of what the new class can't use and never runs the item's handler, so the item's power stays on for good (an
+    /// original bug, docs/re/original-bugs.md): the caller runs the handler, as for an item put away by hand.
+    /// </summary>
+    public static List<byte[]> TakenOffBy(EclCharacter c, Action change)
+    {
+        var on = c.Items.Where(i => i[Readied] != 0 && i[Kind] > 0x7F).ToList();
+        change();
+        return [.. on.Where(i => i[Readied] == 0)];
+    }
+
+    /// <summary>
     /// 0x2250A on the current creature (DS:5D92), <paramref name="context"/> = DS:49F3:
     /// <list type="bullet">
     /// <item>Readied: cursed (0x36 ≠ 0) → "It's Cursed" (refusal 4); else 0x34 := 0 and, for kind 0x3E &gt; 0x7F, the

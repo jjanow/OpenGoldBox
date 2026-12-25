@@ -56,7 +56,7 @@ public sealed partial class SettingToggle
                 refuse: LooksLikeAmiga),
             ["THE UNPACKED AMIGA DISKS, FOR THE", "AMIGA ART; IMPORTED ON THE NEXT START"])
         {
-            Explanation = "THE UNPACKED AMIGA DISKS OF THE GAME YOU PLAY (POOL OF RADIANCE, CURSE, SILVER BLADES OR CHAMPIONS OF KRYNN), FOR THE " +
+            Explanation = "THE UNPACKED AMIGA DISKS OF THE GAME YOU PLAY (POOL OF RADIANCE, CURSE, SILVER BLADES, THE KRYNN GAMES OR GATEWAY), FOR THE " +
                 "AMIGA ART (POOLS OF DARKNESS: ITS AMIGA SOUND). CONFIRM OPENS A FOLDER PICKER, WHICH REFUSES A FOLDER WITHOUT THE AMIGA PROGRAM AND ART. " +
                 "NONE: DOS ART ONLY. IMPORTED ON THE NEXT START. THE SAME AS --AMIGA.",
         };
@@ -74,7 +74,8 @@ public sealed partial class SettingToggle
             // Curse of the Azure Bonds' and Secret of the Silver Blades' Amiga disks have no PIC.DAX: their program and
             // art libraries.
             return LooksLikeCotabAmiga(dir) is null || LooksLikeSotsbAmiga(dir) is null || LooksLikePodAmiga(dir) is null
-                || LooksLikeCokAmiga(dir) is null || LooksLikeDkkAmiga(dir) is null ? null : "NO AMIGA PROGRAM AND PIC.DAX HERE";
+                || LooksLikeCokAmiga(dir) is null || LooksLikeDkkAmiga(dir) is null || LooksLikeGtsfAmiga(dir) is null
+                    ? null : "NO AMIGA PROGRAM AND PIC.DAX HERE";
         }
     }
 
@@ -93,6 +94,25 @@ public sealed partial class SettingToggle
                 if (Data.Module.Cotab.CotabAmigaSoundImport.Find(dir, name) is null)
                     return "NO " + name.ToUpperInvariant() + " HERE";
             return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return "FOLDER NOT READABLE";
+        }
+    }
+
+    /// <summary>Null when <paramref name="dir"/> holds Gateway to the Savage Frontier's unpacked Amiga disks (its program <c>GateWay</c>, the
+    /// two sound libraries and the art libraries; the three disks may be subfolders), else what is missing.</summary>
+    public static string? LooksLikeGtsfAmiga(string dir)
+    {
+        try
+        {
+            if (!Directory.Exists(dir))
+                return "NO GATEWAY TO THE SAVAGE FRONTIER HERE";
+            foreach (var name in Data.Module.Gtsf.GtsfAmigaSoundImport.InputFiles)
+                if (Data.Module.Cotab.CotabAmigaSoundImport.Find(dir, name) is null)
+                    return "NO " + name.ToUpperInvariant() + " HERE";
+            return Data.Module.Gtsf.GtsfAmigaArtImport.Missing(dir) is [var library, ..] ? "NO " + library + " HERE" : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {

@@ -573,6 +573,8 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   picture are DOS's and named in the report. `.amiga-art.done` in the module's root is written last: the art is whole.
   Categories `wall`, `picture`, `portrait`, `icon`, `sprite`, `combatGround`, `title`, Amiga in the manifest for each. Client: a
   palette of 32 takes a run of 32 of the screen's 256 (`ScreenPalette.Wide.cs`); the fight's runs are kept, the others reused.
+- **Gateway Amiga art (s246):** `goldbox-import gtsf GAMEDIR OUTDIR --amiga DIR` (the three Amiga v1.0 disks unpacked), `GtsfAmigaArtImport`, laid out as DOS's with 32-colour
+  palettes as Champions'; what is left to DOS: docs/re/gtsf-art.md section 3. Its sounds are written as `audio/amiga/cotab-sound.json` (Curse's format).
 - `kind` names follow what the engine draws: `picture`, `portraitHead`, `portraitBody`, `sprite`, `icon`, `wallset`
   (symbol sheets, plus the WALLDEF layout in JSON), `backdrop`, `combatGround`, `tile`, `frame`, `font`, `title`.
 - The palette values themselves come from the player's files at import. The engine source holds none (see PLAN section 9,

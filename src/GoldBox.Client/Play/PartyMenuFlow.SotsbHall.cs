@@ -73,7 +73,8 @@ public sealed partial class PartyMenuFlow
             return true;
         int cls = choices[row];
         var g = SotsbGame();
-        SotsbClassChange.Change(c, cls, recalc.AfterClassChange, t => recalc.Items[t, 13]);
+        foreach (var item in ItemCommands.TakenOffBy(c, () => SotsbClassChange.Change(c, cls, recalc.AfterClassChange, t => recalc.Items[t, 13])))
+            g.Vm.SotsbItemHandler?.Invoke(c, item, true);
         Say(c.NameInText + (ST("ChangeIsNow") ?? " IS NOW A ") + ClassName(cls) + (ST("ChangeIsNowEnd") ?? "."), 10);
         var fx = g.OutsideEffects;
         foreach (byte id in (byte[])[8, 0x69])

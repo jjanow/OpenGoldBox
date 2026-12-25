@@ -24,12 +24,15 @@ public sealed partial class ClientAudio
 
     /// <summary>The audio output for PoD (no PoR sound table), or null when audio is unavailable.</summary>
     /// <param name="amiga">PoD Amiga's samples and <c>pod.mx</c> (<c>audio/amiga/pod-sound.json</c>): the Amiga device plays them.</param>
-    public static ClientAudio? OpenPod(ClientSoundDevice? device, (CotabAmigaSoundImage Samples, SotsbMxImage Music)? amiga = null)
+    /// <param name="curse">Gateway Amiga's samples and songs: its dispatcher <c>h0:2b82e</c> is Curse's (sound.md section 17).</param>
+    public static ClientAudio? OpenPod(ClientSoundDevice? device, (CotabAmigaSoundImage Samples, SotsbMxImage Music)? amiga = null,
+        CotabAmigaSoundImage? curse = null)
     {
         Microsoft.Xna.Framework.Audio.DynamicSoundEffectInstance? output = null;
         try
         {
-            IAmigaGameSound? cotab = amiga is { } pa ? new SotsbAmigaSound(pa.Samples, pa.Music, SampleRate) : null;
+            IAmigaGameSound? cotab = amiga is { } pa ? new SotsbAmigaSound(pa.Samples, pa.Music, SampleRate)
+                : curse is not null ? new CotabAmigaSound(curse, SampleRate) : null;
             output = new Microsoft.Xna.Framework.Audio.DynamicSoundEffectInstance(SampleRate, Microsoft.Xna.Framework.Audio.AudioChannels.Stereo);
             var a = new ClientAudio(null, device, null, output, Environment.CurrentManagedThreadId, cotab);
             a.SetPodDevice(device);

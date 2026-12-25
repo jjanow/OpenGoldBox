@@ -4,8 +4,8 @@ namespace GoldBox.Characters;
 
 /// <summary>
 /// The character manager's SotSB → PoD move, as PoD's Add does it (PoD <c>tpov_006e:10ba</c> with DS:AE83 = 0, ported
-/// as <see cref="PodSotsbImport"/>; docs/re/pod-characters.md section 2): the record mapped, the items (bundles
-/// dropped) and effects read from the <c>.STF</c> / <c>.SFX</c> the SotSB codec writes, then PoD's recalculations
+/// as <see cref="PodSotsbImport"/>; docs/re/pod-characters.md section 2): the record mapped, the items (a bundle's
+/// scrolls one by one) and effects read from the <c>.STF</c> / <c>.SFX</c> the SotSB codec writes, then PoD's recalculations
 /// when given (null: the record keeps the import's bytes).
 /// </summary>
 public static class PodSotsbTransfer

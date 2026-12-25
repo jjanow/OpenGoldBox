@@ -31,6 +31,9 @@ public interface IGameSession
     /// <summary>The party is on an overland map: the arrows travel instead of turning.</summary>
     bool OnOverland { get; }
 
+    /// <summary>The party walks as in the 3D view, over a map drawn in tiles (Gateway's overland): the menu has no AREA.</summary>
+    bool OnTileMap => false;
+
     /// <summary>The overland's moves take the diagonals too.</summary>
     bool TravelsDiagonally { get; }
 

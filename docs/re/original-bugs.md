@@ -1023,3 +1023,12 @@ Tests: `DqkScriptPatchTests`. The German v1.0 was not compared: an entry whose o
 | Bug | Original behaviour | Engine | Where | Spec, tests |
 |---|---|---|---|---|
 | The stone at the queen's bell | The script asks who throws, then compares that member's dexterity with another's drawn by lot. It keeps the thrower's place from cell $000D, which nothing in the program (v1.1) or the scripts ever sets, so the first member's dexterity counts whoever throws, and the first member is the current one afterwards. Two misses end the game. | $000D is the current member's place, so the thrower's dexterity counts. | script 67 at 0x8807 (script 42 at 0xA49C reads the cell too, without effect) | `EclMemory.ReadTyped`; dqk-ecl.md section 1; `DqkLastLevelsTests` |
+
+## Found by the players' reports (s246)
+
+| Bug | Original behaviour | Engine | Where | Spec, tests |
+|---|---|---|---|---|
+| Fewer attacks after a class change | (Silver Blades, Pools of Darkness, Dark Queen.) The recalculation goes through the classes and writes each one's attack rate over the last, the regained old class last, so an old fighter's 3/2 replaces a new ranger's 2/1. | The best rate of all classes counts. | the attack step of each game's class recalculation | `SotsbRecalc`, `PodRecalc` (`FaithfulAttackRate`); `PlayersReportsTests` |
+| Bundled scrolls lost on the way to Pools | (Pools of Darkness.) Adding a Silver Blades character skips every bundle with its scrolls. | The scrolls come over one by one. | tpov_006e:10ba | `PodSotsbImport`; `pod-characters.md`; `PodSotsbImportTests` |
+| An item's power after a class change | (Curse, Silver Blades, Pools of Darkness, Dark Queen.) A class change puts away what the new class may not use, but the power the item gave stays on the character. | The power goes with the item. | the class change's unready step | `ItemCommands.TakenOffBy`; `PodStartMenuWiringTests`, `CotabStartMenuFlowTests`, `SotsbHallFlowTests` |
+| Pictures the game doesn't have | (Pools of Darkness.) The scripts ask for picture 107 and sprite 36, which no file holds; players see "No pic". | The 3D view stays up. | script 54 $90A4, script 1 $8800 | `PodViewWindow`; `PodClientWiringTests` |

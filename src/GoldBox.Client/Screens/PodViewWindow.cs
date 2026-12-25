@@ -53,7 +53,7 @@ public sealed class PodViewWindow(PodGame game, ClientPlayer player, IVgaView? v
     {
         if (view is null)
             return;
-        if (Picture is { } picture)
+        if (Picture is { } picture && (picture != player.ModulePicture || !player.ModulePictureByScript || view.HasPicture(picture)))
             view.DrawPicture(f, picture, game);
         else if (Outdoor is { } outdoor)
         {

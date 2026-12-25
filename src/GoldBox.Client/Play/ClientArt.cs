@@ -59,10 +59,16 @@ public sealed class ClientArt
     private void Use(PorArtChoice choice)
     {
         Choice = choice;
-        _view?.UseArt(choice, Palette.Base);
+        // Gateway's Amiga art is 32 colours everywhere, and the wall and overland tiles are kept with their indices moved as the fight's
+        // pictures are: all of them pinned. Every kept picture is made again here, so the other art's runs are free.
+        bool gateway = _content?.Game == GameProfiles.Gtsf;
+        Func<byte[], int> kept = gateway ? Palette.PinnedBase : Palette.Base;
+        if (gateway)
+            Palette.ForgetArt();
+        _view?.UseArt(choice, kept);
         Combat.UseArt(choice, Palette.PinnedBase); // its pictures are kept with their indices moved
         Pictures.UseArt(choice, Palette.Base, Palette.PictureRun);
-        Overland.UseArt(choice, Palette.Base);
+        Overland.UseArt(choice, kept);
         Runes = RuneGlyphs.Load(_content, choice, Palette.Base);
         if (_view is not null)
         {

@@ -115,7 +115,7 @@ public sealed partial class ClientPlayer : IPodPlayer
 
     private volatile object? _moduleSprite; // boxed (int, int): one write
 
-    /// <summary>The encounter's sprite over the 3D view and its frame from 1 (The Dark Queen), or null.</summary>
+    /// <summary>The encounter's sprite over the 3D view and its frame from 1 (Pools of Darkness, The Dark Queen), or null.</summary>
     public (int Sprite, int Frame)? ModuleSprite => ((int, int)?)_moduleSprite;
 
     void IPodPlayer.ViewSprite((int Sprite, int Frame)? sprite) => _moduleSprite = sprite;

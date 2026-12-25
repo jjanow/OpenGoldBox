@@ -691,6 +691,12 @@ public class CotabStartMenuFlowTests
             c.Record[0x10 + 2 * a] = c.Record[0x11 + 2 * a] = 18;
         int level = c.Record[0x10B];
         var choices = GoldBox.Characters.CotabClassChange.Choices(c.Record, ds);
+        // an item the new class can't use, with a power of its own: both go (original-bugs.md, "An item's power after a class change")
+        var item = new byte[0x3F];
+        item[0x2E] = (byte)Enumerable.Range(1, 0x40).First(t => ds.Item(t, 13) != 0 && (ds.Item(t, 13) & ds.At(GoldBox.Characters.CotabProgram.ClassItemMask + choices[0])) == 0);
+        (item[0x34], item[0x3D], item[0x3E]) = (1, 0x2B, 0x80);
+        c.Items.Add(item);
+        c.Effects.Add([0x2B, 0, 0, 0, 0, 0, 0, 0, 0]);
         Assert.NotEmpty(choices);
         Assert.DoesNotContain(2, choices);
         var party = new EclParty();
@@ -706,6 +712,7 @@ public class CotabStartMenuFlowTests
         Assert.Throws<InvalidOperationException>(() => r.Flow.Run());
         Assert.Equal(choices.Count, Picks(r).Single().Rows.Count);
         Assert.Equal(choices[0], c.Record[0x75]);
+        Assert.Equal((0, false), (item[0x34], c.HasEffect(0x2B)));
         Assert.Equal(0, c.Record[0x10B]);
         Assert.Equal(level, c.Record[0x113]);
         Assert.Equal(1, c.Record[0x109 + choices[0]]);

@@ -142,7 +142,7 @@ public static class Transfers
 
     /// <summary>
     /// SotSB → PoD (the original chain): PoD's own import, Add from a Silver Blades roster (PoD tpov_006e:10ba with
-    /// DS:AE83 = 0; docs/re/pod-characters.md section 2): the record mapped, items kept but bundles dropped, effects kept,
+    /// DS:AE83 = 0; docs/re/pod-characters.md section 2): the record mapped, items kept, a scroll bundle as its single scrolls, effects kept,
     /// PoD's recalculations when given.
     /// </summary>
     public static TransferDocument SotsbToPod() => new()

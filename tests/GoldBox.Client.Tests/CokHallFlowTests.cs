@@ -86,7 +86,12 @@ public sealed class CokHallFlowTests
             Asked.Add(q);
             if (Flow.Hall.Page is { } page)
                 Pages.Add([.. page.Select(l => l.Item3)]);
-            return HallAnswers.Answer(q, Answers.Count > 0 ? Answers.Dequeue() : throw new InvalidOperationException("no answer"));
+            if (q is IconRequest icon)
+                return icon.Hotkeys == "P12SE" ? 4 : 0; // Exit, then "is this icon ok": yes
+            object? a = Answers.Count > 0 ? Answers.Dequeue() : throw new InvalidOperationException("no answer");
+            if (a is string text && q is PickRequest pick)
+                a = new ListAnswer(PickRequest.RowChosen, Enumerable.Range(0, pick.Rows.Count).First(i => pick.Rows[i].Trim().Equals(text, StringComparison.OrdinalIgnoreCase)));
+            return HallAnswers.Answer(q, a);
         }
 
         public void Run(params object?[] answers)
@@ -303,6 +308,24 @@ public sealed class CokHallFlowTests
         Assert.False(string.IsNullOrWhiteSpace(note.BottomLine?.Text));
         Pass();
         Assert.Equal(0, host.Pops);
+    }
+
+    /// <summary>Players' report COK-B3: a new character is in the Add list, and again once removed from the party.</summary>
+    [CokHostWiringTests.CokDataFact]
+    public void A_new_character_is_in_the_Add_list_before_and_after_a_stay_in_the_party()
+    {
+        using var rig = new Rig();
+        rig.Run(HallEntry.Create, "HUMAN", new ListAnswer(PickRequest.RowChosen, 0), "KNIGHT",
+            new ListAnswer(PickRequest.RowChosen, 0), 0, 1, "Huma", 0);
+        rig.Run(HallEntry.Add, new ListAnswer(PickRequest.RowChosen, 0), new ListAnswer(1, 0));
+        Assert.Equal(["STURM", "HUMA"], rig.Flow.Party.Members.Select(c => c.Name));
+        rig.Flow.Party.CurrentIndex = 1;
+        rig.Run(HallEntry.Remove, 0, 0);
+        Assert.Equal(["STURM"], rig.Flow.Party.Members.Select(c => c.Name));
+        rig.Asked.Clear();
+        rig.Run(HallEntry.Add, new ListAnswer(PickRequest.RowChosen, 0), new ListAnswer(1, 0));
+        Assert.Contains("HUMA", rig.Asked.OfType<PickRequest>().First().Rows.Select(r => r.Trim()));
+        Assert.Equal(["STURM", "HUMA"], rig.Flow.Party.Members.Select(c => c.Name));
     }
 
     /// <summary>Add from the character manager: the library's Champions characters only (the game takes no other game's:

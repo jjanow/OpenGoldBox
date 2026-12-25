@@ -24,7 +24,7 @@ public static class GtsfProgramImport
         var report = im.Report;
         var program = GtsfProgram.Open(game);
         if (program is null)
-            report.Notes.Add("GAME.EXE and GAME.OVR are missing or not v1.2: text/en.json and rules/ not written");
+            report.Notes.Add("GAME.EXE and GAME.OVR are missing or neither v1.2 nor v1.00: text/en.json and rules/ not written");
         else
         {
             im.Read.Add("GAME.EXE");

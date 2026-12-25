@@ -172,7 +172,12 @@ else
     }
     else if (gameFolderIsGtsf)
     {
-        amigaDir = null; // its Amiga disks are not read (docs/re/gtsf-art.md)
+        // Gateway's Amiga disks: the art (gtsf-art.md section 3) and the sound (sound.md section 17).
+        if (SettingToggle.LooksLikeGtsfAmiga(amigaDir) is { } why)
+        {
+            Console.Error.WriteLine($"Amiga folder {amigaDir}: {why}: DOS art and sound only");
+            amigaDir = null;
+        }
     }
     else if (gameFolderIsCotab)
     {
@@ -356,7 +361,7 @@ else
         runner.Answered = player.MenuEnded; // every program menu clears VM $4AFF at its end (0x2CFAD)
         runner.Asking = player.MenuAsked;   // and draws the loaded picture on every pass while it is set (0x2CDD6)
         // Sound (docs/re/sound.md): the program's driver data from the content, on the device the setting names.
-        audio = content.Game == GameProfiles.Gtsf ? ClientAudio.OpenPod(ClientAudio.Parse(settings.Sound))
+        audio = content.Game == GameProfiles.Gtsf ? ClientAudio.OpenPod(ClientAudio.Parse(settings.Sound), curse: content.CotabAmigaSound())
             : ClientAudio.Open(content.Sound(), ClientAudio.Parse(settings.Sound), content.AmigaSound(), content.CotabAmigaSound(),
             content.SotsbAmigaSound(),
             cokAmiga: rate => content.CokAmigaSound() is { } c ? new GoldBox.Core.Sound.CokAmigaSound(c, rate)

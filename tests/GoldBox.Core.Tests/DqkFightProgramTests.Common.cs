@@ -235,7 +235,7 @@ public sealed partial class DqkFightProgramTests
     [CommonFact]
     public void Helpless_0A5F9() => Common("helpless", s => FightRules.IsHelpless(s.Me) ? "1" : "0");
 
-    private static PodRecalc Faithful(bool water = false) => new(Kit.Value.PodRecalc!.Segment(), PodTables.Dqk) { FaithfulConEffect = true, ThiefDexAsProgram = true, UnderWater = () => water };
+    private static PodRecalc Faithful(bool water = false) => new(Kit.Value.PodRecalc!.Segment(), PodTables.Dqk) { FaithfulConEffect = true, FaithfulAttackRate = true, ThiefDexAsProgram = true, UnderWater = () => water };
 
     [CommonFact]
     public void Weapons_and_armour_worn_0A7C2() => Common("gear", s =>

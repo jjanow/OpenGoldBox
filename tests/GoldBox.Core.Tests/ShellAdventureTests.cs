@@ -39,6 +39,7 @@ public class ShellAdventureTests
     public void The_overland_keeps_each_games_words()
     {
         bool overland = true;
+        Assert.DoesNotContain("AREA", ShellAdventure.Words(ShellAdventure.Line(new AdventureRules { NoArea = () => true })));
         var por = new AdventureRules { Overland = () => overland, OverlandCommands = ShellAdventure.PorOverland };
         var pod = new AdventureRules { Overland = () => overland, OverlandCommands = ShellAdventure.PodOverland };
         Assert.Equal(["CAST", "VIEW", "ENCAMP", "SEARCH", "LOOK", "SAVE"], ShellAdventure.Words(ShellAdventure.Line(por)));

@@ -305,11 +305,11 @@ public sealed class PodGameHost(PodGame game) : IEclHost
     public void SetupMonster(ushort monster, ushort distance, ushort picture) => ShowEncounter();
     public void Approach() => ShowEncounter();
 
-    /// <summary>The Dark Queen's encounter draw 0x40515 (Pools' <see cref="PodEncounterDraw"/>, which the VM ran just before): the sprite over
-    /// the 3D view while the enemies come nearer, then the close-up picture. Pools' own is not shown <c>[?]</c>.</summary>
+    /// <summary>The encounter draw (Pools' <see cref="PodEncounterDraw"/>, The Dark Queen's 0x40515; the VM ran it just before): the sprite over
+    /// the 3D view while the enemies come nearer, then the close-up picture.</summary>
     private void ShowEncounter()
     {
-        if (!game.IsDqk || game.Vm.PodLastEncounterDraw is not { } d)
+        if (game.Vm.PodLastEncounterDraw is not { } d)
             return;
         P.ViewSprite(d.SpriteDistance is { } frame ? (game.Vm.PodSetup.Sprite, frame) : null);
         if (d.CloseUp)

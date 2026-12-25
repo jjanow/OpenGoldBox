@@ -64,6 +64,32 @@ public class PodClientWiringTests
         Assert.Equal(0, Diff());
     }
 
+    /// <summary>The dragons at Kuto's gate stand over the 3D view as in DOSBox-X, and the view's colours come back after them. A picture that
+    /// was never shipped (players' report POD-B2) leaves the view up.</summary>
+    [PodFact]
+    public void An_encounters_sprite_stands_over_the_view_as_in_dosbox()
+    {
+        if (PodRig.Fixture("view", "dragons_sprite.png") is not { } png || PodRig.OnSave("dragons") is not { } rig)
+            return;
+        using var _ = rig;
+        Assert.Equal((27, 1), rig.Player.ModuleSprite);
+        var view = PodClientView.Open((GameModule)rig.Module.Content, null)!;
+        var f = new IndexedFrame(320, 200);
+        view.Draw(f, rig.Game);
+        List<(byte, byte, byte)> Shown() => [.. from y in Enumerable.Range(24, 88) from x in Enumerable.Range(24, 88) select view.Screen.Palette.Colour(f[x, y])];
+        var before = Shown();
+        view.DrawSprite(f, 27, 1);
+        var bytes = File.ReadAllBytes(png);
+        var (_, _, px) = IndexedPng.Decode(bytes);
+        var rgb = IndexedPng.Palette(bytes)!;
+        var shot = from y in Enumerable.Range(24, 88) from x in Enumerable.Range(24, 88) let k = 3 * px[y * 320 + x] select (rgb[k], rgb[k + 1], rgb[k + 2]);
+        Assert.Equal(0, Shown().Zip(shot).Count(p => p.First != p.Second));
+        view.Draw(f, rig.Game);
+        Assert.Equal(before, Shown());
+        Assert.True(view.HasPicture(0x80));
+        Assert.False(view.HasPicture(107));
+    }
+
     /// <summary>The icon editor over the camp (s203): its icons' colours go to the DAC, and the camp picture that comes back
     /// is in its own colours again.</summary>
     [PodFact]

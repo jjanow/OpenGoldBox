@@ -101,7 +101,7 @@ public class SotsbRecalcTests
                 segment.CopyTo(ds, 0);
             foreach (var t in k.GetProperty("table").EnumerateObject())
                 Convert.FromHexString(t.Value.GetString()!).CopyTo(ds, SotsbRecalc.ItemTable + 16 * int.Parse(t.Name));
-            var recalc = new SotsbRecalc(ds) { FaithfulHumanThiefRow = true, ThiefDexAsProgram = true }; // the program's row 6
+            var recalc = new SotsbRecalc(ds) { FaithfulHumanThiefRow = true, FaithfulAttackRate = true, ThiefDexAsProgram = true }; // the program's row 6
             var before = Convert.FromHexString(k.GetProperty("record").GetString()!);
             var c = new EclCharacter(before, Rec);
             foreach (var it in k.GetProperty("items").EnumerateArray())

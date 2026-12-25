@@ -39,6 +39,21 @@ public sealed partial class ScreenPalette
             return Wide(rgb, pin: true);
     }
 
+    /// <summary>Gives back every run but the reserved ones, when the caller makes every kept picture again (<see cref="Play.ClientArt"/>,
+    /// Gateway's); the picture run stays ahead of the others, so that one is always there for the DOS pictures among the Amiga's.</summary>
+    public void ForgetArt()
+    {
+        Reserve("picture");
+        lock (_sync)
+        {
+            foreach (var key in _runs.Keys.Where(k => !k.StartsWith("reserved:", StringComparison.Ordinal)).ToList())
+                _runs.Remove(key);
+            _wide.Clear();
+            _overflow = false;
+            _next = _runs.Values.Max() + RunLength;
+        }
+    }
+
     private int Wide(byte[] rgb, bool pin)
     {
         var key = Convert.ToHexString(rgb, 0, WideLength * 3);

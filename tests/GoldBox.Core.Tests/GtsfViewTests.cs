@@ -61,6 +61,7 @@ public sealed class GtsfViewTests
             game.Art.LoadWallSet(6, k + 1, sets[k]);
         Assert.Empty(game.Art.Diagnostics);
         Assert.True(game.Loop.InTileMap && !game.Loop.InView3D);
+        Assert.True(((IGameSession)game).OnTileMap && !game.OnOverland); // the menu then has no AREA (tpov_00a3:0905)
 
         var map = game.Loop.Map!;
         (m.Position.X, m.Position.Y, m.Position.Facing) = (3, 15, Facing.East);

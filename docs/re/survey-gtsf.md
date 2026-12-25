@@ -242,12 +242,15 @@ sound. The debug menu and the map editor are left over from development; how the
 v1.2 also changes the three sound programs, scripts 2, 3, 4, 6, 11, 13, 14, 15, 20, 21 and 27, item block 30 of `ITEM6`, and many monsters in
 `MON2–6` (rebalanced; items and effects added). `GO.BAT` is only in v1.2. Everything else is identical. **Base for the rules: v1.2.**
 
+v1.00 is imported too (s246): v1.2's rules, its own words, scripts and monsters; how its program is read: `gtsf-tables.md` section 7. Rules of v1.2 it does not
+have in its program: no fireball under water, effect 0xA1 (a hit point back each round; no monster of v1.00 has it).
+
 ## Amiga v1.00 (SPS 2160)
 
 Program `GateWay` 290,908 on disk A, with `Always`, `ComSpr`, `Sky`, `Walls` `.tlb`, `Sounds` and `Strings` `.glb`, `Items.dat` 2,048, and `Save/` with six `.guy` (566–708 bytes)
 **and a saved game** `savgamA.dat` (16,621). Disk B: portraits, `Cpic`, `Pic`, `Title` and the combat floors as `.tlb`, `Item`, `MonCha`, `MonItm`, `MonSpc` as `.glb`. Disk C:
-`BigPic`, `Sprit`, `Tiles`, `Walls` `.tlb`, `ECL`, `Geo`, `WallDef` `.glb`. The same library kinds as Curse's and Silver Blades' Amiga versions. Not
-compared block by block with DOS.
+`BigPic`, `Sprit`, `Tiles`, `Walls` `.tlb`, `ECL`, `Geo`, `WallDef` `.glb`. The same library kinds as Curse's and Silver Blades' Amiga versions. Art
+and sounds are imported (s246; `gtsf-art.md` section 3, `sound.md` section 17).
 
 ## 8. Work list, in order
 

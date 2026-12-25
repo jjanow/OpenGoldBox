@@ -26,6 +26,9 @@ public sealed class AdventureRules
     /// <summary>The words the game's overland line keeps (null: every word, as in the 3D view).</summary>
     public IReadOnlySet<AdventureCommand>? OverlandCommands { get; init; }
 
+    /// <summary>The place has no area map in the original's own line either (Gateway's overland, <c>tpov_00a3:0905</c>): no AREA.</summary>
+    public Func<bool> NoArea { get; init; } = static () => false;
+
     /// <summary>
     /// INV's list: the party's special items (DQK's INV, DQK file 0x43CA1, docs/re/rules-1992.md "INV"). DQK keeps them
     /// as party-wide flag bytes that scripts set, not as item records; <see cref="ShellAdventure.SpecialItemList"/> is its
@@ -104,6 +107,8 @@ public static class ShellAdventure
         foreach (var c in Order)
         {
             if (overland && rules.OverlandCommands is { } kept && !kept.Contains(c))
+                continue;
+            if (c == AdventureCommand.Area && rules.NoArea())
                 continue;
             if (c == AdventureCommand.Inv && rules.SpecialItems is null)
                 continue;

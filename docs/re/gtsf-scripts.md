@@ -85,7 +85,7 @@ Special cells: $03B2 is a second address of $C04D (scripts use it 17 times); the
   numbers this mode 4, since 3 has Curse's overland rules in the shared code. A save's byte is 3: the save codec must translate.
 - 21 LOADFILES `:0de0` loads the map whatever $4BE6 holds, and has no big-picture load.
 - **The overland** is script 21 with the maps 21 to 26 (number in $4C24). It writes 0 to $4BE6, then LOADPIECES 18, 2n + 8 and 2n + 9 from `8X8D6`. ENCMENU
-  (`tpov_0040:21c0`) and the encounter (`tpov_0053:04e7`, `:05c2`) test $4BE6 as Curse does. The command line has no Area there; a move takes 12 hours. The view
+  (`tpov_0040:21c0`) and the encounter (`tpov_0053:04e7`, `:05c2`) test $4BE6 as Curse does. The command line has no Area there; a move takes 12 hours (the script's own CLOCK, vector 0; the step adds its minute). The view
   is in `gtsf-art.md` section 4.
 - Before a step `tpov_0123:0000` puts the passage ahead in $4CF6; a script that sets it to 0 cancels the step.
 - Knock on a door marks the spell 0x9F, waiting for the next rest (`tpov_00a3:071a`), as every other cast does.

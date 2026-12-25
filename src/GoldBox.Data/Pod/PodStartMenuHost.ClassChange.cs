@@ -54,7 +54,8 @@ public sealed partial class PodStartMenuHost
             return PodClassChange.None; // Exit: answer 0x11
         int cls = change.ClassOfName(Name(list[pick]), Name);
         var stats = new PodLevelStats(_program?.Program.Ds.ToArray() ?? DsOf(recalc));
-        int answer = PodClassChange.Change(c, cls, m =>
+        int answer = PodClassChange.None;
+        var off = ItemCommands.TakenOffBy(c, () => answer = PodClassChange.Change(c, cls, m =>
         {
             P.Print(m.NameInText + T("PartyMsg.ChangeIsNow", " is now a 1st level ") + Name(cls) + T("PartyMsg.ChangeIsNowEnd", "."), true);
             P.WaitKey();
@@ -63,7 +64,9 @@ public sealed partial class PodStartMenuHost
             PodLevelStats.MageCut(m.Record); // PoD tpov_0102:06d7
             recalc.SavesOf(m);            // PoD tpov_0102:0738
             recalc.ThiefSkills(m);        // PoD tpov_0102:0970
-        }, t => recalc.D(PodRecalc.ItemTable + t * 16 + 13));
+        }, t => recalc.D(PodRecalc.ItemTable + t * 16 + 13)));
+        foreach (var item in off)
+            PodHostScreens.ItemTakenOff(_g, c, item);
         return (byte)answer;
     }
 

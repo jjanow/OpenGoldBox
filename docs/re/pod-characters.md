@@ -44,7 +44,7 @@ the record step by step (`:1226`–`:1516`):
    the current Constitution 0x19 is 20 or more (`tpov_00e2:1bc5`), and removes it otherwise (`:1bf5`).
 6. The `.stf` items (when the file exists, root:618e): 0x3F bytes read (a short read ends the list), then the file
    position moves 4 on (SotSB's contents pointer). A **bundle** (type +0x2E = 0x49) is skipped together with its
-   +0x39 contents (the position moves 0x43 × count): bundles never come over. Otherwise type 0x2D gets +0x32 := 2 and
+   +0x39 contents (the position moves 0x43 × count): bundles never come over (an original bug: ours brings the scrolls one by one, s246; `dropBundles` keeps the program's way for the oracle). Otherwise type 0x2D gets +0x32 := 2 and
    type 0x3A gets +0x3D := 0x59 (meanings unnamed; the import writes the same bytes); the item is copied into a node from the **item pool** root:6a7f
    (DS:D8EB + 0x3F·k, k = 1..0x8A, the first whose type byte +0x2E is 0) and appended (next +0x2A cleared). The pool
    test means an item of type 0 leaves its slot free: the next item is put in the same slot and replaces it. A full
@@ -72,7 +72,7 @@ MATHEW (paladin, `.STF` of four items and a bundle) and TRAVIS added by Add > SE
 (`pod/dosbox-v1.10/sotsb-add/`).
 
 The manager's move (`PodSotsbTransfer`, transfer op `podSotsbImport`) feeds the SotSB codec's record, items and
-effects to the routine; the preview names the bundles left behind.
+effects to the routine; the preview says that bundled scrolls come over singly.
 
 The same loader's **save-game branch** (DS:AE83 = 1 a slot, 2 the automatic slot Z): the `.sav` read into the zeroed
 record (`:1539`), the pointers 0x1A7 / 0x143 / 0x1E7 / 0x1E3 zeroed (`:1571`–`:15a8`), the `.thg` in 0x3F-byte reads

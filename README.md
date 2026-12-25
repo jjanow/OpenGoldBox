@@ -64,12 +64,12 @@ comes with the next release; Treasures of the Savage Frontier follows.
 - **The Dark Queen of Krynn (DOS v1.1)** (7.0) plays the same way, with its 256-colour art, its music, its large maps and its
   own rules, ported and checked like the others'; it takes your Death Knights characters, one by one or a whole save, from the
   party menu, as the original does. The English v1.0 and the German version import too.
-- **Gateway to the Savage Frontier (DOS v1.2)** (in the source, not released yet) plays the same way, with its 32-colour
+- **Gateway to the Savage Frontier (DOS v1.2 or v1.00)** (in the source, not released yet) plays the same way, with its 32-colour
   pictures, its song, its overland and boat, and its own characters. It takes no characters from other games. Its rules were
   compared with Curse's program, which it grew from; it has not been played from start to end yet.
 - **The 1992 features are standard in every game**: camp FIX, REST that re-memorises spells, five difficulty levels,
   temple REPAIR, melee and missile weapons both ready (FIRE in the fight menu), save anywhere, the status panel.
-- **Amiga art and sound** for Pool of Radiance, Curse, Silver Blades, Champions and Death Knights when you also have the game's Amiga v1.0 version (`--art amiga` or
+- **Amiga art and sound** for Pool of Radiance, Curse, Silver Blades, Champions and Death Knights (and Gateway in the source) when you also have the game's Amiga v1.0 version (`--art amiga` or
   `--art best`; checked against FS-UAE); Amiga sound for Pools of Darkness (its art stays DOS for now).
 - **Original bugs fixed**: crashes, hangs and wrong values in the original (a double free when a revived wild boar
   expires, a text routine that hangs on long strings, wrapping money and item counts, and more) are fixed. Each is
@@ -107,7 +107,7 @@ Downloads are on the [releases page](https://github.com/jjanow/OpenGoldBox/relea
 
 You need your own copy of **Pool of Radiance, Curse of the Azure Bonds or Secret of the Silver Blades for DOS,
 v1.3, Pools of Darkness for DOS, v1.10, Champions of Krynn for DOS, v1.2, Death Knights of Krynn for DOS, v1.10, or The
-Dark Queen of Krynn for DOS, v1.1**; from the next release also **Gateway to the Savage Frontier for DOS, v1.2** (games it cannot play yet are refused with a message). The Client opens on its main menu, one row per game. On the
+Dark Queen of Krynn for DOS, v1.1**; from the next release also **Gateway to the Savage Frontier for DOS, v1.2 or v1.00** (games it cannot play yet are refused with a message). The Client opens on its main menu, one row per game. On the
 first start ADD A GAME opens by itself: pick a folder, with keyboard, mouse or pad, and that folder and the folders
 under it are searched for the games (the folders holding `START.EXE` and `GAME.OVR`; for The Dark Queen `DQK.EXE` with `DISK1`, `DISK2` and `DISK3`, for Gateway `GAME.EXE` and `GAME.OVR`), so one folder holding all your
 games sets them all up. Pick a game on the menu to play it; it is imported once into the cache. Nothing in your game

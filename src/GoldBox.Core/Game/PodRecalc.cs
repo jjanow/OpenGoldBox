@@ -57,6 +57,10 @@ public sealed partial class PodRecalc
     /// docs/re/original-bugs.md). The oracle tests run with true.</summary>
     public bool FaithfulConEffect { get; init; }
 
+    /// <summary>The attack rate as the program sets it, class by class, each writing over the last: a former fighter's 3/2 over
+    /// a ranger's 2/1. An original bug (original-bugs.md); the port keeps the best unless this is set, for the oracles.</summary>
+    public bool FaithfulAttackRate { get; init; }
+
     /// <summary>[Test seam] True: the Dexterity table's two typing errors as the program has them (false, the default:
     /// mended, <see cref="LevelStatsTables.MendThiefDex"/>). The oracle tests run with true.</summary>
     public bool ThiefDexAsProgram { get; init; }
@@ -677,6 +681,8 @@ public sealed partial class PodRecalc
             ClassDqk(r, items); // PodRecalc.Dqk.cs
             return;
         }
+        byte best = 0;
+        void Rate(byte rate) => r[0x168] = best = FaithfulAttackRate ? rate : Math.Max(best, rate);
         r[0xAC] = 0;
         for (int k = 0; k < 7; k++)
         {
@@ -690,16 +696,16 @@ public sealed partial class PodRecalc
             if (k is 2 or 3)
             {
                 if (lv > 6)
-                    r[0x168] = 3;
+                    Rate(3);
                 if (lv > 12)
-                    r[0x168] = 4;
+                    Rate(4);
             }
             else if (k == 4)
             {
                 if (lv > 7)
-                    r[0x168] = 3;
+                    Rate(3);
                 if (lv > 14)
-                    r[0x168] = 4;
+                    Rate(4);
             }
         }
         Slots(r, items);
@@ -721,16 +727,16 @@ public sealed partial class PodRecalc
             if (k is 2 or 3)
             {
                 if (b >= 13)
-                    r[0x168] = 4;
+                    Rate(4);
                 else if (b > 6)
-                    r[0x168] = 3;
+                    Rate(3);
             }
             else if (k == 4)
             {
                 if (b >= 15)
-                    r[0x168] = 4;
+                    Rate(4);
                 else if (b > 7)
-                    r[0x168] = 3;
+                    Rate(3);
             }
             else if (k == 6 && b != 0)
                 ThiefSkills(r);

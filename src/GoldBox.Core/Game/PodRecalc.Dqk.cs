@@ -132,12 +132,13 @@ public sealed partial class PodRecalc
     {
         var d = r.Bytes;
         d[DqkRecord.ToHit] = 0;
+        byte best = 0;
         for (int k = 0; k < 7; k++)
         {
             byte lv = d[DqkRecord.Levels + k];
             d[DqkRecord.ToHit] = Math.Max(d[DqkRecord.ToHit], D(T.Thac0 + k * 0x16 + Math.Min(lv, (byte)0x15)));
             d[DqkRecord.HighestLevel] = Math.Max(d[DqkRecord.HighestLevel], lv);
-            DqkAttacks(d, k, lv);
+            DqkAttacks(d, k, lv, ref best);
         }
         int deity = d[DqkRecord.Deity] | d[DqkRecord.Deity + 1] << 8, race = d[DqkRecord.Race];
         if (deity == 3 || (deity == 6 && race is 3 or 4))
@@ -162,17 +163,20 @@ public sealed partial class PodRecalc
         for (int k = 2; k < 7; k++)
             if (d[DqkRecord.OldLevels + k] is var old and not 0)
             {
-                DqkAttacks(d, k, old);
+                DqkAttacks(d, k, old, ref best);
                 if (k == 6)
                     ThiefSkills(r);
             }
     }
 
-    private static void DqkAttacks(byte[] d, int cls, byte level)
+    /// <summary>The rate one class gives; the best so far stands (<see cref="FaithfulAttackRate"/>: the last one written).</summary>
+    private void DqkAttacks(byte[] d, int cls, byte level, ref byte best)
     {
         int three = cls is >= 1 and <= 3 ? 7 : cls == 4 ? 8 : 0xFF, four = cls == 4 ? 15 : 13;
-        if (level >= three)
-            d[DqkRecord.Attacks] = level >= four ? (byte)4 : (byte)3;
+        if (level < three)
+            return;
+        byte rate = level >= four ? (byte)4 : (byte)3;
+        d[DqkRecord.Attacks] = best = FaithfulAttackRate ? rate : Math.Max(best, rate);
     }
 
     /// <summary>What a mage or ranger may choose from at training (0x5AE19 case 4): his robe's list (without the White robe the Red's), of the levels he has a mage slot in, not known yet.</summary>

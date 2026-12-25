@@ -462,7 +462,10 @@ public sealed partial class PartyMenuFlow
         if (Ui.PickPage(CT("ChangeHeading") ?? "PICK NEW CLASS", [.. choices.Select(ClassName)]) is not { } row)
             return;
         int cls = choices[row];
-        GoldBox.Characters.CotabClassChange.Change(c.Record, c.Items, ds, cls, hooks.Fixes.ClassThiefResidue);
+        var off = ItemCommands.TakenOffBy(c, () => GoldBox.Characters.CotabClassChange.Change(c.Record, c.Items, ds, cls, hooks.Fixes.ClassThiefResidue));
+        if (off.Count > 0 && CotabGame() is { Kit: { } kit } g)
+            foreach (var item in off)
+                CotabItemHandler.Ready(g.OutsideEffects, c, item, true, kit.Spells, kit.CotabMageSlotRows);
         Say(c.NameInText + (CT("ChangeIsNow") ?? " IS NOW A ") + ClassName(cls) + (CT("ChangeIsNowEnd") ?? "."), 10);
     }
 

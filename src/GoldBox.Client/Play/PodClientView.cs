@@ -93,6 +93,29 @@ public sealed class PodClientView : IVgaView
         _palette?.SyncVga();
     }
 
+    public bool HasPicture(int block) => block == _pictureBlock ? _picture is not null : _block?.Invoke("PIC1", block) is not null;
+
+    private readonly Dictionary<int, (byte[][] Frames, PodColours Colours)?> _sprites = [];
+
+    /// <summary>The first colour a sprite puts into the DAC (PoD <c>tpov_0111:0262</c>: 176..255; the rest stays the view's).</summary>
+    private const int SpriteColours = 176;
+
+    /// <summary>An encounter's sprite over the 3D view (PoD <c>tpov_0111:01f1</c>("SPRIT", block, 1) and <c>:0a91</c>(frame)); the next
+    /// redraw puts the view's colours back.</summary>
+    public void DrawSprite(IndexedFrame f, int sprite, int frame)
+    {
+        if (!_sprites.TryGetValue(sprite, out var s))
+            _sprites[sprite] = s = _block?.Invoke("SPRIT1", sprite) is { } b && PodAnimation.TryDecode(b) is { Width: 88, Height: 88 } a
+                ? ([.. Enumerable.Range(0, a.Frames.Count).Select(k => PodSprite.Prepare(a.Compose(k)))], a.Colours) : null;
+        if (s is not var (frames, colours) || frame < 1 || frame > Math.Min(3, frames.Length))
+            return;
+        int skip = Math.Max(0, SpriteColours - colours.First);
+        if (skip < colours.Count)
+            Screen.ShowPictureColours(colours.First + skip, colours.Rgb6.AsSpan(3 * skip));
+        PodSprite.Draw(f, X, Y, frames, frame);
+        _palette?.SyncVga();
+    }
+
     private (int W, int H) _pictureSize;
 
     /// <summary>The picture taken down: the next <see cref="Draw"/> is the 3D view (its colours back, DS:D91E).</summary>

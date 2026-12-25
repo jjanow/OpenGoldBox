@@ -23,8 +23,8 @@ public sealed partial class DaxPicture
 
     /// <summary>
     /// The picture's own colours 16–31 as RGB triplets, or null when it brings none. Colour 16 + i has its guns in bytes 3i, 3i + 1, 3i + 2 (R, G, B):
-    /// the low nibbles are colours 16–23, the high ones 24–31. The program loads nibble × 4 into the 6-bit DAC, and only from colour 18 on
-    /// (<c>tpov_0150:17ce</c>): 16 and 17 keep the BIOS's mode 13h colours, black and a dark grey (5, 5, 5).
+    /// the low nibbles are colours 16–23, the high ones 24–31. The program loads nibble × 4 into the 6-bit DAC. The upload at
+    /// <c>tpov_0150:17ce</c> starts at colour 18; 16 and 17 are the same two golds in every file and the running game shows them so (title page 4).
     /// </summary>
     public byte[]? OwnColours
     {
@@ -36,7 +36,7 @@ public sealed partial class DaxPicture
             var rgb = new byte[48];
             for (int i = 0; i < 48; i++)
             {
-                int six = i < 3 ? 0 : i < 6 ? 5 : (i < 24 ? raw[i] & 15 : raw[i - 24] >> 4) * 4;
+                int six = (i < 24 ? raw[i] & 15 : raw[i - 24] >> 4) * 4;
                 rgb[i] = (byte)(six << 2 | six >> 4);
             }
             return rgb;

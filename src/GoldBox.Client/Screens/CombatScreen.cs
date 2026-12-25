@@ -1327,7 +1327,7 @@ public sealed class CombatScreen
         else
             DrawMap(f);
         if (_view.Fight?.GtsfUnderWater == true)
-            BlueGround(f);
+            BlueGround(f, _art.AmigaPen0);
         DrawPanel(f);
         DrawSpellAim(f);
         DrawLines(f, input);
@@ -1381,11 +1381,19 @@ public sealed class CombatScreen
             p[i] = p[i] switch { 0 => 8, 8 => 0, var v => v };
     }
 
-    /// <summary>Gateway's fights under water ($4CF7 not 0): palette entry 8, the arena's ground, is blue (<c>tpov_012f:0180</c>).</summary>
-    private static void BlueGround(IndexedFrame f)
+    /// <summary>Gateway's fights under water ($4CF7 not 0): palette entry 8, the arena's ground, is blue (<c>tpov_012f:0180</c>);
+    /// the Amiga's pen 0 (<c>h0:28</c>).</summary>
+    internal static void BlueGround(IndexedFrame f, int? amigaPen0)
     {
         for (int y = MapY; y < MapY + Squares * Square; y++)
-            f.Pixels.AsSpan(y * f.Width + MapX, Squares * Square).Replace((byte)8, (byte)1);
+        {
+            var row = f.Pixels.AsSpan(y * f.Width + MapX, Squares * Square);
+            row.Replace((byte)8, (byte)1);
+            if (amigaPen0 is not { } pen0)
+                continue;
+            row.Replace((byte)pen0, (byte)1);
+            row.Replace((byte)(pen0 + Data.Module.Gtsf.GtsfAmigaArtImport.WildGroundColour), (byte)1);
+        }
     }
 
     private static void DrawFrame(IndexedFrame f)

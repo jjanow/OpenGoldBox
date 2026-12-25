@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace GoldBox.Data.Module.Por;
 
 /// <summary>
-/// <c>--game DIR</c> plays through a module too (docs/module-format.md §17.4): the folder is imported once into
+/// <c>--game DIR</c> plays through a module too (docs/module-format.md section 17.4): the folder is imported once into
 /// <c>&lt;cache&gt;/por-&lt;source&gt;-&lt;build&gt;</c>. The source part hashes every file of the folder (name and
 /// bytes); with an Amiga folder (<c>--amiga DIR</c>) the overlay is imported too and the source part also hashes the
 /// Amiga files the overlay reads (<see cref="PorAmigaArt.InputFiles"/>), so a cache without the overlay (or with another
@@ -100,7 +100,7 @@ public static class PorModuleCache
                 : dkk ? Dkk.DkkImporter.Import(gameDir, temp, amigaDir)
                 : cok ? Cok.CokImporter.Import(gameDir, temp, amigaDir)
                 : prefix == DqkPrefix ? Module.Dqk.DqkImporter.Import(gameDir, temp) // no Amiga part
-                : prefix == GtsfPrefix ? Module.Gtsf.GtsfImporter.Import(gameDir, temp) // its Amiga art is not read
+                : prefix == GtsfPrefix ? Module.Gtsf.GtsfImporter.Import(gameDir, temp, amigaDir)
                 : PorImporter.Import(gameDir, temp, amigaDir);
             foreach (var warning in report.Warnings)
             {
@@ -131,7 +131,8 @@ public static class PorModuleCache
             : cok ? (CokSourceKey(gameDir, amigaDir), null)
             : dkk ? (DkkSourceKey(gameDir, amigaDir), null)
             : dqk ? (DqkSourceKey(gameDir), null)
-            : gtsf ? (FolderKey("gtsf", gameDir), null)
+            : gtsf ? (FolderKey("gtsf", gameDir, amigaDir is null ? null : [.. Module.Gtsf.GtsfAmigaArtImport.InputFiles(amigaDir),
+                .. Module.Gtsf.GtsfAmigaSoundImport.InputFiles.Select(n => Cotab.CotabAmigaSoundImport.Find(amigaDir, n)).OfType<string>()]), null)
             : SourceKeys(gameDir, amigaDir);
         var prefix = cotab ? CotabPrefix : sotsb ? SotsbPrefix : cok ? CokPrefix : dkk ? DkkPrefix : dqk ? DqkPrefix : gtsf ? GtsfPrefix : Prefix;
         return (cotab, sotsb, cok, dkk, source, legacy, prefix, Path.Combine(cacheRoot, prefix + source + "-" + BuildKey));
@@ -213,7 +214,7 @@ public static class PorModuleCache
         return Convert.ToHexStringLower(h.GetHashAndReset())[..16];
     }
 
-    private static string FolderKey(string kind, string gameDir)
+    private static string FolderKey(string kind, string gameDir, IReadOnlyList<string>? amigaFiles = null)
     {
         using var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         h.AppendData(System.Text.Encoding.UTF8.GetBytes(kind + "\n"));
@@ -221,6 +222,15 @@ public static class PorModuleCache
         {
             h.AppendData(System.Text.Encoding.UTF8.GetBytes(Path.GetFileName(f).ToUpperInvariant() + "\n"));
             h.AppendData(File.ReadAllBytes(f));
+        }
+        if (amigaFiles is not null)
+        {
+            h.AppendData("--amiga\n"u8);
+            foreach (var f in amigaFiles)
+            {
+                h.AppendData(System.Text.Encoding.UTF8.GetBytes("amiga/" + Path.GetFileName(f).ToLowerInvariant() + "\n"));
+                h.AppendData(File.ReadAllBytes(f));
+            }
         }
         return Convert.ToHexStringLower(h.GetHashAndReset())[..16];
     }

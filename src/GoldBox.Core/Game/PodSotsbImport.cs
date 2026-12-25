@@ -58,8 +58,11 @@ public static class PodSotsbImport
     /// </summary>
     /// <param name="wide">The character's current, maximum and rolled HP when any is above 255 (the SotSB record could
     /// only hold 255): the HP recount then runs on these, and the result is <see cref="PodImportedCharacter.Owner"/>.</param>
+    /// <param name="dropBundles">As the program does it: a bundle of scrolls is lost with its scrolls (an original bug,
+    /// docs/re/original-bugs.md). The port takes the scrolls out and brings them singly, even past the 16 items a member can
+    /// pick up: nothing is lost, and nothing more can be taken until there is room.</param>
     public static PodImportedCharacter Import(ReadOnlySpan<byte> who, byte[]? stf, byte[]? sfx, PodSotsbRecalcs? recalcs = null,
-        (int Current, int Max, int Rolled)? wide = null)
+        (int Current, int Max, int Rolled)? wide = null, bool dropBundles = false)
     {
         // PoD tpov_006e:1226 / :1250: the record and a 0x1B7 buffer zeroed; the record file read into the buffer
         var src = new byte[SotsbSize];
@@ -91,7 +94,7 @@ public static class PodSotsbImport
         }
 
         // PoD :15f9-:186e: the .stf items, 0x3F bytes read and the 4-byte contents pointer skipped; a bundle (0x49)
-        // is dropped with its +0x39 contents. Each node comes from the item pool root:6a7f (the first slot whose type
+        // is dropped with its +0x39 contents (ours: its scrolls come singly). Each node comes from the item pool root:6a7f (the first slot whose type
         // byte is 0; PoD root:6a7f, freed by root:6aed), so an item of type 0 leaves its slot free and the next item overwrites it.
         if (stf is not null)
         {
@@ -102,7 +105,17 @@ public static class PodSotsbImport
                 pos += ItemSize + 4;
                 if (buf[0x2E] == 0x49)
                 {
-                    pos += (long)SotsbItemSize * buf[0x39];
+                    for (int i = 0; i < buf[0x39]; i++, pos += SotsbItemSize)
+                    {
+                        if (dropBundles || pos + ItemSize > stf.Length)
+                            continue;
+                        var scroll = stf.AsSpan((int)pos, ItemSize).ToArray();
+                        if (scroll[0x2E] is not (0x27 or 0x28))
+                            continue;
+                        Array.Clear(scroll, 0x2A, 4);
+                        scroll[0x34] = 0;
+                        Append(c.Items, scroll);
+                    }
                     continue;
                 }
                 if (buf[0x2E] == 0x2D)

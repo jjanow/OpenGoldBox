@@ -8,7 +8,8 @@ namespace GoldBox.Data.Gtsf;
 /// <summary>
 /// Gateway to the Savage Frontier DOS v1.2's program (<c>GAME.EXE</c>, EXEPACKed, with <c>GAME.OVR</c>): where its tables lie in
 /// the data segment (docs/re/gtsf-tables.md). Curse's own places are in <see cref="CotabProgram"/>. The offsets are only used
-/// for a program whose code reads each table there (<see cref="Matches"/>). Nothing of the program is in our code.
+/// for a program whose code reads each table there (<see cref="Matches"/>); v1.00 is laid out as v1.2 first (<see cref="GtsfRelease"/>).
+/// Nothing of the program is in our code.
 /// </summary>
 public sealed class GtsfProgram
 {
@@ -32,18 +33,18 @@ public sealed class GtsfProgram
 
     private GtsfProgram(PorProgram program) => Program = program;
 
-    /// <summary>The program in <paramref name="dir"/>, or null when a file is missing or it is not v1.2.</summary>
+    /// <summary>The program in <paramref name="dir"/>, or null when a file is missing or it is neither v1.2 nor v1.00.</summary>
     public static GtsfProgram? Open(GtsfGameDirectory dir) =>
         dir.Find("GAME.EXE") is { } exe && dir.Find("GAME.OVR") is { } ovr ? From(File.ReadAllBytes(exe), File.ReadAllBytes(ovr)) : null;
 
-    /// <summary>The program from its two files, or null when it is not v1.2.</summary>
+    /// <summary>The program from its two files, or null when it is neither v1.2 nor v1.00.</summary>
     public static GtsfProgram? From(byte[] exe, byte[] overlay)
     {
-        if (overlay.Length != GtsfTextCatalog.V12OverlaySize)
+        if (overlay.Length is not (GtsfTextCatalog.V12OverlaySize or GtsfRelease.V100OverlaySize))
             return null;
         try
         {
-            var p = new PorProgram(exe, overlay);
+            var p = overlay.Length == GtsfRelease.V100OverlaySize ? GtsfRelease.Shape(exe, overlay) : new PorProgram(exe, overlay);
             return p.DataSegment == GtsfTextCatalog.DataSegmentImage && Matches(p) ? new GtsfProgram(p) : null;
         }
         catch (FormatException)

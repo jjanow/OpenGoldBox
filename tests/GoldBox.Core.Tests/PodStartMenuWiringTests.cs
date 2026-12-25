@@ -113,6 +113,28 @@ public class PodStartMenuWiringTests
         Assert.Contains(p.Log, l => l.Contains(" is now a 1st level ", StringComparison.Ordinal));
     }
 
+    /// <summary>Players' report POD-B5: a fighter who becomes a mage puts Shal's long sword away, and its power goes with it.</summary>
+    [PodFact]
+    public void Class_change_ends_the_power_of_an_item_it_puts_away()
+    {
+        var (g, p, h) = Host();
+        var c = Human(g);
+        var change = new PodClassChange(g.Recalc!.D);
+        var choices = change.Choices(c.Record);
+        Assert.Contains(5, choices);
+        var sword = new byte[0x3F];
+        sword[0x2E] = (byte)Enumerable.Range(1, 0x40).First(t => (g.Recalc!.D(PodRecalc.ItemTable + t * 16 + 13) & g.Recalc.D(g.Recalc.T.ClassItemBits + 5)) == 0
+            && (g.Recalc.D(PodRecalc.ItemTable + t * 16 + 13) & g.Recalc.D(g.Recalc.T.ClassItemBits + 2)) != 0);
+        (sword[0x34], sword[0x3D], sword[0x3E]) = (1, 0x73, 0x80);
+        c.Items.Clear();
+        c.Items.Add(sword);
+        c.Effects.Add([0x73, 0, 0, 0, 0, 0, 0, 0, 0]);
+        p.Answers.Enqueue((ushort)choices.ToList().IndexOf(5));
+        Assert.Equal(5, h.ClassChange());
+        Assert.Equal(0, sword[0x34]);
+        Assert.False(c.HasEffect(0x73));
+    }
+
     [PodFact]
     public void Class_change_exit_changes_nothing()
     {

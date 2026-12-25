@@ -2422,4 +2422,6 @@ This fixes the words' effects and the decoder as DOSBox-X has it (no real card w
 - **Script**: CALL $B200 plays $03DE below 0x80 as an effect, else as a song. No shipped script calls it.
 - **Engine**: `GtsfSoundUnit`, `GtsfSound` (the module's `audio/dos/podSound.json` with a `rate` for each effect), `GtsfClientSound`. The samples play clean
   on every sound setting; the song plays on the setting's device. A sample's 8SVX header, a click in the original, is left out as for Pools.
-- The Amiga's sounds (`Sounds.glb`) are not imported.
+- **The Amiga (imported s246, `GtsfAmigaSoundImport`):** `Sounds.glb` in Curse's format, the dispatcher `h0:2b82e` is Curse's (section on the Amiga's Curse): words, not effect
+  numbers. Fight start 255 then 14 (`h0:5ede`, `:5ee6`), 18 (`:5fb2`), loot 16 (`:2a672`) and 255 after it (`:2a8fe`), defeat 17 (`:2ad66`), title 13 (`:1ed66`). The ending's
+  16 and 18 (`:2965e`, `:296b2`) hang on +$99FE ($4CFF), which the game only clears: they never play. `GtsfClientSound` sends the words when SOUND is AMIGA.

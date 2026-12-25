@@ -297,7 +297,7 @@ public sealed class GtsfModuleTests
         var art = Art(content);
         var texts = content.ModuleTexts()!;
         var palette = new ScreenPalette();
-        var title = new GtsfTitleScreen(art.GtsfTitleBlocks(), palette.PictureRun, () => { }, () => false, () => { });
+        var title = new GtsfTitleScreen(art.GtsfTitleBlocks(), palette.PictureRun, palette.Base, () => { }, () => false, () => { });
         Assert.False(title.Empty);
         var shown = new IndexedFrame(320, 200);
         title.Draw(shown, new ActionInput(InputBindings.Defaults()));

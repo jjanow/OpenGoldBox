@@ -297,6 +297,14 @@ public class SotsbHallFlowTests
             .First(x => x.Item2.Contains(3));
         r[0x120] = (byte)choices.al;
         int row = choices.Item2.ToList().IndexOf(3);
+        // an item the paladin can't use, with a power of its own: both go (original-bugs.md, "An item's power after a class change")
+        var recalc = rig.Hooks.Recalc!;
+        var item = new byte[0x3F];
+        item[0x2E] = (byte)Enumerable.Range(1, 0x40).First(t => recalc.Items[t, 13] != 0 && (recalc.Items[t, 13] & rig.Hooks.ProgramDs![SotsbRecalc.ClassItemBits + 3]) == 0);
+        (item[0x34], item[0x3D], item[0x3E]) = (1, 0x2B, 0x80);
+        c.Items.Clear();
+        c.Items.Add(item);
+        c.Effects.Add([0x2B, 0, 0, 0, 0, 0, 0, 0, 0]);
         rig.Answers.Enqueue(HallEntry.ChangeClass);
         rig.Answers.Enqueue(0); // the gate
         rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, row)); // Paladin
@@ -307,6 +315,7 @@ public class SotsbHallFlowTests
         Assert.Equal(0, r[0x111 + 2]);
         Assert.Equal(5, r[0x118 + 2]);
         Assert.Equal(3, r[0x6C]);
+        Assert.Equal((0, false), (item[0x34], c.HasEffect(0x2B)));
         Assert.True(c.HasEffect(8));
     }
 

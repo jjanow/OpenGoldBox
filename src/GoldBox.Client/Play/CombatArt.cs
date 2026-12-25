@@ -1,6 +1,7 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
 using GoldBox.Data.Dax;
+using GoldBox.Data.Module.Gtsf;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
 using GoldBox.Data.Games;
@@ -100,10 +101,22 @@ public sealed partial class CombatArt
         Rare = SameOrDos(Items(Single(_dir, "RANDCOM", 1, choice, paletteBase), Opaque("RANDCOM")), dosRare);
         if (GtsfColours)
             (Dungeon, Wilderness, Rare) = ([.. Dungeon.Select(GtsfTile)], [.. Wilderness.Select(GtsfTile)], [.. Rare.Select(GtsfTile)]);
+        // The Amiga's ground is pen 0 of its fight palette, which the program sets by the place: grey in a dungeon, brown outdoors
+        // (h0:28). Ours: one palette with the brown at 13, which RANDCOM's tiles take over a wild ground.
+        AmigaPen0 = GtsfColours && choice != PorArtChoice.Dos && Single(_dir, "DUNGCOM", 1, choice, paletteBase) is (_, var pen0 and > 0) ? pen0 : null;
+        RareWild = AmigaPen0 is { } p0
+            ? [.. Rare.Select(p => p with { Pixels = [.. p.Pixels.Select(v => v == p0 ? (byte)(p0 + GtsfAmigaArtImport.WildGroundColour) : v)] })] : Rare;
         AmigaGround = choice == PorArtChoice.Amiga && _dir.Art("DUNGCOM", 1, choice) is { DosLayout: false }
             && Single(_dir, "DUNGCOM", 1, choice, paletteBase) is (_, var b and > 0)
             ? (byte)b : null;
     }
+
+    /// <summary>Gateway's Amiga ground tiles: the screen index of their pen 0, the dungeon's ground (the wild one's is
+    /// <see cref="GtsfAmigaArtImport.WildGroundColour"/> after it); null under DOS art.</summary>
+    public int? AmigaPen0 { get; private set; }
+
+    /// <summary><see cref="Rare"/> as a wild arena shows it.</summary>
+    private IReadOnlyList<CombatPicture> RareWild { get; set; } = [];
 
     /// <summary>
     /// Under the Amiga art: the screen-palette index of pen 0 of the palette the combat screen loads (table 0, hunk 13
@@ -182,7 +195,7 @@ public sealed partial class CombatArt
         if (tile >= 0 && tile < set.Count && (tile < RareFirstTile || Rare.Count == 0))
             return set[tile];
         int r = tile - RareFirstTile;
-        return r >= 0 && r < Rare.Count ? Rare[r] : null;
+        return r >= 0 && r < Rare.Count ? (dungeon ? Rare : RareWild)[r] : null;
     }
 
     /// <summary>

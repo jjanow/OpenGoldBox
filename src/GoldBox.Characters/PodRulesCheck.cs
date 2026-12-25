@@ -17,7 +17,7 @@ public sealed class PodRulesCheck(byte[] ds) : DualClassRulesCheck(ds)
 {
     private readonly PodTraining _training = new(ds);
     private readonly PodRecalc _recalc = new(ds);
-    private readonly PodRecalc _program = new(ds) { ThiefDexAsProgram = true };
+    private readonly PodRecalc _program = new(ds) { FaithfulAttackRate = true, ThiefDexAsProgram = true };
 
     /// <summary>The check on a PoD game folder or imported module; null when the program's tables are not there.</summary>
     public static PodRulesCheck? For(IGameContent content) => PodProgram.SegmentFor(content) is { } ds ? new PodRulesCheck(ds) : null;

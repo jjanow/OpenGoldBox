@@ -46,7 +46,7 @@ public sealed class PodSpellRoutineTests
     {
         if (PodRecalcTests.ProgramDs.Value is { } ds)
         {
-            var recalc = new PodRecalc(ds) { ThiefDexAsProgram = true };
+            var recalc = new PodRecalc(ds) { FaithfulAttackRate = true, ThiefDexAsProgram = true };
             var training = recalc.Training();
             spells.PodRestore = c => PodRestoration.Restore(c, training, recalc);
         }

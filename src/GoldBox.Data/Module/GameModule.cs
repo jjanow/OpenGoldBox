@@ -429,7 +429,7 @@ public sealed class GameModule : IGameContent
     private GoldBox.Core.Sound.CotabAmigaSoundImage? _cotabAmigaSound;
     private bool _cotabAmigaSoundRead;
 
-    /// <summary><c>audio/amiga/cotab-sound.json</c> (Curse's Amiga sound, docs/re/sound.md section 8), or null.</summary>
+    /// <summary><c>audio/amiga/cotab-sound.json</c> (Curse's Amiga sound, docs/re/sound.md section 8, or Gateway's, section 17), or null.</summary>
     public GoldBox.Core.Sound.CotabAmigaSoundImage? CotabAmigaSound()
     {
         if (!_cotabAmigaSoundRead)
@@ -621,6 +621,7 @@ public sealed class GameModule : IGameContent
         : Game == GameProfiles.Sotsb ? Cotab.CotabAmigaArtImport.Category(container, Cotab.CotabAmigaArtImport.Sotsb)
         : Game == GameProfiles.Cok ? Cok.CokAmigaArtImport.Category(container)
         : Game == GameProfiles.Dkk ? Dkk.DkkAmigaArtImport.Category(container)
+        : Game == GameProfiles.Gtsf ? Gtsf.GtsfAmigaArtImport.Category(container)
         : PorAmigaArt.Category(container);
 
     /// <summary>

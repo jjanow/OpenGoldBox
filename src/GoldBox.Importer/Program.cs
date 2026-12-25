@@ -10,7 +10,7 @@ const string usage = """
            goldbox-import cok GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import dkk GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import dqk GAMEDIR OUTDIR [--no-verify]
-           goldbox-import gtsf GAMEDIR OUTDIR [--no-verify]
+           goldbox-import gtsf GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import detect GAMEDIR   (names the Gold Box game a folder holds)
            goldbox-import schemas DIR   (writes the module JSON schemas, src/GoldBox.Data/Module/Schemas/)
            goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; any of the eight games)
@@ -44,6 +44,7 @@ const string usage = """
              and texts and the sound data. Playable.
       gtsf   Gateway to the Savage Frontier (DOS v1.2): scripts, maps, areas, monsters, item / effect / treasure
              lists, the item table, the VGA art, the program's tables and texts and the sound data. Playable.
+             AMIGADIR holds the unpacked Amiga v1.0 disks: their art and sound are added (docs/re/gtsf-art.md).
              Each importer refuses another game's folder and names it.
     """;
 
@@ -240,6 +241,8 @@ if (args.Length >= 3 && args[0] == "gtsf")
     if (!gtsfVerify)
         return 0;
     var gtsfCheck = PorRoundTrip.Check(new GoldBox.Data.Games.GtsfGameDirectory(args[1]), GameModule.OpenContent(args[2]));
+    if (gtsfAmiga is not null)
+        gtsfCheck.Add(GoldBox.Data.Module.Gtsf.GtsfAmigaArtImport.Check(gtsfAmiga, GameModule.OpenContent(args[2])));
     return PrintRoundTrip(gtsfCheck);
 }
 if (args.Length >= 3 && args[0] == "sotsb")

@@ -145,6 +145,7 @@ public sealed class ExploreScreen : IScreen
     {
         Overland = () => game.OnOverland,
         OverlandCommands = game.OverlandCommands,
+        NoArea = () => game.OnTileMap,
         Save = player.CanSave,
     };
 
@@ -1658,7 +1659,7 @@ public sealed class ExploreScreen : IScreen
                 if (pending is ChoiceRequest { Prompt: { } prompt })
                     Chrome.Text(f, font, 1, TextRow + TextRows - 1, Fit(prompt, 38), Chrome.White);
                 if (pending is null && _player.Text.IsEmpty && _player.Notice is null && !PassDue && KeyHints.Shown(input))
-                    DrawHelp(f, font, input, _game.OnOverland, _player.CanSave);
+                    DrawHelp(f, font, input, _game.OnOverland, _player.CanSave, _game.OnTileMap);
                 break;
         }
         if (_player.Notice is { } notice)
@@ -2167,7 +2168,7 @@ public sealed class ExploreScreen : IScreen
     }
 
     /// <summary>Two help lines in the text window, in the device used last (keys, pad buttons, or mouse gestures).</summary>
-    private static void DrawHelp(IndexedFrame f, TextFont font, ActionInput input, bool overland = false, bool save = false)
+    private static void DrawHelp(IndexedFrame f, TextFont font, ActionInput input, bool overland = false, bool save = false, bool noArea = false)
     {
         var d = input.LastDevice;
         var b = input.Bindings;
@@ -2185,7 +2186,7 @@ public sealed class ExploreScreen : IScreen
         string area = d == InputDevice.Mouse ? "CLICK AREA" : L(GameAction.AreaMap);
         string controls = d == InputDevice.Mouse ? "CLICK HERE" : L(GameAction.Controls);
         Chrome.Text(f, font, 1, HelpRow - 1, Fit(overland ? move.Replace("MOVE", "TRAVEL", StringComparison.Ordinal)
-            : move + "  MAP: " + area, 38), Chrome.Grey);
+            : noArea ? move : move + "  MAP: " + area, 38), Chrome.Grey);
         string cmds = d == InputDevice.Mouse
             ? "COMMANDS: CLICK THE BOTTOM LINE"
             : $"SEARCH {L(GameAction.Search)} LOOK {L(GameAction.Look)} CAMP {L(GameAction.Encamp)}";

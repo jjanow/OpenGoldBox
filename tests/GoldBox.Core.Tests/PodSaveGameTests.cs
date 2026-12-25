@@ -129,6 +129,26 @@ public sealed class PodSaveGameTests
         return c;
     }
 
+    /// <summary>Scrolls out of a bundle can take a member past the 16 items he may pick up (POD-B6): the save keeps them all.</summary>
+    [Fact]
+    public void A_member_with_more_than_16_items_round_trips()
+    {
+        var stf = new byte[0x43 * (16 + 1 + 10)];
+        for (int i = 0; i < 27; i++)
+            (stf[0x43 * i], stf[0x43 * i + 0x2E], stf[0x43 * i + 0x39]) = ((byte)(i + 1), i == 16 ? (byte)0x49 : (byte)0x27, i == 16 ? (byte)10 : (byte)0);
+        var got = GoldBox.Core.Game.PodSotsbImport.Import(new byte[GoldBox.Core.Game.PodSotsbImport.SotsbSize], stf, null);
+        Assert.Equal(26, got.Items.Count);
+        var c = Synthetic(1, 0, 0);
+        c.Items.AddRange(got.Items);
+        c.Record[0x1A6] = 26;
+        var globals = new byte[PodSaveGame.GlobalsSize];
+        globals[0x1F] = 1;
+        var files = PodSaveGame.Build(globals, [3, 4, 2, 1, 0], 3, 4, 2, 0, [c], 'c', trim: true);
+        var doc = PodEngineSave.FromOriginal(files.Pty, files.Read, Module, 'C');
+        var thg = PodEngineSave.ToOriginalFiles(doc).Single(f => f.Name == "CHRDATC1.THG").Bytes;
+        Assert.Equal(got.Items.SelectMany(i => i), thg);
+    }
+
     [Fact]
     public void Eight_members_round_trip_and_empty_side_files_are_left_out()
     {

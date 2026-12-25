@@ -192,7 +192,7 @@ public static class TransferRules
                 changes.AddRange(Differences(c, after).Select(d => d + why));
                 int bundles = c.Items.Count(i => i.Raw is { Length: > 0x2E } raw && raw[0x2E] == 0x49);
                 if (bundles > 0)
-                    changes.Add($"{bundles} bundles left behind with their contents (PoD drops them){why}");
+                    changes.Add($"{bundles} {(bundles == 1 ? "bundle" : "bundles")} of scrolls unpacked: Pools of Darkness has no bundles{why}");
                 return after;
             }
             case "dkkCokImport":
