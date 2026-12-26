@@ -7,7 +7,8 @@ Result: **no known point that changes play is left open, and the game is Playabl
 
 How far the proof goes, and it is less than the Dark Queen's: the program is Curse's grown further. Of its 1,077 routines
 (`gtsf-routine-ledger.md`: 808 W, 269 N) 812 have a Curse partner and were laid beside it, 300 by script and 512 by eye; 265 have none: in units with rules they were read, the rest is sorted by its unit. The differences are ported and tested on the player's files; what is the same rests
-on Curse's own proof. **The program's code was not run beside the port** (no oracle), and nobody has played the game from start to end.
+on Curse's own proof. The direct checks now cover 960 script cases and 110 class calculations per DOS version. The executable review and the scope of
+the comparison are in [the verification record](gtsf-verification.md).
 The net under the late game: every instruction and every entry of all 26 scripts runs without a fault, with no CALL or PROGRAM unknown (`GtsfScriptSweepTests`).
 
 ## Play
@@ -34,7 +35,9 @@ The net under the late game: every instruction and every entry of all 26 scripts
 - Pad: creation with the name and the icon, walking, map, search, view, camp, a save, a fight. Mouse: camp, commands, walking, choosing a member, a fight's questions.
 - s246, from edited saves, with the Amiga's art: the mended bridge at Loudwater with all six posts beaten (the fight with nobody left ends at once, the surrender follows), a maze
   fight left over the south edge (the script sends the party out; "has won" is the program's line as long as one member stands, `tpov_004d:0566`), areas 3 to 8, 14 to 16 and 18 to 20
-  entered and walked, a wilderness fight, the fight under water. Not played from start to end.
+  entered and walked, a wilderness fight, the fight under water.
+- s247, targeted scenes on both DOS versions. Four separate statuette awards with the same party, gate with two and four, a save and reload, the victory branch into
+  the ending, the ending pages and the return to area 1. The scripted jumps omit travel and the battle before the victory branch.
 
 ## Presentation or not play
 

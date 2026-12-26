@@ -6,7 +6,7 @@ namespace GoldBox.Data.Gtsf;
 /// <summary>
 /// Gateway to the Savage Frontier DOS v1.00's program, laid out as v1.2's (docs/re/gtsf-tables.md section 7): the readers, tables and texts are
 /// named by their places in v1.2. The two data segments are the same bytes but for one debug line and three bytes; the overlay is lined up in runs, which
-/// agree at every place read (texts, readers) but not in every byte: v1.00's own code is not read.
+/// agree at the texts and readers used here. Compare the original overlays before this remapping (docs/re/gtsf-verification.md).
 /// </summary>
 internal static class GtsfRelease
 {

@@ -17,6 +17,8 @@ Usage (run with ``python3 -I``; inputs are untrusted data):
     docs/re/survey-dkk.md section 3).
     --vm gtsf: Gateway to the Savage Frontier v1.0-v1.2 (Curse's tables, 32 and
     40 with 4 operands, 41 added; docs/re/survey-gtsf.md section 3).
+    --vm totsf: Treasures of the Savage Frontier DOS v1.00 (PoD plus 42-44,
+    see docs/re/survey-totsf.md).
     --vm dqk: The Dark Queen of Krynn v1.0-v1.1 (PoD's rows, an IF skips whole
     instructions; docs/re/dqk-ecl.md section 4). GAMEDIR holds DISK3/ECL.GLB; ECLn is ECL1.
 
@@ -211,6 +213,16 @@ for _o in (0x15, 0x25, 0x26, 0x27, 0x2B, 0x31, 0x1D, 0x22, 0x23, 0x29):
 POD_SKIP.update({0x0C: 4, 0x1F: 1, 0x21: 2, 0x2C: 1, 0x34: 1, 0x36: 1, 0x37: 2, 0x3C: 1})
 
 
+# Treasures of the Savage Frontier: tpov_0043:0f2d / 1bdc / 2764 and tpov_0058's IF skip.
+# The loader allocates 0x36B1 bytes for the script at $8000 and strips the two-byte prefix.
+TOTSF_OPS = dict(POD_OPS)
+TOTSF_OPS[0x42] = ("LOADMAP", ("map", "wall1", "wall2", "wall3"), None)
+TOTSF_OPS[0x43] = GTSF_OPS[0x32]
+TOTSF_OPS[0x44] = ("DESTROYITEM", GTSF_OPS[0x40][1], None)  # stops at the first match
+TOTSF_SKIP = dict(POD_SKIP)
+TOTSF_SKIP.update({0x42: 4, 0x43: 4, 0x44: 4})
+
+
 # Death Knights of Krynn v1.10 (docs/re/survey-dkk.md section 3: dispatcher tpov_002f:2a54, IF-skip tpov_0041:1b48):
 # PoD's rows and skips, but LOADFILES / LOADPIECES (21, 37) are CoK's and the IF-skip of 0x0C is still 3.
 DKK_OPS = dict(POD_OPS)
@@ -249,7 +261,7 @@ def open_ecl(path):
 
 
 def use_vm(name):
-    """Switch the module's tables to another dialect ("por", "sotsb", "cotab", "gtsf", "cok", "pod", "dkk" or "dqk")."""
+    """Switch the module's tables to another dialect ("por", "sotsb", "cotab", "gtsf", "cok", "pod", "totsf", "dkk" or "dqk")."""
     global BASE, VM_END, OPS, SKIP, UNHANDLED_NAME, TERMINATORS, SKIP_WHOLE
     if name in ("sotsb", "cok"):      # CoK v1.2: SotSB's dispatcher and IF-skip chain (docs/re/cok-ecl.md 2.1-2.2)
         BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, SOTSB_OPS, SOTSB_SKIP, SOTSB_UNHANDLED_NAME
@@ -260,6 +272,9 @@ def use_vm(name):
     elif name == "pod":
         BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, POD_OPS, POD_SKIP, POD_UNHANDLED_NAME
         TERMINATORS = TERMINATORS + (0x23,)     # CLRTEXT_EXIT ends the run (handler OVR 0x26F4)
+    elif name == "totsf":
+        BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, 0xB6B0, TOTSF_OPS, TOTSF_SKIP, POD_UNHANDLED_NAME
+        TERMINATORS = TERMINATORS + (0x23,)
     elif name == "dkk":
         BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, DKK_OPS, DKK_SKIP, POD_UNHANDLED_NAME
         TERMINATORS = TERMINATORS + (0x23,)     # CLRTEXT_EXIT ends the run (tpov_002f:2859 calls the EXIT handler)
@@ -268,7 +283,7 @@ def use_vm(name):
         TERMINATORS = TERMINATORS + (0x23,)
         SKIP_WHOLE = True
     elif name != "por":
-        raise SystemExit("unknown --vm %s (por, sotsb, cotab, gtsf, cok, pod, dkk, dqk)" % name)
+        raise SystemExit("unknown --vm %s (por, sotsb, cotab, gtsf, cok, pod, totsf, dkk, dqk)" % name)
 
 
 IFS = range(0x16, 0x1C)
@@ -916,7 +931,7 @@ def main(argv):
     if "--vm" in argv:
         i = argv.index("--vm")
         if i + 1 >= len(argv):
-            raise SystemExit("--vm needs a name (por, sotsb, cotab, gtsf, cok, pod, dkk, dqk)")
+            raise SystemExit("--vm needs a name (por, sotsb, cotab, gtsf, cok, pod, totsf, dkk, dqk)")
         use_vm(argv[i + 1])
         del argv[i:i + 2]
     if len(argv) < 3:

@@ -23,6 +23,9 @@ public sealed class GtsfModuleTests
     private static readonly Lazy<string> ModuleDir =
         new(() => TestImportCache.Import("gtsf-module", GtsfData.Open().Root, importer: (g, o) => GtsfImporter.Import(g, o)).Dir);
 
+    private static readonly Lazy<string> FirstModuleDir =
+        new(() => TestImportCache.Import("gtsf-module-100", GtsfData.Dir10!, importer: (g, o) => GtsfImporter.Import(g, o)).Dir);
+
     private const ushort ShopFlag = 0x7F6C, TempleFlag = 0x7EE2, VaultFlag = 0x4CFC;
 
     /// <summary>A new game on the imported module with the game's own six characters.</summary>
@@ -30,33 +33,33 @@ public sealed class GtsfModuleTests
     {
         public readonly ScriptRunner Runner = new();
         public readonly DirectoryInfo Temp = Directory.CreateTempSubdirectory("goldbox-gtsf-client-");
-        public readonly GameModule Content = GameModule.OpenContent(ModuleDir.Value);
+        public readonly GameModule Content;
         public readonly ClientPlayer Player;
         public PorGame Game;
         public int Halls;
 
-        public Rig()
+        public Rig(bool firstRelease = false)
         {
-            PorGame? game = null;
-            Player = TestRig.Player(Runner, () => game!.Memory);
+            Content = GameModule.OpenContent(firstRelease ? FirstModuleDir.Value : ModuleDir.Value);
+            Player = TestRig.Player(Runner, () => Game!.Memory);
             Player.Resources = ClientResources.Load(Content);
-            Player.Game = () => game;
+            Player.Game = () => Game;
             Player.CotabHall = () => Halls++;
             Player.GtsfTexts = Content.ModuleTexts();
             Player.Saves = new SaveBook(new ClientSettings(), Temp.FullName);
             Player.SaveFolder = Temp.FullName;
             var tables = CotabProgram.FromContent(Content)!;
-            game = Game = PorGame.CotabNewGame(Content, PorViewArt.Load(Content), new EclParty(),
+            Game = PorGame.CotabNewGame(Content, PorViewArt.Load(Content), new EclParty(),
                 new PorPlayer(Player, Player, Player, Player, ConfigureVm: vm => CotabVmHooks.Attach(vm, tables), QuickFight: true, Qol: Player.Qol), 1, CotabStartState.StartUp);
-            GtsfModule.OfferShippedCharacters(GtsfData.Dir, Roster);
+            GtsfModule.OfferShippedCharacters(firstRelease ? GtsfData.Dir10! : GtsfData.Dir, Roster);
             var party = new EclParty();
             bool missing = false;
             foreach (var (stem, _) in CotabRosterFiles.List(Roster))
             {
                 var f = CotabRosterFiles.Read(Roster, stem)!.Value;
-                CotabSaveGame.Join(party, CotabSaveGame.LoadChar(game.Vm, f.Record, f.Items, f.Effects, ref missing));
+                CotabSaveGame.Join(party, CotabSaveGame.LoadChar(Game.Vm, f.Record, f.Items, f.Effects, ref missing));
             }
-            game.SetCotabParty(party);
+            Game.SetCotabParty(party);
         }
 
         public string Roster => Path.Combine(Temp.FullName, "gtsf", "characters");
@@ -212,6 +215,84 @@ public sealed class GtsfModuleTests
             }
         }
         Assert.True(fails.Count == 0, string.Join("\n", fails));
+    }
+
+    [Gtsf10Fact]
+    public void The_four_statuettes_survive_a_reload_and_the_ending_returns_to_play()
+    {
+        foreach (bool first in new[] { false, true })
+        {
+            using var rig = new Rig(first);
+            var vm = rig.Game.Vm;
+            // Jump to the individual reward instructions with the same party and quest cells.
+            void Scene(int area, ushort address, int steps)
+            {
+                rig.Do(() =>
+                {
+                    vm.LoadScript(area, rig.Content.ScriptDisk(area));
+                    Assert.Equal(EclStopReason.Budget, vm.RunFrom(address, steps).Reason);
+                }, Leave);
+            }
+
+            Scene(9, 0x91A0, 1);
+            Assert.Equal(1, vm.Memory.Read(0x4C27));
+            Scene(13, first ? (ushort)0x9421 : (ushort)0x9422, 1);
+            Assert.Equal(3, vm.Memory.Read(0x4C27));
+
+            // The gate directs an incomplete collection down the refusal branch.
+            ushort gate = first ? (ushort)0x8AAD : (ushort)0x8AB8;
+            Scene(20, gate, 2);
+            Assert.Equal(gate + 11, vm.Pc);
+
+            var roster = vm.Memory.Party!.Members.Select(m => m.Name).ToArray();
+            Assert.Equal(6, roster.Length);
+            var tables = CotabProgram.FromContent(rig.Content)!;
+            void Reload(char slot)
+            {
+                Assert.Null(rig.Player.SaveGame(slot));
+                var path = rig.Player.Saves!.PathOf(slot)!;
+                rig.Game = PorGame.LoadCotabSave(rig.Content, PorViewArt.Load(rig.Content), path,
+                    new PorPlayer(rig.Player, rig.Player, rig.Player, rig.Player,
+                        ConfigureVm: v => CotabVmHooks.Attach(v, tables), QuickFight: true), 1);
+                vm = rig.Game.Vm;
+                Assert.Equal(roster, vm.Memory.Party!.Members.Select(m => m.Name));
+            }
+
+            Reload('a');
+            Assert.Equal(3, vm.Memory.Read(0x4C27));
+            Scene(17, 0x95DA, 1);
+            Assert.Equal(7, vm.Memory.Read(0x4C27));
+            Scene(18, 0x9234, 2);
+            Assert.Equal(15, vm.Memory.Read(0x4C27));
+            Assert.Equal(1, vm.Memory.Read(0x4C40));
+
+            Reload('b');
+            Assert.Equal(15, vm.Memory.Read(0x4C27));
+            Assert.Equal(1, vm.Memory.Read(0x4C40));
+
+            var pages = rig.Do(() =>
+            {
+                // The open gate leads to the guard encounter. Stop before the fight.
+                vm.LoadScript(20, rig.Content.ScriptDisk(20));
+                vm.RunFrom(gate, 3);
+                Assert.Equal(first ? 0x8B06 : 0x8B11, vm.Pc);
+
+                // Resume at the victory check after the final battle and follow both script changes.
+                vm.LoadScript(27, rig.Content.ScriptDisk(27));
+                vm.Memory.Disk = (byte)vm.CurrentDisk;
+                vm.Memory.Write(0xC04D, 0);
+                var won = vm.RunFrom(first ? (ushort)0x8A64 : (ushort)0x8A78);
+                Assert.Equal(EclStopReason.NewScript, won.Reason);
+                Assert.Equal(28, vm.CurrentScript);
+                vm.FollowScriptChanges();
+            }, Leave);
+            Assert.True(pages.OfType<KeyRequest>().Count() >= GtsfEnding.Pages.Count);
+            Assert.Equal(1, vm.Memory.Read(0x4D02));
+            Assert.Equal(1, vm.CurrentScript);
+            Assert.Equal(roster, vm.Memory.Party!.Members.Select(m => m.Name));
+            Assert.False(vm.GameEnded);
+            Assert.Null(rig.Player.GtsfEnd);
+        }
     }
 
     [GtsfFact]

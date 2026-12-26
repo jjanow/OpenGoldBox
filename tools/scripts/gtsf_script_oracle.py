@@ -4,6 +4,7 @@
 
 Usage (needs unicorn 2.x; inputs are untrusted data):
     gtsf_script_oracle.py GAMEDIR OUT.json [N]
+    The same command takes a DOS v1.00 installation (its own unmodified overlay).
 
 The party is a list of 0x1A6-byte records (head DS:77C4, current DS:77C0, next +0x189, items +0x14D as 0x3F-byte nodes
 linked at +0x2A). The operand loader tpov_0053:0000 and the value fetch :013e are trapped: the fetch answers from the
@@ -65,6 +66,14 @@ class Oracle:
         with open(find(gamedir, 'GAME.OVR'), 'rb') as f:
             ovr = f.read()
         self.e = Emu(exe, ovr)
+        self.first = self.e.dseg == 0x04C5
+        if not self.first and self.e.dseg != 0x04C7:
+            raise ValueError("unknown Gateway data segment")
+        system = 0x341 if self.first else 0x343
+        # 1.00's party and game pointers are two bytes later. Its VM flags
+        # and encounter state are six bytes earlier (see the handlers themselves).
+        self.party_shift = 2 if self.first else 0
+        self.vm_shift = -6 if self.first else 0
         self.ops, self.recalc, self.stored, self.loader = [], [], [], None
         self.trap(0x53, 0x0000, Emu.ret(2))
         self.trap(0x53, 0x013E, lambda em: em.pop_ret(2, self.ops[(em.arg(0) & 0xFF) - 1]))
@@ -75,8 +84,8 @@ class Oracle:
         self.trap(0x157, 0x0717, Emu.ret(18))
         self.trap(0x157, 0x0D46, Emu.ret(0))
         self.trap(0x138, 0x028B, Emu.ret(8))
-        self.e.trap_start(0x343, 0x023F, self.get_mem)
-        self.e.trap_start(0x343, 0x0254, Emu.ret(6))  # FreeMem
+        self.e.trap_start(system, 0x023F, self.get_mem)
+        self.e.trap_start(system, 0x0254, Emu.ret(6))  # FreeMem
 
     def get_mem(self, em):
         seg, off = em.alloc(em.arg(0))
@@ -84,6 +93,12 @@ class Oracle:
         em.pop_ret(2, off)
 
     def at(self, unit, off):
+        if self.first:
+            # The smaller dispatcher and missing effect in 1.00 move later stubs.
+            if unit == 0x40 and off >= 0x3F72:
+                raise ValueError("outside the shared part of the dispatcher")
+            if unit > 0x40:
+                unit -= 2 if unit > 0x6A else 1
         return self.e.stubs[unit][0] + off
 
     def trap(self, unit, off, fn):
@@ -117,11 +132,11 @@ class Oracle:
                 n = bytearray(it)
                 n[0x2A:0x2E] = ptrb(self.iptrs[i][k + 1] if k + 1 < len(items[i]) else None)
                 e.wb(lin(self.iptrs[i][k]), n)
-        e.set_dsptr(HEAD, self.ptrs[0])
-        e.set_dsptr(CURRENT, self.ptrs[current])
+        e.set_dsptr(HEAD + self.party_shift, self.ptrs[0])
+        e.set_dsptr(CURRENT + self.party_shift, self.ptrs[current])
         self.glob, self.view = e.alloc(0x800), e.alloc(0x800)
-        e.set_dsptr(GLOBALS, self.glob)
-        e.set_dsptr(VIEW, self.view)
+        e.set_dsptr(GLOBALS + self.party_shift, self.glob)
+        e.set_dsptr(VIEW + self.party_shift, self.view)
 
     def recs(self):
         return [self.e.rb(lin(p), REC) for p in self.ptrs]
@@ -138,7 +153,7 @@ class Oracle:
         return out
 
     def flags(self):
-        return list(self.e.rb(self.e.ds(FLAGS), 6))
+        return list(self.e.rb(self.e.ds(FLAGS + self.vm_shift), 6))
 
 
 def record(rng):
@@ -218,7 +233,7 @@ def case(o, rng, kind):
     o.ops = ops
     e = o.e
     if kind in ('find', 'destroy'):
-        e.wb(e.ds(FLAGS), [9] * 6)
+        e.wb(e.ds(FLAGS + o.vm_shift), [9] * 6)
         o.call(0x40, 0x29BD if kind == 'find' else 0x361F)
         c['flags'], c['left'], c['recalc'] = o.flags(), o.items_left(), o.recalc
     elif kind == 'addep':
@@ -249,8 +264,8 @@ def case(o, rng, kind):
         e.wb(lin(o.loader) + 0x14D, b'\0' * 4)
         e.wb(lin(o.glob) + 1000, struct.pack('<H', level))
         e.set_dsb(0x56A7, 1)
-        e.set_dsb(0x892B, 8)
-        e.wb(e.ds(0x7890 + 64), b'\1' * 8)
+        e.set_dsb(0x892B + o.vm_shift, 8)
+        e.wb(e.ds(0x7890 + o.party_shift + 64), b'\1' * 8)
         o.call(0x40, 0x0469)
         after = e.rb(lin(o.loader), REC)
         p2 = struct.unpack('<HH', after[0x189:0x18D])
@@ -261,9 +276,9 @@ def case(o, rng, kind):
         out = e.alloc(16)
         c['value'], c['handled'] = o.call(0x53, 0x087E, [ops[0], out[0], out[1]])[0], e.rb(lin(out))[0]
     else:
-        e.set_dsb(0x9E7A, 0)
+        e.set_dsb(0x9E7A + o.vm_shift, 0)
         o.call(0x53, 0x0C08, [ops[0], ops[1]])
-        c['armed'] = e.dsb(0x9E7A)
+        c['armed'] = e.dsb(0x9E7A + o.vm_shift)
     if kind in ('addep', 'heal', 'coins', 'viewwrite'):
         c['after'] = [diff(a, b) for a, b in zip(recs, o.recs())]
     return c

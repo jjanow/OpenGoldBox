@@ -242,6 +242,8 @@ sound. The debug menu and the map editor are left over from development; how the
 v1.2 also changes the three sound programs, scripts 2, 3, 4, 6, 11, 13, 14, 15, 20, 21 and 27, item block 30 of `ITEM6`, and many monsters in
 `MON2–6` (rebalanced; items and effects added). `GO.BAT` is only in v1.2. Everything else is identical. **Base for the rules: v1.2.**
 
+See [the comparison of both DOS programs](gtsf-verification.md) for raw overlay addresses, original-program runs and Client scenes.
+
 v1.00 is imported too (s246): v1.2's rules, its own words, scripts and monsters; how its program is read: `gtsf-tables.md` section 7. Rules of v1.2 it does not
 have in its program: no fireball under water, effect 0xA1 (a hit point back each round; no monster of v1.00 has it).
 
