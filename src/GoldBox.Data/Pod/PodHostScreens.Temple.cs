@@ -298,12 +298,7 @@ public static partial class PodHostScreens
         switch (code)
         {
             case 1:
-                // PoD tpov_0052:071e's View is the View page tpov_00aa:0c9d (its Items page within); without the
-                // program's texts the Items page alone
-                if (program is not null || g.IsDqk)
-                    View(g, program);
-                else
-                    ItemsPage(g, who, program);
+                View(g, program);
                 break;
             case 2:
                 TakeEntry(g, who, program); // PodCoinScreens.Take, PodHostScreens.Coins.cs

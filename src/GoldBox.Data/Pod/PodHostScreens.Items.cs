@@ -30,19 +30,19 @@ public static partial class PodHostScreens
     public static void AttachItems(PodHooks hooks, PodProgram? program)
     {
         hooks.Cast ??= Cast; // needs no program: the module has the spells' names
+        hooks.View ??= g => View(g, program);
+        hooks.FightView ??= (g, c) => FightView(g, program, c);
+        hooks.FightUse ??= (g, c) => FightItems(g, program, c);
         if (program is null)
         {
-            (CastProgram, SpellNames) = (null, null); // not those of a game attached before
-            AttachDqk(hooks);
+            (CastProgram, SpellNames, AfterCombatProgramTexts) = (null, null, null); // not those of a game attached before
+            AttachDqkStock(hooks);
             return;
         }
         ItemWordsFrom(w => PodItemNames.Word(a => program.Program.Ds[a & 0xFFFF], w));
         AfterCombatProgramTexts = AfterCombatTextsOf(program); // the after-combat step's own texts (s183 lane X1)
         CastProgram = program; // the cast tpov_00bb:121c's texts and the spell names (s185 lane J)
         SpellNames = program.SpellNames();
-        hooks.View ??= g => View(g, program);
-        hooks.FightView ??= (g, c) => FightView(g, program, c);
-        hooks.FightUse ??= (g, c) => FightItems(g, program, c);
     }
 
     /// <summary>
@@ -85,7 +85,9 @@ public static partial class PodHostScreens
     {
         if (g.Recalc is not { } recalc)
             return null;
-        var sheet = PodSheet.Of(c, at => g.IsDqk ? DqkSheetName(g, at) : PodTownScreens.Text(recalc.D, at & 0xFFFF), g.Memory.GameMode,
+        // The module rebuilds the stat tables, but stores the sheet's names in its text catalogue.
+        string Name(int at) => g.IsDqk || program is null ? ModuleSheetName(g, at) : PodTownScreens.Text(recalc.D, at & 0xFFFF);
+        var sheet = PodSheet.Of(c, Name, g.Memory.GameMode,
             x =>
             {
                 recalc.Stat(x, g.PartyModifier);

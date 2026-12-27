@@ -4,6 +4,7 @@ using GoldBox.Data.Dqk;
 using GoldBox.Data.Games;
 using GoldBox.Data.Module;
 using GoldBox.Data.Module.Dqk;
+using GoldBox.Data.Pod;
 using Xunit;
 
 namespace GoldBox.Core.Tests;
@@ -37,6 +38,16 @@ public sealed class DqkReleaseTests : IDisposable
             "PartyMsg.SaveCharacter", "PartyMsg.StartWord", "PartyMsg.YouDump"];
         string[] words = [.. Enumerable.Range(138, 17).Append(47).Append(48).Select(n => $"Item.Word{n}")];
         Assert.Equal(none.Concat(words).Order(StringComparer.Ordinal), ours.Keys.Except(theirs.Keys).Order(StringComparer.Ordinal));
+        string Keys(string key) => PodHostScreens.MenuHotkeys(theirs[key].Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        Assert.Equal("SMN", Keys("PartyMsg.TitleWords"));
+        var player = new PodStartFlowTests.FlowPlayer();
+        var game = new PodGame(GameModule.OpenContent(Path.Combine(_root, "b")), player, 1);
+        var flow = new PodGameFlow(game, new PodStartFiles(new PodRosterFolder(_root, null)), null);
+        player.Answers.Enqueue(2);
+        Assert.Equal(2, flow.TitleMenu(0));
+        Assert.True(game.Quit);
+        Assert.Equal("JN", Keys("CombatMsg.YesNo"));
+        Assert.Equal("RTSMPIE", Keys("Msg.RestMenu"));
         Assert.InRange(theirs.Count(t => ours[t.Key] == t.Value), 1, 140); // class names, numbers and names alike in both
         Assert.Equal(("Erfahrung :", "Dolch", "Klopf-Klopf"), (theirs["Msg.SotsbSheetExperience"], theirs["Item.Word4"], theirs["EffectMsg.Knock"]));
     }

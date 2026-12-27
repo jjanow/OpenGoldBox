@@ -632,7 +632,7 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   the speaker). Found through the driver's code (`SotsbSound.MusicFrom`). Engine side: `GameModule.Music()`, `SotsbMusicDriver` / `SotsbMusicPlayer`.
 - **Dark Queen DOS** (`re/sound.md` section 16): `audio/dos/dqkSound.json` (`DqkSoundDocument`, schema `dqk-sound`): `devices` (per
   device `speaker`, `tandy`, `adLib`, `roland`: the driver, its three song files, the instruments), `songs` (file and sequence of songs 0-7),
-  `effects` (the VOC file) and `speakerEffects` (`SOUNDS.GLB`, not decoded). The files lie unchanged in `audio/dos/ail/`; the drivers are 8086
+  `effects` (the VOC file) and `speakerEffects` (`SOUNDS.GLB`, packed low nibble first, docs/re/sound.md section 16.1). The files lie unchanged in `audio/dos/ail/`; the drivers are 8086
   code that `AilMusic` runs in an interpreter. No Client part yet.
 - Kind names for later modules: `sound` (an effect by id) and `music` (a song by id), each with its own format
   (PCM WAV for sampled sound is the plan `[?]`).

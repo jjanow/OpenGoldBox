@@ -2331,13 +2331,21 @@ captures: section 16.4.
 | `INSTR.AD` | the AdLib's instruments, asked for one by one |
 | `SFXDQ.VOC` | 13 effects for the Sound Blaster, each behind a marker (0-12 in the file) |
 | `SBDIG.ADV` | the driver that plays them: function 120 finds a marker |
-| `SOUNDS.GLB` | the 13 effects again for the speaker: u16 rate, u32 length (both big-endian), 4-bit samples; nibble order `[?]` |
+| `SOUNDS.GLB` | the 13 effects again for the speaker: u16 rate, u32 length (both big-endian), 4-bit samples, low nibble first |
 
 **Songs** 0-7: file 1, 2, 2, 2, 2, 2, 2, 3 (DS:1F21) and sequence 0, 0, 1, 2, 3, 4, 5, 0 in it (DS:1F31). E: songs 0 and 7 repeat, the
 others end by themselves (1,183 to 2,176 ticks of 1/120 s on the devices run).
 
 **Effects**: Creative 4-bit ADPCM at 7,407, 11,111 or 5,555 Hz. The decoder with the half-step term ends every effect near rest; the
 one without it drifts away, and DOSBox-X's Sound Blaster plays the first one (section 16.4).
+
+**Speaker effects** (file offsets, s250). The loader at 0x1213B opens the effects library as handle 23.
+The effect list reader at 0x1B3D6 advances past the two-byte rate and four-byte length and calls the speaker
+player at 0x1B6E7. At 0x0424F the player takes the low four bits of the first byte and dispatches on twice
+that value through the 16 entries at 0x0420F. Each handler that continues uses the saved byte's high four
+bits for the second table at 0x0422F. Those handlers read the next byte and go back to the low table.
+The counter is in bytes. The low handler exits when it reaches zero, skipping the last high nibble.
+The importer keeps the packed file. The client uses the Sound Blaster effects.
 
 ### 16.2 The sound unit (0xFEA6, dispatcher 0x10236)
 

@@ -32,6 +32,25 @@ public sealed class DqkTitleMovie(GameModule module, ScreenPalette? palette, Act
     /// <summary>The TITLE parts of screen <paramref name="screen"/> (from 0): the one below, the one over it.</summary>
     public static (int Below, int Over) Parts(int screen) => screen < 3 ? (1, screen + 2) : (5, screen + 3);
 
+    internal static (byte[] Pixels, VgaPalette Dac)? Page(GameModule module, int screen)
+    {
+        var (below, over) = Parts(screen);
+        var bottom = TitlePagesMovie.Load(module.Origin, below);
+        if (TitlePagesMovie.Load(module.Origin, over) is not { } top)
+            return bottom;
+        if (bottom is not { } first)
+            return top;
+
+        // Each layer supplies only its own range of colours.
+        var range = module.ArtSidecar("TITLE", over)?.PaletteRange;
+        int from = range?[0] ?? 0, to = range?[1] ?? 255;
+        first.Dac.Load(from, top.Dac.Rgb6.Slice(3 * from, 3 * (to - from + 1)));
+        for (int i = 0; i < top.Pixels.Length; i++)
+            if (top.Pixels[i] != Clear)
+                first.Pixels[i] = top.Pixels[i];
+        return first;
+    }
+
     public bool Done => _ended || _clock >= Screens * Length;
 
     public void Advance(TimeSpan elapsed) => _clock += elapsed;
@@ -46,21 +65,11 @@ public sealed class DqkTitleMovie(GameModule module, ScreenPalette? palette, Act
         if (screen != _shown)
         {
             _shown = screen;
-            var (below, over) = Parts(screen);
-            _pixels = TitlePagesMovie.Load(module.Origin, below)?.Pixels;
-            if (TitlePagesMovie.Load(module.Origin, over) is var (top, dac))
-            {
-                _dac = dac;
-                _pixels = _pixels is { } under ? [.. top.Select((v, i) => v == Clear ? under[i] : v)] : top;
-                if (TitlePagesMovie.Load(module.Origin, below)?.Dac is { } first)
-                {
-                    // A picture brings only its own range of colours.
-                    var range = module.ArtSidecar("TITLE", over)?.PaletteRange;
-                    int from = range?[0] ?? 0, to = range?[1] ?? 255;
-                    first.Load(from, dac.Rgb6.Slice(3 * from, 3 * (to - from + 1)));
-                    _dac = first;
-                }
-            }
+            var (_, over) = Parts(screen);
+            if (Page(module, screen) is { } page)
+                (_pixels, _dac) = page;
+            else
+                _pixels = null;
             _cycles.Start(module.ArtSidecar("TITLE", over)?.Cycles, _clock.TotalMilliseconds);
         }
         if (_pixels is not { } p)

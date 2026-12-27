@@ -718,7 +718,7 @@ public class PodHostWiringTests
     [Fact]
     public void RestMenuWordsAreHotOnTheirCapitals()
     {
-        Assert.Equal("RDHMASE", PodHostScreens.RestHotkeys(["Rest", "Days", "Hours", "Mins", "Add", "Subtract", "Exit"]));
-        Assert.Equal("RYH", PodHostScreens.RestHotkeys(["Rest", "daYs", "hours"]));
+        Assert.Equal("RDHMASE", PodHostScreens.MenuHotkeys(["Rest", "Days", "Hours", "Mins", "Add", "Subtract", "Exit"]));
+        Assert.Equal("RYH", PodHostScreens.MenuHotkeys(["Rest", "daYs", "hours"]));
     }
 }

@@ -51,29 +51,34 @@ XP fields (0x14F–0x150), the portraits (0x151–0x152), 0x15F.
 | NPC, treasure share, reserved | 0x147, 0x148, 0x149–0x14A | import; NPC also by the handlers (survey section 5) |
 | money: platinum, gems, jewelry (words) | 0x14B, 0x14D, 0x14F | import; handlers (survey) |
 | levels / old levels (cleric, druid, fighter, paladin, ranger, magic-user, thief) | 0x151, 7 / 0x158, 7 | import; the human test reads 0x158 + i |
-| highest levels | 0x15F, 7 | never lowered; the restoration reads them (`pod-characters.md`, `PodRestoration`) |
+| highest levels by class | 0x15F, 7 | level drain `tpov_007c:24f9` keeps the higher level in the affected class. Restoration `tpov_00bb:4eb8` compares these with 0x151..0x157 (`pod-characters.md` section 8) |
 | gender, alignment, base attacks / dice / sides / bonus (pairs), base AC | 0x166, 0x167, 0x168–0x16F, 0x170 | import |
 | monster-id byte (SotSB `byte_0xAB`), experience (dword) | 0x171, 0x172 | import; experience by the handlers |
-| highest experience (dword), highest HP | 0x176, 0x17A | 0x176 kept by the restoration (`PodRestoration`); 0x17A GBC's name only |
+| XP and maximum HP before drain | 0x176, 0x17A | drain keeps the higher XP (dword at 0x172) and maximum HP (byte at 0xB2) seen so far. Restoration uses the saved XP on the last level back and divides the HP deficit by the levels still lost (`tpov_00bb:4eb8`) |
 | usability mask, rolled HP | 0x17B, 0x17C | import; the recount adds to 0x17C; `tpov_0102:040c` sums DS:6DB2[class] into 0x17B (section 2) |
 | cleric slots (levels 1–7), 0x184–0x185 | 0x17D, 7 | import (SotSB 0x132 + levels 6 / 7); 0x184–0x185 unnamed |
 | druid slots, 0x18B–0x18E | 0x186, 5 | import; the rest unnamed |
 | magic-user slots (levels 1–7) | 0x18F, 7 | import; 0x196 holds SotSB's XP-base low byte, GBC "mage 8"; 0x197 GBC "mage 9". The program treats both as slot bytes: MageCut `tpov_0102:06d7` clears 0x194..0x197 by Intelligence; 0x197 non-zero gives every magic-user spell in `tpov_0075:21ee`; 0x196 has no reader (s215 byte scan of pod110: its only reference is MageCut's store) |
-| monster XP base (word) | 0x198 | GBC's name only |
+| monster XP award (word) | 0x198 | `tpov_004f:0247` adds the word for each hostile whose status is outside 0, 9 and 3 to the party award before division (`pod-after-combat.md` section 3) |
 | icon head, body, slot, size, colours | 0x19A–0x19D, 0x19E, 6 | import |
-| 0x1A4, 0x1A5 | 2 | the import sets both to 2; GBC "flags" (name only) |
+| creature flags | 0x1A4, 0x1A5 | the import sets both to 2. See `PodRecord.TypeFlags` and `PodRecord.TypeByte` |
 | item count, item list pointer (stale), readied pointers (stale, 13 × 4) | 0x1A6, 0x1A7, 0x1AB | import; the monster loader `tpov_006e:1cfc` puts the list head at 0x1A7 |
 | hands used, save bonus, encumbrance (word) | 0x1DF, 0x1E0, 0x1E1 | import |
 | next, combat pointers (stale) | 0x1E3, 0x1E7 | import zeroes them |
-| 0x1EB | 1 | SotSB's unnamed 0x1A5; GBC "magic resistance" (name only; the port copies the byte) |
+| magic resistance | 0x1EB | `tpov_00e2:0406` adds the unsigned byte to the level adjustment for the percentile roll (`pod-spells.md`). Target selection also tests it against 50 (`tpov_00a1:3e58`) |
 | 0x1EC | 1 | GBC "able to train"; set by the can-train test `tpov_00ec:38fa` (`pod-characters.md`, ADD EXP and the restoration) |
 | status, in play, hostile, autocombat | 0x1ED–0x1F0 | import |
 | THAC0, AC, rear AC (60 − x); attacks, dice, sides, bonus (pairs); HP; movement | 0x1F1–0x1FD | import |
 
-`CreatureLayout.Pod` leaves out the fields only GBC places, the sweep level, the drain bytes, the strength-bonus
-byte, the portraits and the monster XP fields: Core reading them throws. **Money** is absent from the layout too:
+The seven `gbc.` keys in `PorRecordFields.PodCreature` keep their names for existing modules. The routines above
+confirm all seven offsets in the 510-byte Pools layout. The spell tail completes the book. The three `highest`
+keys hold the class levels, XP and maximum HP saved for Restoration. `PodRecordView` maps the monster XP word
+to `CreatureField.XpBase`. The spell and targeting routines read magic resistance. The `gbc.able_to_train`
+byte caches the result of the training test, which the game recalculates after awarding XP.
+
+**Money** is absent from `CreatureLayout.Pod`:
 Core indexes `CreatureField.Money` by coin kind (gold = + 6), and PoD has three words, not seven. The codec names
-them (`money.platinum`, `money.gems`, `money.jewelry`). Codec keys starting `gbc.` are GBC's placements, not pinned.
+them (`money.platinum`, `money.gems`, `money.jewelry`).
 
 **Checked:** all 122 `MON1CHA` records and the six shipped `CHRDATAn.SAV` decode and write back byte for byte. The
 party's names, levels, HP, experience and 200 platinum read as expected (BINKY: half-elf fighter / thief 8 / 13, HP

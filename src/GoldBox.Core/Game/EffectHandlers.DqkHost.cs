@@ -163,7 +163,9 @@ public sealed partial class EffectHandlers
 
         public void Burst(EclCharacter c, byte rings, byte set)
         {
-            if (Map is { } m && m.OnMap(c))
+            // 0x4FFE2 reads the slot coordinates even after its size goes to zero.
+            // The burst consumes random draws before the nearby damage rolls.
+            if (Map is { } m)
                 Spells?.DqkBurst(c, rings, set, m);
         }
 

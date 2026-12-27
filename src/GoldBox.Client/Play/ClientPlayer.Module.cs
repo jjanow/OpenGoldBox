@@ -154,6 +154,7 @@ public sealed partial class ClientPlayer : IPodPlayer
         _menuLit = -1;
         return new ChoiceRequest(null, words, false, cancel)
         {
+            Hotkeys = PodHostScreens.MenuHotkeys(words),
             MenuPrompt = prompt?.TrimEnd() is { Length: > 0 } p ? p : null,
             Selected = Math.Clamp(lit, 0, Math.Max(0, words.Count - 1)),
             SelectedAlways = true,

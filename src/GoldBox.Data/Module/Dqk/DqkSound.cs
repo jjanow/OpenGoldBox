@@ -17,8 +17,8 @@ public sealed record DqkSoundDocument
     public List<DqkSong> Songs { get; init; } = [];
     /// <summary>The effects for a Sound Blaster (VOC file; the marker is the sound word − <see cref="DqkSoundUnit.FirstEffect"/>), or null.</summary>
     public string? Effects { get; init; }
-    /// <summary>The same effects for the PC speaker and the Tandy, 4 bits a sample, or null. Kept, not played: the Sound Blaster's set is (the nibbles'
-    /// order is unread, <c>[?]</c>).</summary>
+    /// <summary>PC speaker and Tandy effects, or null. The speaker reads each byte low nibble first
+    /// (DQK.EXE file 0x0424F). The module keeps the packed bytes and plays the Sound Blaster set.</summary>
     public string? SpeakerEffects { get; init; }
 }
 

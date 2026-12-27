@@ -12,32 +12,28 @@ namespace GoldBox.Data.Pod;
 /// </summary>
 public static partial class PodHostScreens
 {
-    /// <summary>The hooks Pools takes from its program (<see cref="AttachItems"/>), for a Dark Queen module.</summary>
+    /// <summary>The shared pages use the module for names and rules when the program is absent.</summary>
     public static void AttachDqk(PodHooks hooks, IReadOnlyList<string>? spellNames)
     {
+        AttachItems(hooks, null);
         SpellNames = spellNames;
-        hooks.View ??= g => View(g, null);
-        hooks.Cast ??= Cast;
-        hooks.FightView ??= (g, c) => FightView(g, null, c);
-        hooks.FightUse ??= (g, c) => FightItems(g, null, c);
     }
 
     /// <summary>Pools' name tables on the character page, and the module's keys for the same words.</summary>
-    private static readonly (int Table, int Width, string Key)[] DqkSheetNames =
+    private static readonly (int Table, int Width, string Key)[] SheetNames =
     [
         (PodSheet.ClassNames, 27, CotabTextCatalog.ClassKey), (PodSheet.RaceNames, 9, CotabTextCatalog.RaceKey),
         (PodSheet.AlignmentNames, 17, CotabTextCatalog.AlignmentKey), (PodSheet.GenderNames, 7, CotabTextCatalog.GenderKey),
-        (PodSheet.CoinNames, 11, DqkCoinKey), (PodSheet.StatusNames, 13, CotabTextCatalog.StatusKey),
+        (PodSheet.CoinNames, 11, CotabTextCatalog.CoinKey), (PodSheet.StatusNames, 13, CotabTextCatalog.StatusKey),
     ];
 
-    private const string DqkCoinKey = "Coin";
     private static readonly string[] DqkCoins = ["Steel", "Gems", "Jewelry"];
 
-    private static string DqkSheetName(PodGame g, int at)
+    private static string ModuleSheetName(PodGame g, int at)
     {
-        var (table, width, key) = DqkSheetNames.Where(t => t.Table <= at).MaxBy(t => t.Table);
+        var (table, width, key) = SheetNames.Where(t => t.Table <= at).MaxBy(t => t.Table);
         int k = (at - table) / width;
-        return key == DqkCoinKey ? DqkCoins[k] : Text(g, key + k, "");
+        return g.IsDqk && key == CotabTextCatalog.CoinKey ? DqkCoins[k] : Text(g, key + k, "");
     }
 
     /// <summary>Her class line (0x5CBB0): a cleric's deity before the class, a mage's robe before "Mage", a knight's order after.</summary>

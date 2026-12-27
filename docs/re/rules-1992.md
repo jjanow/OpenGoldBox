@@ -142,7 +142,19 @@ Drawn after each move, not in game mode 3 (combat), on row 15, cleared from colu
 - **MC**: x "," y " " always (block +0x1FD / +0x1FE, or DS:7369 / 736A when +0x1FD = 0xFF); the facing's name
   (DS:229E + 3 × ((block +0x1FF, doubled when +0xE6 ≠ 0) + DS:736B) and 7) and " "; the time (`[?]`: which cells);
   "*" when DS:4440 ≠ 0 (`[?]`: what it marks); " camping" in game mode 2, else " search" with bit 0 of DS:441C + 0x2CA.
-- DQK's line (place name and compass on its own panel) was not read `[?]`.
+- **DQK** (file 0x312C8, overlay 3, called on redraw at 0x327AD) skips mode 3. It clears columns 26–38 of
+  rows 13–15 and draws the following at column 26. The party header at 0x3110B and this panel have no area
+  label. The place line in `ShellStatus.Place` uses the area name supplied by `DqkAreaNames`.
+
+  | Row | Source in DQK.EXE |
+  |---|---|
+  | 13 | 0x3140F: DS:C9F0 and C9F1 as decimal x,y when game byte 0x1A is zero |
+  | 14 | 0x31502: camp in mode 2, else search when game byte 0x19 bit 0 is set, else blank |
+  | 15 | 0x312EC–0x31407: 12-hour time, midnight and noon both 12, minutes = 10 × game byte 7 + byte 6, hour from byte 8 |
+
+  Mode is DS:AE57 and the game block is at the far pointer DS:B20F. The compass is separate.
+  At 0x3145B the first letter of the facing (DS:6158 + 3 × DS:C9F2) selects one of four pictures
+  through 0x19980, even when the coordinates are hidden.
 
 ### INV
 

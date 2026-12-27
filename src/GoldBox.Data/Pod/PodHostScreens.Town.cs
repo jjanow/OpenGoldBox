@@ -194,13 +194,7 @@ public static partial class PodHostScreens
                 g.Memory.GameMode = mode;
             },
             HasTreasure = () => PodMoney.Holds(vm.PodTreasureMoney, false).Money || vm.PodTreasureItems.Count > 0,
-            View = () =>
-            {
-                if (program is not null || g.IsDqk)
-                    PodHostScreens.View(g, program);
-                else
-                    ItemsPage(g, Current(), program);
-            },
+            View = () => View(g, program),
             Take = take,
             Pool = () => PodMoney.Pool(g.Memory.Party!.Members, vm.PodTreasureMoney),
             Money = () => DropMoneyEntry(g, Current(), program),

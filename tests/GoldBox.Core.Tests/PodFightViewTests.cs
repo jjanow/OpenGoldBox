@@ -17,16 +17,18 @@ public class PodFightViewTests
     private static bool HaveSave() =>
         PodFightHostingTests.Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", "dragons", "SAVGAMA.PTY")) is not null;
 
-    [PodFact]
-    public void Fight_view_runs_pods_view_page_in_mode_5()
+    [PodTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Fight_view_runs_pods_view_page_in_mode_5(bool folder)
     {
         if (!HaveSave())
             return;
         var player = new PodGameTests.QueuePlayer();
-        var g = PodFightHostingTests.FromSave("dragons", player);
+        var g = PodFightHostingTests.FromSave("dragons", player, folder);
         var program = PodProgram.Open(PodData.Dir!)!;
         var hooks = g.Hooks;
-        PodHostScreens.AttachItems(hooks, program);
+        PodHostScreens.AttachItems(hooks, folder ? program : null);
         Assert.NotNull(hooks.FightView);
         var member = g.Memory.Party!.Members.First(m => m.Word(0x14B) + m.Word(0x14D) + m.Word(0x14F) > 0 && m.Items.Count > 0);
         // the explore View offers Trade for a member with money; the fight's (mode 5) does not
@@ -72,15 +74,16 @@ public class PodFightViewTests
     /// <summary>s186: the turn menu's Use runs PoD's Items page (tpov_00aa:1067 in mode 5) on the host; Use is offered
     /// when the creature's combat record byte 2 (item use allowed, set by the round start) is set, and an item's cast
     /// runs in the fight (tpov_00bb:121c with DS:AE61 = 1) instead of being refused.</summary>
-    [PodFact]
-    public void Fight_use_runs_pods_items_page_and_casts_an_items_spell()
+    [PodTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Fight_use_runs_pods_items_page_and_casts_an_items_spell(bool folder)
     {
         if (!HaveSave())
             return;
         var player = new PodGameTests.QueuePlayer();
-        var g = PodFightHostingTests.FromSave("dragons", player);
-        var program = PodProgram.Open(PodData.Dir!)!;
-        PodHostScreens.AttachItems(g.Hooks, program);
+        var g = PodFightHostingTests.FromSave("dragons", player, folder);
+        PodHostScreens.AttachItems(g.Hooks, folder ? PodProgram.Open(PodData.Dir!) : null);
         var member = g.Memory.Party!.Members.First(m => m.Items.Count > 0);
         var kit = g.Kit!;
         int spell = Enumerable.Range(1, FightSpells.PodLastId).First(id => kit.Spells[id].Target == 1 && FightSpells.PodModelled(id));

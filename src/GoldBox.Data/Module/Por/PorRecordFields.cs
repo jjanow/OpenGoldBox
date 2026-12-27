@@ -500,10 +500,10 @@ public static partial class PorRecordFields
     /// <summary>
     /// Pools of Darkness' 510-byte creature record (docs/re/pod-records.md section 1), with SotSB's keys
     /// (<see cref="SotsbCreature"/>) wherever the program's import of a Silver Blades character (<c>tpov_006e:10ba</c>)
-    /// moves the field, the memorised spells from the cast (<c>tpov_00ec:186d</c>). Keys under <c>gbc.</c> are placed
-    /// only by Gold Box Companion's layout (not pinned from the program, <c>[?]</c>). Raw only: the stale far pointers
-    /// 0x143, 0x1A7–0x1DE, 0x1E3, 0x1E7, and the bytes nothing names: 0x184–0x185, 0x18B–0x18E, 0x196–0x197, 0x1A4–0x1A5
-    /// (the import sets both to 2), 0x13A.
+    /// moves the field, the memorised spells from the cast (<c>tpov_00ec:186d</c>). The seven <c>gbc.</c> keys keep
+    /// their original module names. The program confirms all seven (docs/re/pod-records.md section 1).
+    /// Raw fields include the stale far pointers 0x143, 0x1A7–0x1DE, 0x1E3, 0x1E7, the undead type 0x13A,
+    /// the extra spell slots and the creature flags 0x1A4–0x1A5.
     /// </summary>
     public static RecordFieldCodec PodCreature { get; } = new(0x1FE,
     [

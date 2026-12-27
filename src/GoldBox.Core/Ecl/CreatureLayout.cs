@@ -695,11 +695,10 @@ public sealed class CreatureLayout
     /// Pools of Darkness v1.10, 510 bytes (docs/re/pod-records.md section 1). Pinned by the program's import of a Silver
     /// Blades character, <c>tpov_006e:10ba</c> (GAME.OVR 0x11903): thirteen block copies SotSB offset → PoD offset
     /// (<c>:1289</c>–<c>:13e8</c>), so each field below is <see cref="Sotsb"/>'s field moved; the rest by the cast
-    /// (<c>tpov_00ec:186d</c>: memorised spells) and the monster loader (<c>tpov_006e:1cf0</c>: the item list). Fields
-    /// the import does not copy and no read routine places are absent: money (three words, platinum / gems / jewelry,
-    /// not the seven coin kinds <see cref="CreatureField.Money"/> indexes), the drain bytes, the strength-bonus byte,
-    /// the sweep level (SotSB 0xE6 lands on 0x128, the known-spell byte of spell 0x76), the portraits, the monster XP fields, the
-    /// undead type byte 0x13A (<see cref="PodRecord.Undead"/>).
+    /// (<c>tpov_00ec:186d</c>: memorised spells) and the monster loader (<c>tpov_006e:1cf0</c>: the item list).
+    /// The level drain (<c>tpov_007c:24f9</c>) saves levels, XP and maximum HP for Restoration. SotSB's sweep level
+    /// lands on spell 0x76 in the book. <see cref="PodRecord"/> names the three coin words and the undead type,
+    /// and <see cref="PodRecordView"/> maps the monster XP word at 0x198.
     /// </summary>
     public static CreatureLayout Pod { get; } = new("PoD", 0x1FE, new Dictionary<CreatureField, CreatureSlot>
     {

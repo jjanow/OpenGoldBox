@@ -6,7 +6,8 @@ namespace GoldBox.Core.Shell;
 /// The shell's status panel (backlog step 18b, merge step 12; docs/plan/one-engine-survey.md section 2.1;
 /// docs/reference-experience.md "Main screen"): the 1992 status line (map coordinates, facing, time, the party's
 /// activity: <see cref="StatusLine1992"/>, TotSF's and PoD's line) in one wording on every game, and the place name
-/// under it when the module names the place (DQK's panel; its own line was not read, <c>[?]</c>). Each game's rule gives
+/// under it when the module names the place. DQK draws coordinates, activity and time beside a compass (file
+/// <c>0x312C8</c>, docs/re/rules-1992.md section 4). The importer supplies the area name. Each game's rule gives
 /// the fields: PoR's, Curse's and SotSB's position line cells, PoD's globals (<c>tpov_00ec:301c</c>).
 /// Where the panel sits and how it is drawn is the front end's.
 /// </summary>

@@ -23,6 +23,9 @@ public sealed class PodModule
 {
     /// <summary>The module cache folder prefix of a PoD game folder's import.</summary>
     public const string CachePrefix = "pod-";
+
+    internal static string CachePath(string gameDir, string cacheRoot) =>
+        Path.Combine(cacheRoot, CachePrefix + PorModuleCache.Key(gameDir));
     /// <summary>Written in the cached module after the Amiga art import ends (<see cref="Open"/>).</summary>
     public const string AmigaArtDone = ".amiga-art.done";
 
@@ -92,7 +95,7 @@ public sealed class PodModule
             if (string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir)
                 || GameDetector.Detect(gameDir).Game != GameProfiles.Pod)
                 return null;
-            moduleDir = Path.Combine(cacheRoot, CachePrefix + PorModuleCache.Key(gameDir));
+            moduleDir = CachePath(gameDir, cacheRoot);
             if (!File.Exists(Path.Combine(moduleDir, ModuleManifest.FileName)))
             {
                 var temp = Path.Combine(cacheRoot, $".pod-import-{Guid.NewGuid():N}");

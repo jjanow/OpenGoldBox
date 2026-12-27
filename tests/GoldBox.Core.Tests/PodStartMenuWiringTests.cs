@@ -412,6 +412,28 @@ public class PodStartMenuWiringTests
         Assert.Empty(p.LastPage);
     }
 
+    [PodFact]
+    public void View_needs_no_game_folder()
+    {
+        var p = new KeyPlayer();
+        var g = new PodGame(GameModule.OpenContent(PodGameTests.Module()), p, 1);
+        g.LoadSave(Path.Combine(PodGameTests.Module(), "saves", "a.json"));
+        PodHostScreens.AttachItems(g.Hooks, null);
+        PodHostScreens.AttachItemWords(g.Content.ModuleTexts());
+        var who = g.Memory.Party!.Current!;
+        var sheet = PodHostScreens.Sheet(g, null, who)!;
+        Assert.NotEmpty(sheet.Class);
+        Assert.NotEmpty(sheet.Race);
+        Assert.NotEmpty(sheet.Gender);
+        Assert.NotEmpty(sheet.Status);
+        Assert.NotEmpty(sheet.Alignment);
+        p.Answers.Enqueue(99);
+        g.MenuCommand(GoldBox.Core.Explore.AreaCommand.View);
+        Assert.Equal(2, p.Pages);
+        Assert.Empty(p.LastPage);
+        Assert.DoesNotContain(p.Log, line => line.StartsWith("refused", StringComparison.Ordinal));
+    }
+
     /// <summary>Item names come from PoD tpov_00ec:0484 once the items are attached.</summary>
     [PodFact]
     public void Item_names_are_the_programs()

@@ -248,5 +248,8 @@ public sealed class DqkSoundTests
         foreach (int ground in (int[])[0, 3, 6])
             unit.Play(DqkSoundUnit.Step, ground);
         Assert.Equal("effect 8, effect 11, effect 12", string.Join(", ", output.Log));
+        // The six words absent from the dragon fight, checked at the original driver's request.
+        foreach (var (word, marker) in ((int, int)[])[(3, 0), (5, 2), (10, 7), (12, 9), (14, 11), (15, 12)])
+            Assert.Equal($"effect {marker}", Sent(new Output(), word));
     }
 }

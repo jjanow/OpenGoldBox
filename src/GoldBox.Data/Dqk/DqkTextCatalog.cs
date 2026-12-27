@@ -311,6 +311,10 @@ public static partial class DqkTextCatalog
     public static Dictionary<string, string> Read(byte[] exe, DqkRelease release)
     {
         var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+        // The first far pointer of the release's menu table (dqk-program-tables.md section 6).
+        // The German demo and quit keys are capitals inside their words.
+        int menu = release.Version switch { "1.0-de" => 0x3EF4, "1.0" => 0x3E60, _ => 0x3E7E };
+        texts["PartyMsg.TitleWords"] = At(exe, release, Word(exe, release.DataSegment + menu));
         ReadEffectLines(exe, release, texts); // DqkTextCatalog.Effects.cs
         foreach (var (key, m) in Messages)
         {

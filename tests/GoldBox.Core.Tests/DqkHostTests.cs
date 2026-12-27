@@ -142,6 +142,23 @@ public sealed class DqkHostTests(ITestOutputHelper output)
     }
 
     [DqkFact]
+    public void Effect_133_still_bursts_at_the_last_square_after_removal()
+    {
+        var (_, f) = Build();
+        var carrier = f.List[^1];
+        var map = (CombatMap)f.Geometry!;
+        var square = map.Position(carrier);
+        map.TakeOff(carrier);
+        Assert.False(map.OnMap(carrier));
+        PodBurstPicture? shown = null;
+        f.State.Burst = p => shown = p;
+        ((EffectHandlers)f.Effects).CallHandler(133, carrier, new byte[9], true);
+        Assert.NotNull(shown);
+        Assert.Equal((square.X, square.Y), (shown.X, shown.Y));
+        Assert.Equal(4, shown.Rings.Count);
+    }
+
+    [DqkFact]
     public void Every_handler_ends_without_reading_a_field_she_lacks()
     {
         var failed = new List<string>();

@@ -898,7 +898,11 @@ public sealed class ExploreScreen : IScreen
         }
         if (input.Pressed(GameAction.Controls) && !(_runner.Pending is ChoiceRequest pc && ShiftedMenuKey(pc, input) is not null))
         {
-            _host.Push(new ControlsScreen(_window.Font, _host, _art, _player.ProgramWordSetting, Sound)
+            // German GAME.FON uses '+' for an umlaut. Binding counts and key chords are shell text.
+            var controlsFont = _game is Data.Pod.PodGame { Content: Data.Module.GameModule m }
+                && m.Game == GameProfiles.Dqk && m.Modules.Main.Manifest.Source?.Release == "1.0-de"
+                ? MainMenuScreen.Font : _window.Font;
+            _host.Push(new ControlsScreen(controlsFont, _host, _art, _player.ProgramWordSetting, Sound)
             {
                 Options = OptionGroups is { Count: > 0 } groups ? () => new OptionsScreen(_window.Font, _host, groups) : null,
                 // phase 6 (docs/party-tools.md): the GBC party tools, out of fights, when one is on

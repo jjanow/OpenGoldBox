@@ -13,20 +13,8 @@ namespace GoldBox.Data.Pod;
 /// </summary>
 public static partial class PodHostScreens
 {
-    /// <summary>Her hooks without a Pools program: the shops' stock, and the View and Items pages in and out of a fight.</summary>
-    private static void AttachDqk(PodHooks hooks)
-    {
+    private static void AttachDqkStock(PodHooks hooks) =>
         hooks.ShopStock ??= (g, set) => g.IsDqk ? DqkItems.Stock(set) : [];
-        hooks.View ??= g =>
-        {
-            if (g.IsDqk)
-                View(g, null);
-            else
-                g.Player.Refused("VIEW");
-        };
-        hooks.FightView ??= (g, c) => g.IsDqk && FightView(g, null, c);
-        hooks.FightUse ??= (g, c) => g.IsDqk && FightItems(g, null, c);
-    }
 
     /// <summary>The item table's slot byte of a type: 12 is a cleric's scroll.</summary>
     private static int DqkItemClass(PodGame g, int type) => g.Recalc?.D(PodRecalc.ItemTable + type * 16) ?? 0;

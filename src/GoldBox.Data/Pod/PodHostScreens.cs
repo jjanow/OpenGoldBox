@@ -318,10 +318,10 @@ public static partial class PodHostScreens
         return s.ToString();
     }
 
-    /// <summary>The rest-time menu: each word's hotkey: its first capital or digit (the word's first character, upper-cased, when none).</summary>
-    public static string RestHotkeys(IReadOnlyList<string> words) =>
+    /// <summary>A menu line (including the German Dark Queen): each word's hotkey is its first capital or digit (the word's first character, upper-cased, when none).</summary>
+    public static string MenuHotkeys(IReadOnlyList<string> words) =>
         string.Concat(words.Select(w => w.FirstOrDefault(ch => ch is >= 'A' and <= 'Z' or >= '0' and <= '9') is var k and not '\0'
-            ? k : char.ToUpperInvariant(w[0])));
+            ? k : char.ToUpperInvariant(w.FirstOrDefault())));
 
     /// <summary>The rest's display calls on the player (the messages' own texts: presentation, not chased: s193).</summary>
     private sealed class RestUi(PodGame g) : ICampRestUi
@@ -334,7 +334,7 @@ public static partial class PodHostScreens
         {
             var words = Text(g, "Msg.RestMenu", "Rest Days Hours Mins Add Subtract Exit").Split(' ', StringSplitOptions.RemoveEmptyEntries);
             return ShellRest.ChooseRestTime(g.Player, menu, highlight => ShowRestTimeLine(g, highlight), words,
-                RestHotkeys(words));
+                MenuHotkeys(words));
         }
 
 

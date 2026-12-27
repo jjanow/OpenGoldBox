@@ -44,7 +44,8 @@ rests on) is a rule too and is lane T's item, not settled by this gate. One orig
 - The yell's frames and row, effect 71's bolt, "FALLS" lines, status line `tpov_00e6:2d75`, view redraw `tpov_0102:00ba`,
   the 3D composer, moon icons, icon slot DS:72EB, temple list names, the lost held item's "OverLoaded" line.
 - I on the start menu (`tpov_00a4:5cc7`): mouse and joystick setup. The start menu's J and View's debug Ready.
-- v1.1 is not compared (v1.2 is the rules base).
+- v1.1 compared with v1.2 (survey-cok.md, DOS program comparison). v1.2 bounds the cursor on a short page
+  and handles the new runtime's allocation callback. The rules base stays v1.2.
 - Other lanes': sound (S), the Amiga version (AS, AA).
 - Curse's own leftovers in the same backlog list (`008d:2231`, `005d:1c3b`, the sprite flag) are not CoK's.
 

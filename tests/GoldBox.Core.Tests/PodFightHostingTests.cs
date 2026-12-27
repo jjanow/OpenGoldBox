@@ -63,12 +63,13 @@ public class PodFightHostingTests
             PowerOnAndOff(FromSave("dragons", new PodGameTests.QueuePlayer()), 0x4B);
     }
 
-    internal static PodGame FromSave(string save, IPodPlayer player)
+    internal static PodGame FromSave(string save, IPodPlayer player, bool folder = true)
     {
         var pty = Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", save, "SAVGAMA.PTY"))!;
         var g = new PodGame(GoldBox.Data.Module.GameModule.OpenContent(PodGameTests.Module()), player, 1);
         g.LoadOriginal(File.ReadAllBytes(pty), n => File.Exists(Path.Combine(PodData.Dir!, n)) ? File.ReadAllBytes(Path.Combine(PodData.Dir!, n)) : null, 'A');
-        g.UseRecalc(PodProgram.RecalcFor(PodData.Dir!));
+        if (folder)
+            g.UseRecalc(PodProgram.RecalcFor(PodData.Dir!));
         PodHostScreens.Attach(g.Hooks);
         return g;
     }

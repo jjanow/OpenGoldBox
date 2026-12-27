@@ -43,7 +43,7 @@ The ledger has no row at B, P or U: 758 rows, 666 W, 92 N.
 
 ## Presentation or not play
 
-- Sound (sound.md section 16): the nibble order of the speaker's effects, the title song's pause (what the words stand for: section 16.2).
+- The status panel (rules-1992.md section 4) and speaker packing (sound.md section 16.1) are traced. The title song's pause is in sound.md section 16.2.
 - Colour 0 behind the 3D view; the case of texts; DELAY's unit; German hot keys (listed in dqk-program-tables.md section 6); names of program texts matched by likeness.
 - LOAD's "Game not saved" question: one camp's save answers for that camp, in the program too (0x47B9F).
 - The library's text decoder, the compiler, the copy protection's headings: no rule.

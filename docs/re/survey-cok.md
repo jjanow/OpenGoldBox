@@ -40,7 +40,7 @@ The program still asks "Insert disk 2/3/4 in drive" (DS:1E69), so some release s
 
 | Family | Files | Blocks / sizes | Nearest |
 |---|---|---|---|
-| Program | `START.EXE` 61,607 (EXEPACK, TP 6.0), `GAME.OVR` 269,031 (FBOV) | 36 overlay units | Curse and SotSB about equally (section 7) |
+| Program | `START.EXE` 61,607 (EXEPACK, TP 6.0), `GAME.OVR` 269,031 (FBOV) | root and 35 overlays | Curse and SotSB about equally (section 7) |
 | ECL | `ECL1–3` | 1: 16,17,18,32,33,34,36; 2: 48,49,50,57,64,66,67,68; 3: 80,81,82,96,97,98,99 | SotSB (section 3) |
 | Maps | `GEO1–3` | 1: 32,34; 2: 48,49,50,64,66,67,68; 3: 80,81,82,96,97,99; all 1,026 bytes | the same block size as every game (layout not checked) |
 | Walls | `WALLDEF1–3` | blocks of 780 / 1,560 bytes | Curse / SotSB |
@@ -181,9 +181,49 @@ earliest game found that drops the script bytes (Curse's save is 13,149); the Am
 - **v1.1 → v1.2**: only the program changed. `START.EXE` 74,064 (not packed, TP 5.5, 1990-07-13) → 61,607
   (EXEPACK, TP 6.0); `GAME.OVR` 267,908 (TPOV) → 269,031 (FBOV). The title strings at image 0 read
   "Champions of Krynn v1.1" / "v1.2" (with "Play Demo"). Every data file, the shipped party, `HD35.BAT` and
-  `COPYSAVE.BAT` are byte-identical (only dates differ). `KRYNN.CFG` (0 bytes) is on v1.1 only. What the program
-  change fixes `[?]` (v1.1 was imported in scratch for the pairing in section 7 only; its
-  diff was not read).
+  `COPYSAVE.BAT` are byte-identical (only dates differ). `KRYNN.CFG` (0 bytes) is on v1.1 only.
+
+### DOS program comparison (s250)
+
+**List navigation.** In v1.1 the previous and next commands wrap at the ends of the displayed rows. On a
+short final page the cursor can land past the list. In v1.2 both the initial move and the loop that skips
+unavailable rows also check the count. Moving forward past the last entry returns to the page start.
+Moving back from the first entry stops on the last real one. For example, with three entries and room for
+five, the previous command at index 0 wraps to 2 in v1.2. The v1.1 initial move gives 4 before checking
+the row. Compare v1.1 `tpov_0164:122d` / `:10bb` inside `:12bb` with v1.2 `tpov_00fd:1293` / `:10d1` inside `:1368`.
+The new checks use the entry count at frame −0x57 in addition to the row count at −0x5A.
+
+**Cursor check.** Ran the two move routines and their skip loops in 16-bit emulation on a synthetic list.
+Set the page start (DS:6E03 / 6E0D) to zero, pass the caller's frame at +6 and direction at +8 (0 back,
+1 forward). Put the cursor pointer at caller frame +0x0A. Stub only the row lookup (`:0011` / `:000f`) to
+log the index and return a row with its unavailable flag at +0x29. The numbers are the indices queried,
+in order. The last index is the result.
+
+| Entries / rows | Start and move | Unavailable | v1.1 | v1.2 |
+|---|---|---|---|---|
+| 3 / 5 | 0 back | none | 4 | 2 |
+| 3 / 5 | 2 forward | none | 3 | 0 |
+| 3 / 5 | 1 forward | 2 | 2, 3 | 2, 0 |
+| 3 / 5 | 1 back | 0 | 0, 4 | 0, 2 |
+| 5 / 5 | 0 back | none | 4 | 4 |
+
+**Heap allocation.** The heap error handler moved from `tpov_003b:0042` to `tpov_0038:0042`.
+TP 5.5 calls it on failure (root image 0xBFF4). In TP 6 the path at 0xA7E7 checks the proposed heap
+top against the limit. When it fits, the runtime advances the top and calls the handler with zero at
+0xA817. On failure it passes the requested size at 0xA823. The new guard at `:0048` returns immediately on
+zero. Both games offer a retry on failure.
+
+**Scope.** Load both DOS programs as in section 7. Compare the first 0x4370 bytes of initialised data
+at expanded image 0xD3C0 and 0xBC60 respectively. They match byte for byte, including the spell and
+level tables. Of the 36 units, one is the root. Pair the other 35 by file order, ignoring the loader
+stubs. Each pair has the same count of Pascal frame starts (827 per build across the overlays). Use the
+standard 16-bit frame prologue as the anchor. Compare in order, normalising call and jump destinations
+and large operands. Stop at the first return or the
+next frame start, then check changes to comparisons, branches and call counts at their original offsets.
+Some routines have no frame and some intervals contain inline data. In the root, spot-check the runtime
+and compare call counts and small comparison constants in the first 78 framed intervals after the header.
+The compiler also splits far pointer loads and replaces some multiplies with shifts. No rule change
+turned up in the compared bodies. The rules base stays v1.2.
 
 ## Amiga v1.0 (SPS 0986)
 

@@ -66,7 +66,8 @@ public sealed class PodGameFlow : IPodMainHost
 
     private EclRunResult Next()
     {
-        _main.BeforeAreaLoop();
+        if (!_g.Quit)
+            _main.BeforeAreaLoop();
         return _g.Quit ? default : _g.Begin();
     }
 
@@ -133,6 +134,8 @@ public sealed class PodGameFlow : IPodMainHost
         _g.Player.ClearText();
         int answer = _g.Player.Menu(prompt, words, false); // the prompt on the menu line (tpov_0108:1009)
         _g.Player.ClearText();
+        if (_g.IsDqk && answer == 2) // third word: quit
+            _g.Vm.GameEnded = true;
         return answer;
     }
 

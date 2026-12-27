@@ -583,6 +583,37 @@ public class MainMenuScreenTests : IDisposable
         }
     }
 
+    [Core.Tests.Support.PodFact]
+    public void Pools_uses_its_own_cache_and_title_page()
+    {
+        string folder = Core.Tests.Support.PodData.Dir!;
+        var entry = new LibraryGame { Folder = folder };
+        Assert.Null(MenuTitles.Load(entry, _root, PorArtChoice.Best));
+        Assert.NotNull(PodModule.Open(ClientOptions.Parse([]), folder, _root));
+        CheckVgaTitle(MenuTitles.Load(entry, _root, PorArtChoice.Best));
+    }
+
+    [Core.Tests.Support.DqkFact]
+    public void Dark_Queen_uses_the_composite_title()
+    {
+        string folder = Core.Tests.Support.DqkData.Dir!;
+        PorModuleCache.Ensure(folder, _root);
+        CheckVgaTitle(MenuTitles.Load(new LibraryGame { Folder = folder }, _root, PorArtChoice.Dos));
+    }
+
+    private static void CheckVgaTitle(PorArtImage? picture)
+    {
+        Assert.NotNull(picture);
+        var frame = Assert.Single(picture.Frames);
+        Assert.Equal((320, 200), (frame.Width, frame.Height));
+        var px = Assert.Single(frame.Items);
+        Assert.Equal(320 * 200, px.Length);
+        Assert.Equal(96, picture.AllRgb.Length);
+        Assert.InRange(px.Distinct().Count(), 16, 32);
+        Assert.True(px.Max() < 32);
+        Assert.True(MenuTitles.Dimmed(picture.AllRgb).Max() > 40);
+    }
+
     [Fact]
     public void Last_and_characters_parse()
     {

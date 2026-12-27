@@ -165,6 +165,16 @@ public sealed class DqkSoundEventTests
         }
     });
 
+    [DqkFact]
+    public void The_fire_shadow_still_sounds_when_removed() => Fought(1, (fight, words) =>
+    {
+        var c = Foe(fight);
+        ((CombatMap)fight.Geometry!).TakeOff(c);
+        words.Clear();
+        ((EffectHandlers)fight.Effects).CallHandler(133, c, new byte[9], true);
+        Assert.Equal(12, words[0]);
+    });
+
     /// <summary>A creature that stands up again (0x093B1) is heard, and so is a draconian that goes off (0x0993F).</summary>
     [DqkFact]
     public void Standing_up_and_a_blast_sound() => Fought(1, (f, words) =>
