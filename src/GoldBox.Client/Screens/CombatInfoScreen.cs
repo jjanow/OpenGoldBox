@@ -235,9 +235,9 @@ public sealed class CombatInfoScreen : IScreen
         Label(f, 1, row, "MOVE", N(c[CreatureFacts.Movement]), Chrome.Green);
         string attacks = AttacksText(c[CreatureFacts.AttacksBase]);
         if (c[CreatureFacts.AttacksBase + 1] > 0)
-            attacks += "+" + AttacksText(c[CreatureFacts.AttacksBase + 1]);
+            attacks += TextFont.Plus + AttacksText(c[CreatureFacts.AttacksBase + 1]);
         Label(f, 12, row, "ATT", attacks, Chrome.Green);
-        Label(f, 23, row, "DMG", $"{N(c[CreatureFacts.DamageDice])}D{N(c[CreatureFacts.DamageSides])}{CreatureFacts.Signed((sbyte)c[CreatureFacts.DamageBonus])}", Chrome.Green);
+        Label(f, 23, row, "DMG", $"{N(c[CreatureFacts.DamageDice])}D{N(c[CreatureFacts.DamageSides])}{CreatureFacts.Signed((sbyte)c[CreatureFacts.DamageBonus]).Replace('+', TextFont.Plus)}", Chrome.Green);
         row += 2;
         // Abilities in two rows of three; the saving throws' targets under their names (the items' bonus 0x101 last).
         string[] abil = ["STR", "INT", "WIS", "DEX", "CON", "CHA"];
@@ -258,7 +258,7 @@ public sealed class CombatInfoScreen : IScreen
         if ((sbyte)c[CreatureFacts.SaveBonus] is var sb && sb != 0)
         {
             Chrome.Text(f, _font, 33, row, "ITEM", Chrome.Grey);
-            Chrome.Text(f, _font, 33, row + 1, CreatureFacts.Signed(sb), Chrome.Yellow);
+            Chrome.Text(f, _font, 33, row + 1, CreatureFacts.Signed(sb).Replace('+', TextFont.Plus), Chrome.Yellow);
         }
         row += 3;
         var resist = c.Effects.Where(e => e.Length > 0 && EffectLabels.IsResistance(e[0])).ToList();
@@ -291,7 +291,7 @@ public sealed class CombatInfoScreen : IScreen
             byte colour = kind switch { EffectKind.Good => Chrome.Green, EffectKind.Bad => Chrome.LightRed, _ => Chrome.Grey };
             if (i == shown - 1 && shown < effects.Count)
             {
-                Chrome.Text(f, _font, col, r, $"+{N(effects.Count - shown + 1)} MORE", Chrome.Grey);
+                Chrome.Text(f, _font, col, r, $"{TextFont.Plus}{N(effects.Count - shown + 1)} MORE", Chrome.Grey);
                 break;
             }
             Chrome.Text(f, _font, col, r, Fit(name, 14), colour);

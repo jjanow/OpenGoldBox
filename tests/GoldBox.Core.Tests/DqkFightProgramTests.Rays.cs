@@ -48,6 +48,7 @@ public sealed partial class DqkFightProgramTests
         var h = Handlers(s);
         h.MirrorAsProgram = true;
         h.InCombat = true;
+        Array.Fill(h.DqkBlastRunning, true); // the oracle stubs the three blast routines (QUIET), which clear DS:BEBD even with none waiting
         var log = new List<string>();
         h.PodHandler = (e, c, _, removed) => log.Add($"handler {e},{Index(s, c)},{(removed ? 1 : 0)}");
         h.Event += (c, _) =>

@@ -22,6 +22,8 @@ public static class PorParty
             member[PartyMenu.IconOrder] = (byte)slot;
             if (tables is not null)
                 LevelStats.Apply(member, tables);
+            if (tables is { Knights: true })
+                PorKnights.GiveEffects(member); // ours: one converted before the class was played
         }
     }
 

@@ -33,6 +33,10 @@ public sealed partial class ClientSettings
     /// (<see cref="GoldBox.Core.Game.RaceLimitCheat"/>, docs/party-tools.md section 3).</summary>
     public bool IgnoreRaceLimits { get; set; }
 
+    /// <summary>TRAINING (ours): Pool of Radiance's Create offers paladins and rangers
+    /// (<see cref="GoldBox.Core.Game.PorKnights"/>, docs/party-tools.md section 3).</summary>
+    public bool PaladinsAndRangers { get; set; }
+
     /// <summary>CHEATS (GBC): the PARTY TOOLS page's level up without a training hall.</summary>
     public bool ToolLevelUp { get; set; }
 

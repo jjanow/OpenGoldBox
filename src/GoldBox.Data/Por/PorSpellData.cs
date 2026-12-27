@@ -174,9 +174,9 @@ public sealed record LevelStatsOffsets
     public required int ThiefDex { get; init; }
 
     /// <summary>The tables over the data segment <paramref name="ds"/>.</summary>
-    public LevelStatsTables Tables(byte[] ds) => new()
+    public LevelStatsTables Tables(byte[] ds, bool knights = false) => new()
     {
-        Data = ds,
+        Data = ds, Knights = knights,
         Thac0 = Thac0, ClericSlots = ClericSlots, SpellTable = SpellTable, MageSlots = MageSlots, Saves = Saves,
         ThiefBase = ThiefBase, ThiefRace = ThiefRace, ThiefDex = ThiefDex,
     };

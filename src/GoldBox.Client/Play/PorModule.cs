@@ -24,7 +24,7 @@ public sealed class PorModule(IGameContent content) : PorFamilyModule(content)
     public override void Prepare(bool startAtMenu, PorProgramData? program, BaseItemTable? items)
     {
         // The party menu's pieces (the menu at start-up and after a destroyed party; the training hall's roster entries).
-        _tables = program?.CreationTables();
+        _tables = program?.Play.CreationTables();
         _items = items;
         if (startAtMenu && _tables is null)
             throw new InvalidOperationException("the party menu's tables were not found (not Pool of Radiance DOS v1.3?)");

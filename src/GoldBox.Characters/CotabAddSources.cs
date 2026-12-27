@@ -95,6 +95,8 @@ public static class CotabAddSources
             effects.AddRange(File.ReadAllBytes(fx));
         foreach (var e in por.Effects.Where(e => CotabPorImport.KeptEffects.Contains(e[0])))
             effects.AddRange(e);
+        foreach (var e in CotabPorImport.KnightEffects(record, effects.Chunk(9)))
+            effects.AddRange(e);
         return CotabSaveGame.LoadChar(vm, record, items, [.. effects], ref recalcMissing);
     }
 

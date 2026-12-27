@@ -14,7 +14,8 @@ namespace GoldBox.Data.Module;
 /// case), or null.</param>
 /// <param name="Stale">Files of the replaced save that this one does not have (a member's items or effects, the slot's
 /// vault): the DOS game would read them with the new save, so a write removes them.</param>
-/// <param name="Cuts">Hit points above 255, which the DOS files' one byte cannot hold.</param>
+/// <param name="Cuts">What the DOS files cannot hold: hit points above 255 (one byte), what Pool of Radiance's vault keeps
+/// (<see cref="PorVault.ExportNotes"/>).</param>
 public sealed record SaveExportPlan(string Folder, IReadOnlyList<(string Name, byte[] Bytes, string? Existing)> Files,
     IReadOnlyList<string> Stale, IReadOnlyList<string> Cuts)
 {
@@ -34,7 +35,7 @@ public static class EngineSaveExport
 
     private static readonly Dictionary<string, Game> Games = new(StringComparer.Ordinal)
     {
-        [EclProfiles.Por13Name] = new(PorEngineSave.ToOriginalFiles, ".SAV", [".ITM", ".SPC"]),
+        [EclProfiles.Por13Name] = new(PorFiles, ".SAV", [".ITM", ".SPC"]),
         [EclProfiles.Cotab13Name] = new(CotabEngineSave.ToOriginalFiles, ".SAV", [CotabEngineSave.ItemExtension, CotabEngineSave.EffectExtension]),
         [EclProfiles.Gtsf12Name] = new(CotabEngineSave.ToOriginalFiles, ".SAV", [CotabEngineSave.ItemExtension, CotabEngineSave.EffectExtension], GtsfVault: true),
         [EclProfiles.Sotsb13Name] = new(SotsbEngineSave.ToOriginalFiles, ".SAV", [SotsbSaveGame.ItemExtension, SotsbSaveGame.EffectExtension]),
@@ -44,6 +45,14 @@ public static class EngineSaveExport
             [DkkSaveGame.CasterExtension, DkkSaveGame.ItemExtension, DkkSaveGame.EffectExtension], true),
         [EclProfiles.Dqk11Name] = new(DqkEngineSave.ToOriginalFiles, ".QSV", [], true), // the members are in the save itself
     };
+
+    /// <summary>PoR's, its effect files without what the DOS game does not know (<see cref="GoldBox.Core.Game.PorKnights.ForDos"/>).</summary>
+    private static IReadOnlyList<(string Name, byte[] Bytes)> PorFiles(EngineSaveDocument save, char? letter) =>
+        [.. PorEngineSave.ToOriginalFiles(save, letter)
+            .Select(f => f.Name.EndsWith(".SPC", StringComparison.OrdinalIgnoreCase) && f.Bytes.Length > 0
+                ? (f.Name, Bytes: GoldBox.Core.Game.PorKnights.ForDos(f.Bytes), Marks: true) : (f.Name, f.Bytes, Marks: false))
+            .Where(f => !f.Marks || f.Bytes.Length > 0) // the game writes no empty file
+            .Select(f => (f.Name, f.Bytes))];
 
     /// <summary>The original files of <paramref name="save"/>, named after slot <paramref name="letter"/> (A to J; null: the
     /// save's own, an error when it has none).</summary>
@@ -70,7 +79,7 @@ public static class EngineSaveExport
             side = side.Append(Gtsf.GtsfVault.FileName(files[0].Name[6]));
         return new SaveExportPlan(folder, [.. files.Select(f => (f.Name, f.Bytes, there.GetValueOrDefault(f.Name)))],
             [.. side.Where(n => !written.Contains(n)).Select(n => there.GetValueOrDefault(n)).OfType<string>()],
-            [.. SavedHitPoints.Cuts(save)]);
+            [.. SavedHitPoints.Cuts(save), .. PorVault.ExportNotes(save)]);
     }
 
     /// <summary>The first letter A to J the folder has no save game of, or null when all ten are taken.</summary>

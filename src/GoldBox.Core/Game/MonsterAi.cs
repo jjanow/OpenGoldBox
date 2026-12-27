@@ -881,7 +881,7 @@ public sealed partial class MonsterAi : IFightController
             return TryTurnUndeadDkk(f, c); // tpov_004e:0251 (MonsterAi.Dkk.cs)
         if (f.Cok)
             return TryTurnUndeadCok(f, c); // tpov_005b:024b (MonsterAi.Cok.cs)
-        bool cleric = f.Gtsf ? TurnUndead.LevelGtsf(c, 0) > 0 : f.Program == FightProgram.Cotab ? IsClericCotab(c) : (sbyte)c[ClericLevel] > 0;
+        bool cleric = f.Gtsf ? TurnUndead.LevelGtsf(c, 0) > 0 : f.Program == FightProgram.Cotab ? IsClericCotab(c) : PorKnights.TurnLevel(c) > 0;
         if (f.Record(c)[NoTurning] != 0 || !cleric || TurnUndead.NextTarget(f, c) is null)
             return false;
         TurnUndead.Run(f, c, TurnUndeadTable);

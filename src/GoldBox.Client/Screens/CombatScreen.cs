@@ -771,10 +771,9 @@ public sealed class CombatScreen
                 return true;
             }
         }
-        // The original's hotkeys: the first letter of an entry.
         if (input.NewInput is (InputDevice.Keyboard, { Length: 1 } key))
             for (int i = 0; i < n; i++)
-                if (c.Items[i].Length > 0 && char.ToUpperInvariant(c.Items[i][0]) == key[0])   // a key is upper case (DosKeys); an Amiga entry may not be
+                if (c.Items[i].Length > 0 && char.ToUpperInvariant(c.Items[i][MenuKeyIndex(c.Items[i])]) == key[0])
                 {
                     answer = i;
                     return true;
@@ -923,7 +922,7 @@ public sealed class CombatScreen
         }
         if (input.NewInput is (InputDevice.Keyboard, { Length: 1 } key))
             foreach (var (word, item) in CursorItems(cr))
-                if (word.Length > 0 && word[0] == key[0])
+                if (word.Length > 0 && word[_text.AimKeyIndex(word)] == key[0])
                 {
                     answer = CursorEntry(cr, item);
                     return true;
@@ -953,10 +952,12 @@ public sealed class CombatScreen
         else if (input.NewInput is (InputDevice.Keyboard, "Space" or "D5" or "NumPad5")
                  || input.Pressed(GameAction.NextMember) || input.Pressed(GameAction.PreviousMember)) // the pad's shoulders
             answer = CursorEntry(cr, 1);
-        else if (input.NewInput is (InputDevice.Keyboard, "T") && offered)
-            answer = ManualInput.Target;
-        else if (input.NewInput is (InputDevice.Keyboard, "E") && !offered)
-            answer = ManualInput.Exit;
+        else if (input.NewInput is (InputDevice.Keyboard, { Length: 1 } key))
+        {
+            string word = CursorItems(cr)[0].Word;
+            if (word.Length > 0 && word[_text.AimKeyIndex(word)] == key[0])
+                answer = offered ? ManualInput.Target : ManualInput.Exit;
+        }
         return answer is not null;
     }
 
@@ -1787,11 +1788,19 @@ public sealed class CombatScreen
                 break;
             if (col + word.Length > 40)
                 word = word[..(40 - col)]; // cut at the screen's edge as the DOS and Amiga menu routines (ExploreScreen.DrawLine)
-            Text(f, col, MenuRow, word[..1], Chrome.White);
-            Text(f, col + 1, MenuRow, word[1..], i == selected ? Chrome.White : Chrome.Green);
+            DrawMenuWord(f, col, word, i == selected);
             col += word.Length + 1;
         }
         LitWord(f, [.. items.Select(it => it.Word)], prompt.Length, selected);
+    }
+
+    private int MenuKeyIndex(string word) => _view.Mode is CombatMode.Aim or CombatMode.Manual ? _text.AimKeyIndex(word) : 0;
+
+    private void DrawMenuWord(IndexedFrame f, int col, string word, bool selected)
+    {
+        Text(f, col, MenuRow, word, selected ? Chrome.White : Chrome.Green);
+        int key = MenuKeyIndex(word);
+        Text(f, col + key, MenuRow, word.Substring(key, 1), Chrome.White);
     }
 
     /// <summary>A horizontal menu on row 24: the prompt, then each entry with a white hotkey, the highlighted one white.</summary>
@@ -1813,8 +1822,7 @@ public sealed class CombatScreen
                 break;
             if (col + w.Length > 40)
                 w = w[..(40 - col)]; // cut at the screen's edge as the DOS and Amiga menu routines (ExploreScreen.DrawLine)
-            Text(f, col, MenuRow, w[..1], Chrome.White);
-            Text(f, col + 1, MenuRow, w[1..], i == selected ? Chrome.White : Chrome.Green);
+            DrawMenuWord(f, col, w, i == selected);
             col += w.Length + 1;
         }
         LitWord(f, c.Items, start, selected);

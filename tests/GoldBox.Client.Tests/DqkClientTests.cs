@@ -2,6 +2,8 @@ using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
 using GoldBox.Core.Explore;
+using GoldBox.Core.Shell;
+using GoldBox.Data.Dqk;
 using GoldBox.Data.Games;
 using GoldBox.Data.Module;
 using GoldBox.Data.Module.Dqk;
@@ -12,6 +14,37 @@ namespace GoldBox.Client.Tests;
 [Collection("PodHostScreens")] // Attach sets the host's static hooks
 public sealed class DqkClientTests
 {
+    [DqkDeFact]
+    public void German_aim_keeps_the_target_key_inside_the_word()
+    {
+        var exe = new DqkFiles(DqkData.DirDe!).Read(DqkFiles.Program)!;
+        var texts = DqkTextCatalog.Read(exe, DqkRelease.Of(exe)!);
+        var fight = new CombatText(PodModule.FightTexts(texts));
+        var words = fight.Words(CombatMsg.AimNextPrevManual)
+            .Append(fight[CombatMsg.Target].Trim()).Concat(fight.Words(CombatMsg.AimCenterExit)).ToArray();
+        Assert.Equal("WZFLME", new string([.. words.Select(w => w[fight.AimKeyIndex(w)])]));
+        Assert.Equal(3, fight.AimKeyIndex(words[3]));
+    }
+
+    [DqkDeFact]
+    public void German_shell_text_draws_a_plus_and_not_an_umlaut()
+    {
+        static byte[] Cell(TextFont font, char c)
+        {
+            var f = new IndexedFrame(8, 8);
+            font.Draw(f, 0, 0, c.ToString(), 1);
+            return f.Pixels.ToArray();
+        }
+        var german = new TextFont(DqkFont.Shell(new DqkFiles(DqkData.DirDe!).Read("GAME.FON")!)!);
+        Assert.Equal(Cell(german, '$'), Cell(german, TextFont.Plus)); // where its item words have their plus
+        Assert.NotEqual(Cell(german, '+'), Cell(german, TextFont.Plus));
+        german.Readable = ReadableFont.Instance;
+        Assert.Equal(Cell(german, '+'), Cell(german, TextFont.Plus));
+        Assert.Equal(Cell(MainMenuScreen.Font, '+'), Cell(MainMenuScreen.Font, TextFont.Plus));
+        var page = ShellSheetPage.Cells(new ShellSheet { Name = "", Damage = "1d8+10" });
+        Assert.Contains(page, c => c.Text == "1d8" + TextFont.Plus + "10");
+    }
+
     [DqkFact]
     public void The_module_opens_and_loads_the_shipped_save()
     {

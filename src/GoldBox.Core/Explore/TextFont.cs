@@ -46,12 +46,28 @@ public sealed partial class TextFont
     public static byte? RawGlyphNumber(char c) =>
         c is >= (char)RawGlyphBase and <= (char)(RawGlyphBase + 0xFF) ? (byte)(c - RawGlyphBase) : null;
 
+    /// <summary>
+    /// A plus sign of the shell's own text (a damage bonus, a count). The German Dark Queen's GAME.FON has its "ü" at '+' and its plus at
+    /// '$' (its item words are "$ 1" to "$ 5"), so a plain '+' would draw the umlaut there; in every other font this is '+'.
+    /// </summary>
+    public const char Plus = '\uFF0B';
+
+    private const int PlusSignGlyph = '$' & 63;
+
+    /// <summary>The German plus sign, the rows a 200-line screen shows (no other font has it at '$').</summary>
+    private static readonly byte[] GermanPlus = [0x0C, 0x0C, 0x3F, 0x3F, 0x0C, 0x0C, 0x00, 0x00];
+
+    private char PlusChar => Readable is null && GlyphCount > PlusSignGlyph
+        && _glyphs.AsSpan(PlusSignGlyph * 8, 8).SequenceEqual(GermanPlus) ? RawGlyph(PlusSignGlyph) : '+';
+
     /// <summary>Glyph index of a character, or −1 when the font has none.</summary>
     /// <remarks>Every byte 0x00–0xFF maps as the glyph routine maps it: UpCase (a–z only), then mod 64 (s64, run under
     /// emulation: TextDrawProgramTests); so '`' (0x60, which DOS name input takes) is glyph 0, '{' glyph 0x3B, control
     /// bytes 1–31 the letter glyphs. Before s64 only 0x20–0x5F and a–z drew.</remarks>
     public int GlyphOf(char c)
     {
+        if (c == Plus)
+            c = PlusChar;
         if (c is >= 'a' and <= 'z')
             c = (char)(c - 32);
         int g = c switch
@@ -77,8 +93,9 @@ public sealed partial class TextFont
 
     private void DrawOwn(IndexedFrame f, int x, int y, string text, byte colour, byte? background)
     {
-        foreach (char ch in text)
+        foreach (char written in text)
         {
+            char ch = written == Plus ? PlusChar : written;
             int g = GlyphOf(ch);
             for (int r = 0; r < 8; r++)
             {

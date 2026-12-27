@@ -36,7 +36,33 @@ public static class CotabPorImport
         /// <summary>The icon order byte 0x143 the join gives (the first free slot), or null to leave 0.</summary>
         public int? IconOrder { get; init; }
 
-        public static Options Faithful { get; } = new() { FixStrength = false, ThiefResidue = 7 };
+        /// <summary>Gives a paladin or ranger made in PoR what Curse's own creation gives them (<see cref="KnightEffects"/>).</summary>
+        public bool Knights { get; init; } = true;
+
+        public static Options Faithful { get; } = new() { FixStrength = false, ThiefResidue = 7, Knights = false };
+    }
+
+    /// <summary>
+    /// What Curse's creation gives a paladin (cures left 0x191 by the level, effect 8) and a ranger (effect 0x86), and its import
+    /// from PoR leaves out, PoR having had no such characters: sets the record's byte and returns the effects missing from
+    /// <paramref name="has"/>.
+    /// </summary>
+    public static IReadOnlyList<byte[]> KnightEffects(byte[] record, IEnumerable<byte[]> has)
+    {
+        var give = new List<byte[]>();
+        void Give(byte id)
+        {
+            if (!has.Any(e => e[0] == id))
+                give.Add([id, 0, 0, 0xFF, 0, 0, 0, 0, 0]);
+        }
+        if (S8(record[0x10C]) > 0)
+        {
+            record[0x191] = Math.Max(record[0x191], (byte)((S8(record[0x10C]) - 1) / 5 + 1)); // as tpov_0064:28ef counts them
+            Give(GoldBox.Core.Game.PorKnights.PaladinEffect);
+        }
+        if (S8(record[0x10D]) > 0)
+            Give(GoldBox.Core.Game.PorKnights.CurseRangerEffect);
+        return give;
     }
 
     /// <summary>The PoR character (record + its effects) as CotAB's import makes it.</summary>
@@ -50,6 +76,8 @@ public static class CotabPorImport
             x.AsSpan(5, 4).Clear();
             return x;
         }).ToList();
+        if (o.Knights)
+            effects.AddRange(KnightEffects(c, effects));
         RecalcStatsNoItems(c);
         RecalcClassStats(c, prog, o.ThiefResidue);
         if (o.IconOrder is int order)

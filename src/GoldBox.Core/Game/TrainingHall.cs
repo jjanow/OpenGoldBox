@@ -269,7 +269,8 @@ public static class TrainingHall
             if (Level(c, cls) <= 0 || (t.At(t.ClassBits + cls) & train) == 0)
                 continue;
             byte sides = t.At(t.HitDiceSides + cls);
-            byte roll = FightRules.Dice(random, t.At(t.HitDiceCount + cls), sides);
+            byte dice = t.Levels.Knights && cls == PorKnights.Ranger && Level(c, cls) > 1 ? (byte)1 : t.At(t.HitDiceCount + cls); // the second die is level 1's
+            byte roll = FightRules.Dice(random, dice, sides);
             if (c[Levels + cls] == 1 && roll < sides * 2 / 3)
                 roll = (byte)(sides * 2 / 3);
             sum = (byte)(sum + roll);
@@ -289,9 +290,9 @@ public static class TrainingHall
             if (Level(c, cls) <= 0)
                 continue;
             sum = (byte)(sum + t.At(t.ConBonus + c[Con]));
-            if (c[Con] > 16 && c[ClassByte] == 2)
+            if (c[Con] > 16 && CharacterCreation.Hardy(c, t.Levels))
                 sum++;
-            if (c[Con] > 17 && c[ClassByte] == 2)
+            if (c[Con] > 17 && CharacterCreation.Hardy(c, t.Levels))
                 sum++;
         }
         return (sbyte)sum;

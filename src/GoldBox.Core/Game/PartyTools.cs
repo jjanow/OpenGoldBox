@@ -226,21 +226,24 @@ public static class PartyTools
         c[Levels + from] = 0;
         c[ClassByte] = (byte)to;
         LevelStats.Apply(c, t);
+        PorKnights.GiveEffects(c);
     }
 
     /// <summary>The class conversions option (set by the Client): converted paladins and rangers sweep.</summary>
     public static Func<bool> ConvertedSweeps { get; set; } = () => false;
 
+    private static bool IsPor(EclCharacter c) => PorKnights.IsPor(c);
+
     /// <summary>
-    /// The sweep budget a creature's round starts with (GAME.OVR 0x127FB: record 0x6B). With <see cref="ConvertedSweeps"/>
-    /// on, a party-side creature (0x10E = 0) whose class code is paladin (3) or ranger (4), with fighter level 0 and a
+    /// The sweep budget a creature's round starts with (GAME.OVR 0x127FB: record 0x6B). In Pool of Radiance,
+    /// or with <see cref="ConvertedSweeps"/> on, a party-side creature (0x10E = 0) whose class code is paladin (3) or ranger (4), with fighter level 0 and a
     /// level in that class, gets that level, as a fighter of that level has. Ours (docs/party-tools.md "Paladin and
     /// ranger sweeps"): GBC gave such members fighter levels for the fight; the record is not changed here.
     /// </summary>
     public static byte SweepBudget(EclCharacter c)
     {
         byte budget = c[CreatureField.SweepLevel];
-        if (!ConvertedSweeps() || IsCok(c)) // no conversions on CoK (its class numbers are its own)
+        if (!((IsPor(c) && PorKnights.Ours) || ConvertedSweeps()) || IsCok(c)) // no conversions on CoK (its class numbers are its own)
             return budget;
         int cls = c[ClassByte];
         if ((cls != 3 && cls != 4) || c[CreatureField.Hostile] != 0 || (sbyte)c[Levels + 2] > 0)

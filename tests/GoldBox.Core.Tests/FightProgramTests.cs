@@ -562,6 +562,7 @@ public class FightProgramTests
     [OracleFact]
     public void The_player_menu_matches_0x9B21_and_0x9E6D()
     {
+        using var asProgram = PorKnights.AsProgram();
         var fails = new List<string>();
         int n = 0;
         foreach (var k in Root.Value.GetProperty("menu").EnumerateArray())

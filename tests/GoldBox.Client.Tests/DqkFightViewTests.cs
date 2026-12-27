@@ -70,12 +70,41 @@ public sealed class DqkFightViewTests
         map.PodSquares.ScreenOffsets();
     }
 
-    private static ActionInput Space()
+    private static ActionInput Press(Keys key)
     {
         var input = new ActionInput(InputBindings.Defaults());
-        input.Update(new KeyboardState(Keys.Space), default, default, TimeSpan.Zero, _ => null);
+        input.Update(new KeyboardState(key), default, default, TimeSpan.Zero, _ => null);
         return input;
     }
+
+    [DqkFact]
+    public void Aim_and_the_cursor_use_the_marked_target_letter() => Fought((f, map, view, _) =>
+    {
+        // Two entries start with Z. The second marks L instead.
+        var text = new CombatText(PodModule.FightTexts(new Dictionary<string, string>
+        {
+            ["PodCombat.AimMenu"] = "W Z F abcL M E",
+        }));
+        var member = f.List.First(map.OnMap);
+        var (x, y) = map.Position(member);
+        using var runner = new ScriptRunner();
+        var screen = new CombatScreen(view, new CombatArt(), new TextFont(new byte[64 * 8]), runner, text, _ => null);
+        var player = new CombatChooser(runner.Ask, view) { Text = text, Pauses = false };
+        var menu = new FightMenu(f, member, player);
+        AimKey? aim = null;
+        ManualInput? cursor = null;
+        runner.Start(() =>
+        {
+            aim = player.ChooseAim(menu, new AimView(member, 0, 1, true));
+            cursor = player.ChooseManual(menu, new ManualView(x, y, member, 0, 1, true, true));
+        });
+        Assert.IsType<ChoiceRequest>(runner.Pending);
+        screen.Update(Press(Keys.L));
+        Assert.Equal(AimKey.Target, aim);
+        Assert.IsType<CombatCursorRequest>(runner.Pending);
+        screen.Update(Press(Keys.L));
+        Assert.Equal(ManualInput.Target, cursor);
+    });
 
     [DqkFact]
     public void Space_restores_every_player_from_Quick_during_the_AI_turn_and_at_the_party_menu()
@@ -98,7 +127,7 @@ public sealed class DqkFightViewTests
             {
                 foreach (var c in party)
                     FightMenu.MakeQuick(f, c);
-                var duringTurn = Space();
+                var duringTurn = Press(Keys.Space);
                 duringTurn.ReadingKeys(false);
                 screen.Update(duringTurn);
                 Assert.Equal(actor == party[0], ai.Keys(actor));
@@ -114,7 +143,7 @@ public sealed class DqkFightViewTests
             var menu = new FightMenu(f, party[0], player);
             runner.Start(menu.PodRun);
             Assert.IsType<ChoiceRequest>(runner.Pending);
-            screen.Update(Space());
+            screen.Update(Press(Keys.Space));
             Assert.IsType<ChoiceRequest>(runner.Pending);
             Assert.All(party, c => Assert.Equal(0, c.Pools[PodAi.Auto]));
             Assert.Equal(1, foe.Pools[PodAi.Auto]);

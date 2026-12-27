@@ -143,7 +143,7 @@ public sealed class CharacterCreation
 
     /// <summary>The class codes the race may take, in menu order (DS:3E17 + 12·race: count, then the codes).</summary>
     public IReadOnlyList<int> ClassChoices() =>
-        RaceLimitCheat.Classes(Character[Race], human: 7, RaceCodes, race => ClassesFor(_t, race));
+        RaceLimitCheat.Classes(Character[Race], human: 7, RaceCodes, race => PorKnights.Offer(race, ClassesFor(_t, race)));
 
     public static IReadOnlyList<int> ClassesFor(CreationTables t, int race)
     {
@@ -198,6 +198,8 @@ public sealed class CharacterCreation
             c[Usable] = (byte)(c[Usable] + _t.At(CreationTables.Usability + cls));
         }
         LevelStats.SavingThrows(c, _t.Levels);
+        if (_t.Levels.Knights)
+            PorKnights.GiveEffects(c);
     }
 
     // ---- alignment, age -----------------------------------------------------------------------------------------------
@@ -302,7 +304,7 @@ public sealed class CharacterCreation
                     if (c[at] > 0 && Older(4))
                         c[at]--;
                     Clamp(at, RaceMin(c[Gender]), RaceMin(2 + c[Gender]), ClassMin(i));
-                    if (c[at] == 18 && (sbyte)c[Levels + 2] > 0)
+                    if (c[at] == 18 && ((sbyte)c[Levels + 2] > 0 || (_t.Levels.Knights && PorKnights.Martial(c))))
                     {
                         c[ExceptionalStrength] = (byte)(_random(100) + 1);
                         byte most = RaceMin(4 + c[Gender]);
@@ -448,13 +450,19 @@ public sealed class CharacterCreation
             if ((sbyte)c[Levels + cls] <= 0)
                 continue;
             bonus = (sbyte)(bonus + (sbyte)t.At(CreationTables.ConHp + con));
-            if (con > 16 && c[Class] == 2)
+            if (con > 16 && Hardy(c, t.Levels))
                 bonus++;
-            if (con > 17 && c[Class] == 2)
+            if (con > 17 && Hardy(c, t.Levels))
                 bonus++;
         }
+        if (t.Levels.Knights && c[Class] == PorKnights.Ranger && c[Levels + PorKnights.Ranger] == 1)
+            bonus *= 2; // two hit dice at level 1, as Curse
         return bonus;
     }
+
+    /// <summary>The class code takes the fighter's Constitution bonus above 16.</summary>
+    internal static bool Hardy(EclCharacter c, LevelStatsTables t) =>
+        c[Class] == 2 || (t.Knights && PorKnights.HardyClass(c[Class]));
 
     // ---- after "keep" -------------------------------------------------------------------------------------------------
 

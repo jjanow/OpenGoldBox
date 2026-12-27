@@ -2416,7 +2416,23 @@ DQK.CFG word 2 = 3, `sbtype=sbpro1`, `oplmode=opl2`, 48 kHz, recorded from the n
 | 11 a step | 0.997 | 0.955 | 3 x, the first as the party steps |
 | 13 a missile | 0.986 | 0.771 | 3 x |
 
-This fixes the words' effects and the decoder as DOSBox-X has it (no real card was heard). Words 3, 5, 10, 12, 14 and 15 were not heard in that fight.
+This fixes the words' effects and the decoder as DOSBox-X has it (no real card was heard).
+
+- **The other six words** (s252; same setup, save D with other cells: `dqk_test_save.py SAVGAMD.QSV OUT.QSV 003A=3 0027=0`, and `003A=6`): all heard,
+  so each of the 13 effects has now been heard in the original.
+
+| Word | Scene | With | Without | Heard |
+|---|---|---|---|---|
+| 14 a step, cell $003A = 3 | Up, once | 0.957 | 0.594 | 1 x |
+| 15 a step, cell $003A = 6 | Up, once | 0.987 | 0.715 | 1 x |
+| 3 a cast's flight | Maigureigne casts Bless | 0.994 | 0.339 | 1 x |
+| 5 an effect's message | Alaric casts Haste on the party | 0.911 | 0.163 | 5 x |
+| 12 a burst | Maigureigne casts Fireball at a dragon | 0.982 | 0.388 | 2 x (the cast, then the burst) |
+| 10 a miss or another missile | the fight on Quick | 0.952 | 0.575 | 2 x |
+
+  In the fight on cell 3 word 14 is heard again as fighters step. A spell goes off later in the round than it is picked, so record the whole round.
+  By reading only are still two *callers*, not sounds: word 5 at the stench (0x50221) and word 12 at spell 124's burst (0x59259). Which of word 10's two
+  events was heard was not told apart.
 
 ## 17. Gateway to the Savage Frontier DOS v1.2 (P)
 

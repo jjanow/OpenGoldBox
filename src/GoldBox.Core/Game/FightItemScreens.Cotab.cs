@@ -150,7 +150,10 @@ public static class CotabPaladin
     /// the heal routine takes the low byte.</summary>
     public static byte HealAmount(EclCharacter paladin) =>
         (byte)(2 * ((sbyte)paladin[CreatureField.Levels + 3]
-                    + (sbyte)paladin[CreatureField.LevelsOld + 3] * EclMemory.CotabSecondClassActive(paladin)));
+                    + (IsPor(paladin) ? 0 : (sbyte)paladin[CreatureField.LevelsOld + 3] * EclMemory.CotabSecondClassActive(paladin))));
+
+    /// <summary>A PoR record (<see cref="PorKnights"/>, ours): no class left behind and no count of cures.</summary>
+    private static bool IsPor(EclCharacter c) => PorKnights.IsPor(c);
 
     /// <summary>
     /// <c>tpov_00af:36d7</c>: the target picked (null: nothing more); the heal <c>tpov_00e3:23d5</c>(target,
@@ -182,6 +185,12 @@ public static class CotabPaladin
             return CotabAbilityResult.Declined;
         foreach (var d in Diseases)
             remove(target, d);
+        if (IsPor(paladin))
+        {
+            // each cure leaves its own mark, counted by PorKnights.CuresLeft; no removal call: the id is past PoR's handlers
+            EffectHandlers.AddEffect(paladin, FightItemScreens.CuredThisWeek, 0x2760, 0, false);
+            return CotabAbilityResult.Cured;
+        }
         if (paladin[CreatureField.CureDiseaseUses] > 0)
             paladin[CreatureField.CureDiseaseUses]--;
         if (EffectHandlers.FindEffect(paladin, FightItemScreens.CuredThisWeek) is null)

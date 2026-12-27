@@ -73,6 +73,14 @@ public sealed partial class SettingToggle
                 "STOPPED BY THE RACE'S HIGHEST LEVEL. THE GAME'S OWN HIGHEST LEVELS STAY, AND SO DO ABILITY LIMITS. " +
                 "TURNED OFF AGAIN, CHARACTERS KEEP THE CLASSES AND LEVELS THEY HAVE. OFF BY DEFAULT. OURS.");
 
+    /// <summary>TRAINING: paladins and rangers in Pool of Radiance (ours).</summary>
+    public static SettingToggle PaladinsAndRangers(ClientSettings s, Action? saved = null) =>
+        OnOff("PALADINS AND RANGERS", () => s.PaladinsAndRangers, v => s.PaladinsAndRangers = v, s, saved,
+            ["POOL OF RADIANCE: NEW CHARACTERS MAY BE", "PALADINS OR RANGERS"],
+            "POOL OF RADIANCE ONLY. A NEW HUMAN MAY BE A PALADIN OR A RANGER, A NEW HALF-ELF A RANGER, WITH THE RULES THEY " +
+                "HAVE IN CURSE OF THE AZURE BONDS. THEY TRAIN UP TO LEVEL 8 AND CAN GO ON TO CURSE. " +
+                "TURNED OFF AGAIN, THE ONES YOU HAVE STAY AS THEY ARE. OFF BY DEFAULT. OURS.");
+
     /// <summary>CHEATS: the party tools (GBC), each on the controls screen's PARTY TOOLS page when on.</summary>
     public static SettingToggle[] PartyTools(ClientSettings s, Action? saved = null) =>
     [

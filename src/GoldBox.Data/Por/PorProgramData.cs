@@ -118,6 +118,22 @@ public sealed class PorProgramData
         };
     }
 
+    private bool _knights;
+    private PorProgramData? _play;
+
+    /// <summary>
+    /// The same program with the tables paladins and rangers need filled in (<see cref="PorKnights.Extend"/>): what play
+    /// reads. The program's own bytes stay as they are, for the importer and the tests against the program. Itself when the
+    /// tables are not v1.3's.
+    /// </summary>
+    public PorProgramData Play => _play ??= _knights || Offsets is not { LevelStats: { Thac0: 0x3C7C } levels, Experience: { } xp } ? this
+        : new PorProgramData
+        {
+            Ds = PorKnights.Extend(Ds, xp, levels.Saves), _knights = true, Offsets = Offsets, GnomeDefenseNames = GnomeDefenseNames, View = View,
+            Texts = Texts, SpellNames = SpellNames, PagePrompt = PagePrompt, Overland = Overland, OverlandOffsets = OverlandOffsets,
+            RecoveryOffsets = RecoveryOffsets,
+        };
+
     // ---- tables -----------------------------------------------------------------------------------------------------
 
     public string? PascalString(int ds, int max = 255) => PorDsTables.PascalString(Ds, ds, max);
@@ -129,7 +145,7 @@ public sealed class PorProgramData
     public EffectNameTables? EffectNames() =>
         Offsets.EffectNames is { Length: 3 } t ? PorDsTables.EffectNames(Ds, t, GnomeDefenseNames) : null;
 
-    public LevelStatsTables? LevelTables() => Offsets.LevelStats?.Tables(Ds);
+    public LevelStatsTables? LevelTables() => Offsets.LevelStats?.Tables(Ds, _knights);
 
     /// <summary>
     /// The party menu's Create tables (<see cref="CreationTables"/>, fixed v1.3 DS offsets), or null when the level-stats
@@ -177,9 +193,9 @@ public sealed class PorProgramData
             Items = items,
             AiSteps = steps,
             Names = EffectNames(),
-            Experience = ExperienceTable(),
+            Experience = Play.ExperienceTable(),
             TurnUndead = TurnUndeadTable(),
-            LevelTables = LevelTables(),
+            LevelTables = Play.LevelTables(),
         };
     }
 }

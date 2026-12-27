@@ -32,6 +32,7 @@ public class LevelStatsProgramTests
     [OracleFact]
     public void Matches_0x2AA87_and_START_0x3AF7_under_emulation()
     {
+        using var asProgram = PorKnights.AsProgram();
         var tables = PorSpellData.LevelTables(PorProgram.Open(PorData.Open())!);
         tables!.ThiefDexAsProgram = true; // two entries are typing errors, mended in play (original-bugs.md)
         Assert.NotNull(tables);

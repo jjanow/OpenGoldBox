@@ -301,10 +301,36 @@ public class TradeTests
         var rig = new Rig(true, null, CursePaladin("ANNA"));
         CharacterView.Run(rig.T, Venue.Camp);
         Assert.Equal([ViewEntry.Trade, ViewEntry.Drop, ViewEntry.Heal, ViewEntry.Cure, ViewEntry.Exit], rig.ViewMenus.Single());
-        // PoR keeps its own entries.
-        var por = new Rig(false, null, CursePaladin("BRAN"));
-        CharacterView.Run(por.T, Venue.Camp);
-        Assert.DoesNotContain(ViewEntry.Heal, por.ViewMenus.Single());
+    }
+
+    /// <summary>Ours (<see cref="PorKnights"/>): a PoR paladin has both too, on PoR's record and with PoR's heal.</summary>
+    [Fact]
+    public void Pool_paladin_heals_and_cures_a_fighter_does_not()
+    {
+        static EclCharacter Make(int cls)
+        {
+            var c = new EclCharacter { Name = "BRAN" };
+            c[CreatureField.Class] = (byte)cls;
+            c[CreatureField.Levels + cls] = 4;
+            c.Hp = 5;
+            c.HpMax = 30;
+            return c;
+        }
+        var fighter = new Rig(false, null, Make(2));
+        CharacterView.Run(fighter.T, Venue.Camp);
+        Assert.Equal([ViewEntry.Exit], fighter.ViewMenus.Single());
+        var p = Make(3);
+        EffectHandlers.AddEffect(p, 0x22, 600, 0, false); // Cause Disease
+        var rig = new Rig(false, null, p);
+        rig.ViewAnswers.Enqueue((int)ViewEntry.Heal);
+        rig.Answers.Enqueue(0);
+        rig.ViewAnswers.Enqueue((int)ViewEntry.Cure);
+        rig.Answers.Enqueue(0);
+        CharacterView.Run(rig.T, Venue.Camp);
+        Assert.Equal(13, p.Hp);
+        Assert.Equal([ViewEntry.Heal, ViewEntry.Cure, ViewEntry.Exit], rig.ViewMenus[0]);
+        Assert.Equal([ViewEntry.Exit], rig.ViewMenus[^1]);
+        Assert.Equal([FightItemScreens.HealedToday, FightItemScreens.CuredThisWeek], p.Effects.Select(e => e[0]));
     }
 
     [Fact]

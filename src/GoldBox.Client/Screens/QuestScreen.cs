@@ -131,22 +131,24 @@ public sealed class QuestScreen(TextFont font, IScreenHost host, Func<IReadOnlyL
 }
 
 /// <summary>
-/// The journal with a way to the quests: its own screen, one line more at the bottom, and the View key or button or a
-/// click on that line opens <see cref="QuestScreen"/>. Everything else is the journal's.
+/// The journal with a way to the quests and to the bestiary: its own screen and one line more at the bottom. The View key or button or a
+/// click on that line's left half opens <see cref="QuestScreen"/>; the automap's key or button (M; not read in the journal otherwise) or a
+/// click on its right half opens <see cref="BestiaryScreen"/>. Everything else is the journal's.
 /// </summary>
-public sealed class JournalWithQuests(IScreen journal, TextFont font, IScreenHost host, Func<QuestScreen> quests) : IScreen
+public sealed class JournalWithQuests(IScreen journal, TextFont font, IScreenHost host, Func<QuestScreen> quests, Func<BestiaryScreen>? bestiary = null) : IScreen
 {
-    internal const int Line = 23;
+    internal const int Line = 23, BestiaryColumn = 20;
 
-    /// <summary><paramref name="journal"/> with the quests of the player's game, or as it is where there are none to read.</summary>
-    public static IScreen Of(IScreen journal, TextFont font, IScreenHost host, QuestLog log) => log.Game is null ? journal
-        : new JournalWithQuests(journal, font, host, () =>
+    /// <summary><paramref name="journal"/> with the quests and monsters of the player's game, or as it is where there are none to read.</summary>
+    public static IScreen Of(IScreen journal, TextFont font, IScreenHost host, QuestLog log, BestiaryLog? met = null, CombatArt? art = null) =>
+        log.Game is null ? journal : new JournalWithQuests(journal, font, host, () =>
         {
             int Cell(int at) => log.Game?.Memory.Cell((ushort)at) ?? 0;
             return new QuestScreen(font, host, () => PorQuests.List(Cell, log.Told.Contains), () => PorQuests.Blocks(Cell));
-        });
+        }, met is null ? null : () => new BestiaryScreen(font, host, met.Entries(), art));
 
-    public GameAction? MapClick(ScreenClick click) => !click.Right && click.Y / 8 == Line ? GameAction.View : journal.MapClick(click);
+    public GameAction? MapClick(ScreenClick click) => click.Right || click.Y / 8 != Line ? journal.MapClick(click)
+        : bestiary is not null && click.X / 8 >= BestiaryColumn ? GameAction.Automap : GameAction.View;
 
     public void Hover(int x, int y) => journal.Hover(x, y);
 
@@ -154,6 +156,8 @@ public sealed class JournalWithQuests(IScreen journal, TextFont font, IScreenHos
     {
         if (input.Pressed(GameAction.View))
             host.Push(quests());
+        else if (bestiary is not null && input.Pressed(GameAction.Automap))
+            host.Push(bestiary());
         else
             journal.Update(input);
     }
@@ -161,7 +165,10 @@ public sealed class JournalWithQuests(IScreen journal, TextFont font, IScreenHos
     public void Draw(IndexedFrame f, ActionInput input)
     {
         journal.Draw(f, input);
-        Chrome.Text(f, font, 2, Line, input.LastDevice == InputDevice.Mouse ? "CLICK HERE: QUESTS"
-            : $"{PromptLabels.For(input.Bindings, GameAction.View, input.LastDevice)} QUESTS", Chrome.Green);
+        void Way(int column, GameAction action, string name) => Chrome.Text(f, font, column, Line, (input.LastDevice == InputDevice.Mouse
+            ? "CLICK:" : PromptLabels.For(input.Bindings, action, input.LastDevice)) + " " + name, Chrome.Green);
+        Way(2, GameAction.View, "QUESTS");
+        if (bestiary is not null)
+            Way(BestiaryColumn, GameAction.Automap, "BESTIARY");
     }
 }

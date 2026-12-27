@@ -217,6 +217,7 @@ public class AiTurnProgramTests
     [OracleFact]
     public void The_AI_turn_matches_0xABCF_with_its_moves_and_attacks()
     {
+        using var asProgram = PorKnights.AsProgram();
         var fails = new List<string>();
         int n = 0, moved = 0, attacked = 0;
         foreach (var k in Root.Value.GetProperty("turn").EnumerateArray())

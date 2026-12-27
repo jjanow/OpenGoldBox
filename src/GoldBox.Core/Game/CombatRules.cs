@@ -81,7 +81,8 @@ public static class CombatRules
     /// What one character gets of a share (GAME.OVR 0x58D3): by class byte 0x2F — cleric (0) with Wisdom &gt; 15,
     /// fighter (2) with Strength &gt; 15, magic-user (5) with Intelligence &gt; 15, thief (6) with Dexterity &gt; 15:
     /// share / 10 + share; classes 8, 10–14 and 16 (two classes): share / 2; 9 and 15 (three classes): share / 3;
-    /// any other class (druid, paladin, ranger, monk, or a prime score ≤ 15): the share. Integer division.
+    /// any other class (druid, monk, or a prime score ≤ 15): the share. The program gives paladins and rangers
+    /// the share too; ours is Curse's bonus for them (<see cref="PorKnights"/>). Integer division.
     /// </summary>
     public static int ExperienceFor(EclCharacter c, int share)
     {
@@ -90,6 +91,8 @@ public static class CombatRules
         {
             0 => Prime(Wis) ? share / 10 + share : share,
             2 => Prime(Str) ? share / 10 + share : share,
+            PorKnights.Paladin when PorKnights.Ours => Prime(Str) && Prime(Wis) ? share / 10 + share : share, // ours, as Curse
+            PorKnights.Ranger when PorKnights.Ours => Prime(Str) && Prime(Int) && Prime(Wis) ? share / 10 + share : share, // ours, as Curse
             5 => Prime(Int) ? share / 10 + share : share,
             6 => Prime(Dex) ? share / 10 + share : share,
             8 or (>= 10 and <= 14) or 16 => share / 2,

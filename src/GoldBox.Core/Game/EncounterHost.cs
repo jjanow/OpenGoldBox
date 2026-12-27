@@ -371,6 +371,7 @@ public sealed partial class EncounterHost : IEclHost
         DifficultyRules.ScaleMonster(first, Difficulty(), DifficultyRecord.For(first));
         int n = (byte)count == 0 ? 1 : (byte)count;
         Ui.LoadCombatIcon((byte)picture, State.IconSlot);
+        State.LoadedFrom[State.IconSlot] = (Memory.Disk, (byte)monster, (byte)picture);
         Append(first);
         for (int k = 2; k <= n && State.MonsterCount < EncounterState.MaxMonsters; k++)
         {

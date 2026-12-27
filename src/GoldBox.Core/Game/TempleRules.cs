@@ -219,7 +219,7 @@ public static class TempleRules
     public static int RaiseDeadLoss(EclCharacter c, byte oldCon, byte newCon, TrainingTables tables)
     {
         int Bonus(byte con) => (sbyte)tables.At(tables.ConBonus + con)
-            + (c[ClassByte] == 2 && con > 16 ? 1 : 0) + (c[ClassByte] == 2 && con > 17 ? 1 : 0);
+            + (CharacterCreation.Hardy(c, tables.Levels) && con > 16 ? 1 : 0) + (CharacterCreation.Hardy(c, tables.Levels) && con > 17 ? 1 : 0);
         int diff = Bonus(oldCon) - Bonus(newCon), sum = 0, classes = 0;
         for (int k = 0; k < 8; k++)
         {

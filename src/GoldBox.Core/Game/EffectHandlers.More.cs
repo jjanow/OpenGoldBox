@@ -583,7 +583,7 @@ public sealed partial class EffectHandlers
             sbyte lvl = (sbyte)c[ClassLevels + j];
             if (lvl <= 0)
                 continue;
-            if (j == 2)
+            if (j == 2 || (PorKnights.Ours && j is PorKnights.Paladin or PorKnights.Ranger))
                 bonus = (byte)(bonus + lvl * (c[Con] - 0x0F));
             else if (c[Con] > 0x0F)
                 bonus = (byte)(bonus + lvl * 2);
@@ -593,7 +593,7 @@ public sealed partial class EffectHandlers
         if (bonus == 0)
             bonus = 1;
         gain /= bonus;
-        if (c[Con] < 0x11 || (sbyte)c[FighterLevel] > 0)
+        if (c[Con] < 0x11 || PorKnights.Martial(c))
         {
             c.HpMax += gain;
             c.Hp += gain;

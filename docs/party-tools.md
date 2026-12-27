@@ -79,11 +79,11 @@ levels are removed after combat"); see "Paladin and ranger sweeps" below.
 **Paladin and ranger sweeps (decision, ours).** PoR's sweep budget (fight record +5) is record 0x6B, which the
 recalculation (START 0x1758) sets to the fighter level 0x98 (at least 1), so a converted paladin or ranger (fighter
 level 0) sweeps one creature at most. GBC writes fighter levels into the record for the fight; how many it writes was
-not read (its code is not traced, `re/gbc-features.md`). Ours: with CLASS CONVERSIONS on, a member whose class code
+not read (its code is not traced, `re/gbc-features.md`). Ours: a member whose class code
 0x2F is paladin (3) or ranger (4) and whose fighter level is 0 gets, at each round's start, a sweep budget of its
 paladin or ranger level, what a fighter of that level gets; the record itself is not changed, so nothing is left behind after the
-fight (experience, saves, THAC0 and a Save during the fight see the real levels). Off, or for any other member: PoR's
-budget. Code `PartyTools.SweepBudget`, called from `FightRules` where the budget is set.
+fight (experience, saves, THAC0 and a Save during the fight see the real levels). Any other member: PoR's
+budget. In Pool this no longer hangs on CLASS CONVERSIONS (s252, section 3d): the class fights alike however it was made. Code `PartyTools.SweepBudget`, called from `FightRules` where the budget is set.
 
 **Inventory copy.** GBC's Save Game Editor duplicates one character's inventory to another. Ours copies each item of
 the first member to the second, unreadied, until the second carries 16 items (the program's limit).
@@ -127,6 +127,34 @@ member is one of the player's own. It asks for up to 15 letters, typed or picked
   that file is there. REMOVE writes the character under the new name.
 - **Saved games** hold the party by slot: one made before the rename still loads with the old name. What the Client keeps by name
   (spell sets, weapon set marks, the race hack's record) follows the rename and is saved with the game (`QolSaveSections.MemberRenamed`).
+
+## 3d. Paladins and rangers in Pool of Radiance (option, s252)
+
+PALADINS AND RANGERS (OPTIONS, group TRAINING; `ClientSettings.PaladinsAndRangers`, **off by default**; POR-Q2). Code `Core/Game/PorKnights.cs`, tests `PorKnightsTests`.
+The option decides only what CREATE offers: a human both classes, a half-elf the ranger. Whoever has the class trains, fights and moves on the same with it off.
+
+PoR's program knows both classes (names, ability minimums, hit dice, gold, THAC0, saves) but offers them to no race and has no experience for them (-1). What it has is
+used; what it lacks is Curse's. `PorProgramData.Play` is the program's tables with those cells filled in (`PorKnights.Extend`); the program's own stay as they are for the oracle tests.
+
+| Point | Rule | From |
+|---|---|---|
+| Experience, levels 2 to 8 | paladin 2751 ... 175001, ranger 2251 ... 150001 | the printed rules; Curse's DS:4293 has the same |
+| Paladin's saves | the fighter's less 2 | Curse's table, but for three cells there that stray from it (petrification at 5 and 6, poison at 8) |
+| Alignments | paladin lawful good (PoR), ranger the three good ones | Curse (PoR lists all nine for the ranger) |
+| Items | the fighter's | ours: PoR's ranger bit 0x80 is on no item |
+| Strength 18/xx, Constitution above 16, three attacks in two rounds (paladin above 6, ranger above 7), +10% experience | as Curse | Curse |
+| Ranger's hit dice | two at level 1, then one a level | the rules; PoR's table has the two |
+| Half-elf ranger's highest level | 6 to 8 by Strength | Curse; the starting age is the half-elf fighter's (ours) |
+| Protection from Evil | effect 8, for good | Curse; given at creation, conversion, loading and joining |
+| LAY (`ViewEntry.Heal`) and CURE on View | twice the level once a day; (level - 1) div 5 + 1 cures a week | Curse; the marks are effects 0x8C and 0x8D, past PoR's handler table, never with a removal call |
+| Turning undead | as a cleric two levels lower | Gateway (Curse's paladin doesn't) |
+| Ranger against giants | damage + level | Curse flags its monsters one by one; ours goes by PoR's creature types 1 (kobold, goblin, orc, gnoll, bugbear, ogre, ettin), 2 (hill and fire giant) and 10 (troll). The game gives hobgoblins and the ogre leader type 0, so not them |
+| Halls | the fighters' and the clerics' | PoR's own class bits (0x0A) |
+| Company | no paladin with an evil member, three rangers at most | Curse's join test |
+
+Left out: Curse's cleric/ranger. The highest level is 8, PoR's fighter's. Curse's import gives them its own lasting effects and cures (`CotabPorImport.KnightEffects`);
+the DOS Curse's own import does not, so a paladin taken there has no cures and no Protection from Evil. An export to the DOS game leaves the marks of LAY and CURE out
+(`PorKnights.ForDos`). Tests that compare the original program switch all of this off (`PorKnights.AsProgram`).
 
 ## 4. Item options (Items page)
 

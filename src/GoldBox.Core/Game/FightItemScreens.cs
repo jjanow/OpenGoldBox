@@ -147,6 +147,10 @@ public sealed partial class FightItemScreens(IItemScreenChooser chooser, Action<
             e.Add(ViewEntry.Trade);
         if (HasMoney(c))
             e.Add(ViewEntry.Drop);
+        if (PorKnights.HealShown(c, context)) // ours: a paladin's, as Curse
+            e.Add(ViewEntry.Heal);
+        if (PorKnights.CureShown(c, context))
+            e.Add(ViewEntry.Cure);
         e.Add(ViewEntry.Exit);
         return e;
     }

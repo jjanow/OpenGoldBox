@@ -219,6 +219,61 @@ public sealed class DqkHostTests(ITestOutputHelper output)
         Assert.InRange(lost, low, high);
     }
 
+    /// <summary>The order in which waiting blasts go off when one sets off another (kinds 0 = 154, 1 = 188, 2 = 189): 0x5A2EC and the turn's three
+    /// calls (0x2299D) of DQK.EXE v1.1, run with these same lists (s252). An empty kind runs too, so it is shut while the others go off: a
+    /// bozak felled by another kind's blast waits until every other kind is done.</summary>
+    [DqkTheory]
+    [InlineData("0/1/2", "", "0 1 2")]
+    [InlineData("/1/2", "1>0:0", "1 2 0")]
+    [InlineData("//2", "2>0:0", "2 0")]
+    [InlineData("3/1/2", "1>0:0", "3 1 2 0")]
+    [InlineData("//2", "2>1:1 1>0:0", "2 1 0")]
+    [InlineData("0/1/", "0>2:2", "0 1 2")]
+    [InlineData("/1/2", "1>1:3", "1 2 3")]
+    public void Chained_death_blasts_go_off_in_the_programs_order(string waiting, string joins, string order)
+    {
+        var (_, f) = Build(1, 4);
+        var fx = (EffectHandlers)f.Effects;
+        var spells = (FightSpells)f.Spells!;
+        foreach (var c in f.List)
+        {
+            c.Effects.Clear();
+            (c.HpMax, c.Hp) = (5000, 5000);
+        }
+        var all = f.List.TakeLast(4).ToList();
+        var lists = waiting.Split('/');
+        for (int kind = 0; kind < 3; kind++)
+            foreach (char who in lists[kind])
+                fx.DqkWaitingBlasts[kind].Add(all[who - '0']);
+        var join = joins.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToDictionary(j => j[0] - '0', j => (Kind: j[2] - '0', Who: j[4] - '0'));
+        var went = new List<int>();
+        spells.Event += (c, spell, _) =>
+        {
+            int who = all.IndexOf(c);
+            if (spell != 0 || who < 0 || went.Contains(who) || !fx.DqkWaitingBlasts.Any(l => l.Contains(c)))
+                return;
+            went.Add(who);
+            if (join.Remove(who, out var next))
+                fx.DqkWaitingBlasts[next.Kind].Add(all[next.Who]);
+        };
+        fx.DqkDeathBlasts();
+        Assert.Equal(order, string.Join(' ', went));
+        Assert.Equal(0, fx.DqkBlastsWaiting);
+    }
+
+    /// <summary>The program's run with nothing waiting (0x5A2EC, s252): each of the three routines clears DS:BEBD before it looks at its list.</summary>
+    [DqkTheory]
+    [InlineData(8)]
+    [InlineData(0x10)]
+    [InlineData(0x21)]
+    public void With_no_blast_waiting_the_damage_kind_is_cleared_all_the_same(byte flags)
+    {
+        var (_, f) = Build(1, 4);
+        f.State.DamageFlags = flags;
+        ((EffectHandlers)f.Effects).DqkDeathBlasts();
+        Assert.Equal(0, f.State.DamageFlags);
+    }
+
     /// <summary>0x50A0E and the check 0x07F9B (0x08399): a pool under a creature takes 1d6 at each step and at the end of a round.</summary>
     [DqkFact]
     public void An_acid_pool_burns_who_stands_in_it()

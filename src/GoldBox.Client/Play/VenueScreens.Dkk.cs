@@ -92,7 +92,10 @@ public static partial class VenueScreens
     /// Deposit here (<see cref="Venue.Vault"/>). Gateway's (<c>tpov_0044:0076</c>, mode 7: Deposit, Withdraw, Vault, Pool,
     /// Share, Exit) is the same vault on this line.
     /// </summary>
-    public static void DkkVault(TradeContext t) => ShellVault.Run(t.Dialog, new VaultVenue
+    public static void DkkVault(TradeContext t) => ShellVault.Run(t.Dialog, VaultVenueOf(t));
+
+    /// <summary>The vault's commands on the pool and the treasure list, which hold it.</summary>
+    private static VaultVenue VaultVenueOf(TradeContext t) => new()
     {
         Enter = () =>
         {
@@ -113,5 +116,5 @@ public static partial class VenueScreens
             t.RosterDrawn();
         },
         MemberKey = i => t.SelectMember(i),
-    });
+    };
 }

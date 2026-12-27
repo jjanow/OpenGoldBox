@@ -132,7 +132,7 @@ public static class TurnUndead
         byte roll = FightRules.Dice(fight.Random, 1, 20);
         byte dice = count;
         int col = column?.Invoke(cleric)
-            ?? (fight.Gtsf ? gtsf ?? 0 : fight.Program == FightProgram.Cotab ? ColumnCotab(cleric) : Column((sbyte)cleric[ClericLevel]));
+            ?? (fight.Gtsf ? gtsf ?? 0 : fight.Program == FightProgram.Cotab ? ColumnCotab(cleric) : Column(PorKnights.TurnLevel(cleric)));
         var turned = new List<EclCharacter>();
         var destroyed = new List<EclCharacter>();
         while (NextTarget(fight, cleric) is { } t && count > 0 && !stop)

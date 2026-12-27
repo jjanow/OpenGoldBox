@@ -112,7 +112,7 @@ public sealed class ClientResources
     public static ClientResources Load(IGameContent dir)
     {
         var program = dir.Program();
-        var training = PorTrainingTables.From(program);
+        var training = PorTrainingTables.From(program?.Play);
         var items = dir.ItemTypes();
         string? camp = program?.CampMenu();
         bool v13 = camp is not null && program!.PascalString(CampMenuDs, 40) == camp;

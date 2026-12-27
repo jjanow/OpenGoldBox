@@ -117,6 +117,21 @@ The vault is part of the save (`pod.vault`, `PodGame.VaultFile`), so it is right
 s202 the Client wrote one `tmpVault.dat` for all saves and never renamed it at a save, so every save and new game shared
 one vault.
 
+## Pool of Radiance: a vault, ours (s252, POR-Q2)
+
+The original has none. VAULT stands before EXIT on the line of New Phlan's three temples (Tyr, Sune, Tempus; script 0), key A, since V is VIEW's. The
+temples' script, questions and squares are untouched, so no event of the map is displaced; they are open day and night (the shops lock). A temple that
+refuses a party which attacked the watch keeps its vault shut too, until the council's pardon. Temples of other scripts have no VAULT.
+
+Inside is the shell's vault (`ShellVault`): VIEW, TAKE, POOL, MONEY, ITEMS, EXIT. A readied item is refused, as at the other games' vaults. The temple's own
+pool and items are set aside meanwhile and come back on leaving.
+
+The vault is part of each save: `qol.vault` = `{"money": [7 counts, copper to jewelry], "items": [records]}`, only when something is in it. A save without
+it (older saves, originals) loads with an empty vault; a new game starts with an empty one. A damaged section fails the load before anything changes.
+The DOS files have no room for it: the export page and `goldbox-import save-export` say what stays behind.
+Code: `PorVault` (GoldBox.Data/Module/Por), `ClientPlayer.PorTown.cs`, `VenueScreens.PorVault.cs`; tests `PorVaultTests`. Client check s252: keyboard, mouse
+and pad, save, new run, the same contents, taken out, export page.
+
 ## Secret of the Silver Blades: the vault (s235)
 
 The program keeps one `vault.dat` for all saves. Ours is part of the save (`sotsb.vault`, `PorGame.SotsbVaultFile`): a load
@@ -166,6 +181,7 @@ What it writes, against a camp Save:
 | `auto/auto-n.json` | autosaves | same |
 | `backups/x.n.json`, `backups/notes.json` | moved saves, their notes | the backup stays an exact copy |
 | engine save `qol.saves` | `{"kind": "camp" / "hall" / "menu" / "anywhere" / "auto-area" / "auto-fight", "slot": "K"}` (`slot` only for K–Z and autosaves) | what made the save, for the list and for diagnostics; written with every save made through the save book (since s207) |
+| engine save `qol.vault` | Pool of Radiance's vault (above) | ours; the DOS files have no place for it |
 
 ## Code
 

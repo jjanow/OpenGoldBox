@@ -24,17 +24,20 @@ public sealed partial class PartyMenuFlow
     /// Add offers the game's own roster only.</summary>
     public bool CharacterImport { get; init; } = true;
 
-    private void RunAdd(IReadOnlyList<AddSource> sources, Func<EclCharacter, AddOutcome> join) =>
-        ShellAdd.Run(Ui, new AddRules { Sources = ShellAdd.Allowed(sources, CharacterImport), Join = join, Say = AddMessage });
+    private void RunAdd(IReadOnlyList<AddSource> sources, Func<EclCharacter, AddOutcome> join, Action<string>? say = null) =>
+        ShellAdd.Run(Ui, new AddRules { Sources = ShellAdd.Allowed(sources, CharacterImport), Join = join, Say = say ?? AddMessage });
 
     /// <summary>The programs' refusals at their own pause; the shell's notes long enough to read (<see cref="ShellTiming.ShellNote"/>).</summary>
     private void AddMessage(string text)
     {
         if (text is ShellAdd.Nobody or ShellAdd.PartyFull)
-            ask(new DelayRequest(ShellTiming.ShellNote) { BottomLine = (text, TextWindow.ScriptColour) });
+            AddNote(text);
         else
             RowMessage(text);
     }
+
+    private void AddNote(string text) =>
+        ask(new DelayRequest(ShellTiming.ShellNote) { BottomLine = (text, TextWindow.ScriptColour) });
 
     /// <summary>The character manager's source: <paramref name="own"/>'s characters and the ones
     /// <paramref name="imports"/> brings, each loaded by <paramref name="load"/>.</summary>
@@ -72,11 +75,19 @@ public sealed partial class PartyMenuFlow
         ],
         c =>
         {
+            if (PorKnights.Refuses(Party.Members, c) is { } why)
+                return new AddOutcome(false, why switch
+                {
+                    AddRefusal.SecondOfKind => "A PALADIN WON'T JOIN EVIL COMPANY",
+                    AddRefusal.TooMany => "THREE RANGERS ARE ENOUGH",
+                    _ => "THE PALADIN WON'T TRAVEL WITH EVIL",
+                }, false);
             var (joined, pcs) = PartyMenu.TryAdd(Party, c, LevelStatsOf);
             if (joined)
                 roster.WriteEntries(roster.Entries(Party));
             return new AddOutcome(joined, null, PartyMenu.AddFull(Party, pcs));
-        });
+        },
+        AddNote); // the paladin and ranger refusals are the shell's own, not the program's
 
     // ---- Curse of the Azure Bonds ----------------------------------------------------------------------------------
 

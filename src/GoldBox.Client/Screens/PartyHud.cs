@@ -93,7 +93,7 @@ public sealed class PartyHud(Func<TextFont?> font, Func<bool> on, Func<IReadOnly
             Chrome.Text(f, tf, 11, row, "D", 13);
         var (good, bad) = EffectLabels.Count(c);
         if (good > 0)
-            Chrome.Text(f, tf, 12, row, "+" + N(Math.Min(good, 9)), Chrome.Green);
+            Chrome.Text(f, tf, 12, row, TextFont.Plus + N(Math.Min(good, 9)), Chrome.Green);
         if (bad > 0)
             Chrome.Text(f, tf, 14, row, "-" + N(Math.Min(bad, 9)), Chrome.LightRed);
         int hp = c.Hp, max = c.HpMax;

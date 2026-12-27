@@ -73,9 +73,9 @@ public sealed class PorRulesCheck(PorProgramData program, BaseItemTable? items =
 
     public string Rules => "por";
 
-    private readonly CreationTables _t = program.CreationTables()
+    private readonly CreationTables _t = program.Play.CreationTables()
         ?? throw new FormatException("the program is not Pool of Radiance DOS v1.3 (no Create tables)");
-    private readonly int[]? _xp = program.ExperienceTable();
+    private readonly int[]? _xp = program.Play.ExperienceTable();
 
     public List<RuleIssue> Check(CharacterDocument c)
     {
@@ -106,8 +106,9 @@ public sealed class PorRulesCheck(PorProgramData program, BaseItemTable? items =
             Error("classes", "no player class");
             return issues;
         }
-        if (race > 0 && race < PorCharacterCodec.Races.Count && RaceLimitCheat.NotOffered(cls, race, 7, CharacterCreation.RaceCodes, k => List(CreationTables.ClassesByRace + 12 * k, 12)) is { } by)
-            Error("classes", $"{string.Join("/", c.Classes.Select(x => x.Class))} is not offered to a {c.Race}" + by);
+        if (race > 0 && race < PorCharacterCodec.Races.Count && RaceLimitCheat.NotOffered(cls, race, 7, CharacterCreation.RaceCodes, k => PorKnights.Offer(k, List(CreationTables.ClassesByRace + 12 * k, 12))) is { } by)
+            Error("classes", $"{string.Join("/", c.Classes.Select(x => x.Class))} is not offered to a {c.Race}"
+                + (by == "" && PorKnights.ClassesOf(race).Contains(cls) ? PorKnights.AllowsIt : by));
         int align = CharacterTerms.Code(CharacterTerms.Alignments, c.Alignment);
         if (!List(CreationTables.AlignmentsByClass + 10 * cls, 10).Contains(align))
             Error("alignment", $"{c.Alignment} is not offered to a {string.Join("/", c.Classes.Select(x => x.Class))}");
@@ -136,9 +137,9 @@ public sealed class PorRulesCheck(PorProgramData program, BaseItemTable? items =
             Range("cha", a.Cha, R(14), R(15), 5);
             if (CharacterCreation.IsClericMulti(cls) && a.Wis < 13)
                 Error("abilities.wis", $"{a.Wis} is below 13, the multi-class cleric minimum");
-            bool fighter = c.Classes.Any(x => x.Class == "fighter" && x.Level > 0);
+            bool fighter = c.Classes.Any(x => x.Class is "fighter" or "paladin" or "ranger" && x.Level > 0);
             if (a.StrExc != 0 && (a.Str != 18 || !fighter))
-                Error("abilities.strExc", "exceptional strength needs Str 18 and a fighter level");
+                Error("abilities.strExc", "exceptional strength needs Str 18 and a fighter, paladin or ranger level");
             else if (a.StrExc > R(4 + gender))
                 Error("abilities.strExc", $"{a.StrExc} is above the race's {R(4 + gender)}");
         }

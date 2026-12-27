@@ -27,6 +27,10 @@ public sealed class LevelStatsTables
     public required int ThiefRace { get; init; }
     public required int ThiefDex { get; init; }
 
+    /// <summary>The tables are <see cref="PorKnights.Extend"/>'s: paladins and rangers follow the rules of the fighting classes. The
+    /// program's own tables (the oracle tests) leave it off.</summary>
+    public bool Knights { get; init; }
+
     /// <summary>[Test seam] The Dexterity adjustments with the two typing errors <see cref="DexAdjustment"/> mends.</summary>
     public bool ThiefDexAsProgram { get; set; }
 
@@ -100,6 +104,8 @@ public static class LevelStats
                 c[LevelHighest] = (byte)lvl;
             if (cls == 2)
                 c[FighterAttacks] = lvl > 6 ? (byte)3 : (byte)2;
+            else if (t.Knights && PorKnights.ThreeInTwo(cls, lvl))
+                c[FighterAttacks] = 3;
             else if (cls == 0 && lvl > 1)
             {
                 for (int i = 1; i <= 3; i++)
@@ -191,7 +197,8 @@ public static class LevelStats
             1 => cls == 2 && ((lvl == 8 && str == 17) || (lvl == 7 && str < 17)),
             2 => cls == 2 && (lvl == 7 || (lvl == 6 && str == 17) || (lvl == 5 && str < 17)),
             3 => cls == 2 && (lvl == 6 || (lvl == 5 && str < 18)),
-            4 => (cls == 0 && lvl == 5) || (cls == 2 && (lvl == 8 || (lvl == 7 && str == 17) || (lvl == 6 && str < 17))),
+            4 => (cls == 0 && lvl == 5) || (cls == 2 && (lvl == 8 || (lvl == 7 && str == 17) || (lvl == 6 && str < 17)))
+                || (PorKnights.Ours && cls == PorKnights.Ranger && (lvl == 8 || (lvl == 7 && str == 17) || (lvl == 6 && str < 17))), // Curse's
             5 => cls == 2 && (lvl == 6 || (lvl == 5 && str == 17) || (lvl == 4 && str < 17)),
             _ => false,
         };

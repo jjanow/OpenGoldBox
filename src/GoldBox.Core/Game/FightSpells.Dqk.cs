@@ -239,8 +239,8 @@ public sealed partial class FightSpells
 
     /// <summary>
     /// 0x5A2EC, after a routine and at the end of a cast in a fight, and after each resolution: the waiting blasts
-    /// (<see cref="EffectHandlers.DqkWaitingBlasts"/>), each kind unless it is the one running, so one blast can set off another
-    /// kind but not its own again.
+    /// (<see cref="EffectHandlers.DqkWaitingBlasts"/>), each kind unless it is running already, so one blast can set off another
+    /// kind but not its own again, nor one before it in the same pass (that one goes off after the rest).
     /// </summary>
     public void DqkBlasts()
     {
@@ -250,8 +250,9 @@ public sealed partial class FightSpells
         for (int kind = 0; kind < 3; kind++)
         {
             var waiting = Effects.DqkWaitingBlasts[kind];
-            if (running[kind] || waiting.Count == 0)
+            if (running[kind])
                 continue;
+            // An empty kind runs too, as the program's: it is shut while the others go off (its own run, s252: Chained_death_blasts).
             running[kind] = true;
             F.DamageFlags = 0;
             for (int i = 0; i < waiting.Count; i++) // the count is read again each time: one may join while they go off

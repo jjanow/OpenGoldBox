@@ -35,6 +35,10 @@ public sealed class EncounterState
     /// </summary>
     public List<EclCharacter> Monsters { get; } = [];
 
+    /// <summary>What LOADMON last put into each combat-icon slot: the disk, the monster's number and its picture (ours, for the bestiary: a
+    /// loaded record does not hold its number, and its hit points may be scaled).</summary>
+    public Dictionary<int, (int Disk, byte Id, byte Picture)> LoadedFrom { get; } = [];
+
     /// <summary>
     /// Creatures whose combat record has byte +0x13 = 1: list positions past the party size $6E3E when the fight
     /// started (GAME.OVR 0xD8B2). The after-combat step removes them without lowering $6E3E.

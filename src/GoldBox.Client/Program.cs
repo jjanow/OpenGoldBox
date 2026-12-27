@@ -33,6 +33,7 @@ catch (Exception e) when (e is ArgumentException or FormatException)
 
 var settings = ClientSettings.Load();
 GoldBox.Core.Game.RaceLimitCheat.IgnoreWhen(() => settings.IgnoreRaceLimits); // before any game thread starts: they inherit it
+GoldBox.Core.Game.PorKnights.OfferWhen(() => settings.PaladinsAndRangers);
 // Settings from before s168 held one game folder and one Amiga folder: into the game library (backlog step 17).
 if (settings.MigrateLibrary(GameLibraryScan.AmigaGame))
     settings.Save();
@@ -350,6 +351,7 @@ else
         };
         player.Journal.Follow(Running, player.Qol); // the journal (docs/journal.md), standard since s207
         player.Quests.Follow(Running, player.Qol);
+        player.Bestiary.Follow(Running, player.Qol);
         // The Amiga pages' wordings and pens (s43): the program's menu spelling, its own strings and call-site pens.
         // Then the words of SotSB's Alter > Level (DIFFICULTY on; lane G), in its program's own spelling (DS:0429 /
         // DS:0452), which PoR's lines lack: the first spelling of a word wins, so PoR's words keep theirs.
@@ -403,6 +405,7 @@ else
         raceHack.Register(player.Qol);
         var weaponPlayer = player;
         WeaponSetQol.Register(player.Qol, () => weaponPlayer.PartyMembers);
+        player.RegisterPorVault(content.VmProfile);
         player.Autosaves = new Autosave(settings);
         player.FightStarting = player.Autosaves.FightStarting;
         player.DebugOn = () => settings.DebugTools; // the START WORD row only with DEBUG TOOLS (s207)
@@ -944,7 +947,7 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     CotabMenu = module?.MenuAfter(g, host, () => NewMenu(host)),
     Automap = () => automap?.On == true ? new AutomapScreen(automap, g, g.Art.Font, host, clientArt?.Overland) { Debug = debug } : null,
     AutomapOn = () => automap?.On == true,
-    Journal = () => player is not null ? JournalWithQuests.Of(new JournalScreen(g.Art.Font, host, player.Journal, journalReader), g.Art.Font, host, player.Quests) : null,
+    Journal = () => player is not null ? JournalWithQuests.Of(new JournalScreen(g.Art.Font, host, player.Journal, journalReader), g.Art.Font, host, player.Quests, player.Bestiary, clientArt?.Combat) : null,
     ShareCoins = () => player is not null && g.Memory.Party is { } coinParty ? new CoinsScreen(g.Art.Font, host, coinParty, player.Resources,
         module?.WatchRecalc(player.Game()), player.RefreshRoster) : null,
     // The quick menu's DEBUG MONITOR (held Back): the same monitor as Ctrl+D / Guide, listed only with DEBUG TOOLS on.

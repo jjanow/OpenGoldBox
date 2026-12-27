@@ -1,5 +1,6 @@
 using GoldBox.Core.Game;
 using GoldBox.Data.Por;
+using GoldBox.Data.Pod;
 
 namespace GoldBox.Client.Play;
 
@@ -535,6 +536,13 @@ public sealed class CombatText
         foreach (var id in Table.Keys.Concat(StartTable.Keys))
             if (keyed.TryGetValue("CombatMsg." + id, out var s))
                 _texts[id] = s;
+        // The German Dark Queen marks Target with a capital inside the word. Keep the position before
+        // the shell upper-cases the label, for both Aim and the manual cursor.
+        if (keyed.ContainsKey("PodCombat.AimMenu"))
+        {
+            string target = Raw(CombatMsg.Target).Trim();
+            TargetKeyIndex = Math.Max(0, target.IndexOf(PodHostScreens.MenuHotkeys([target])[0]));
+        }
         foreach (var key in EffectTexts.All.Concat(EffectTexts.CotabAll).Concat(SotsbEffectTexts.All).Concat(SotsbAgingKeys))
             if (keyed.TryGetValue(key, out var s))
                 _effects[key] = s;
@@ -597,6 +605,11 @@ public sealed class CombatText
 
     /// <summary>A text in the program's own case.</summary>
     public string Raw(CombatMsg id) => _texts.TryGetValue(id, out var s) ? s : Table.TryGetValue(id, out var t) ? t : StartTable[id];
+
+    private int TargetKeyIndex { get; }
+
+    internal int AimKeyIndex(string word) =>
+        TargetKeyIndex > 0 && word == this[CombatMsg.Target].Trim() ? TargetKeyIndex : 0;
 
     /// <summary>The effect handlers' own texts shown by START 0x16EC(creature, text, row 10, pause 1) (s60).</summary>
     internal static CombatMsg? HandlerMessage(EffectEvent e) => e switch

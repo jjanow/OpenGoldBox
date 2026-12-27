@@ -25,7 +25,7 @@ public class PartyToolsTests
     }
 
     [Fact]
-    public void Converted_paladins_and_rangers_sweep_by_their_level_only_with_the_option()
+    public void Paladins_and_rangers_sweep_by_their_level_in_Pool_whatever_the_option()
     {
         var c = new EclCharacter();
         c[0x2F] = 3;          // paladin
@@ -35,7 +35,7 @@ public class PartyToolsTests
         try
         {
             PartyTools.ConvertedSweeps = () => false;
-            Assert.Equal(1, PartyTools.SweepBudget(c));
+            Assert.Equal(5, PartyTools.SweepBudget(c));
             PartyTools.ConvertedSweeps = () => true;
             Assert.Equal(5, PartyTools.SweepBudget(c));
             c[0x2F] = 4; c[0x96 + 4] = 6; c[0x96 + 3] = 0;   // ranger

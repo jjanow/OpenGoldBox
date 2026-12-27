@@ -142,7 +142,8 @@ roster, from where the Client's Add takes it.
 ## 5. Rules check
 
 With IGNORE RACE LIMITS on (`party-tools.md` section 3), no game's check reports a class or level the option allows; with it off the finding
-ends in "(IGNORE RACE LIMITS allows it)", since a record does not say how it was made (`RaceLimitCheat`, s237).
+ends in "(IGNORE RACE LIMITS allows it)", since a record does not say how it was made (`RaceLimitCheat`, s237). The same goes for a paladin or ranger in
+PoR and PALADINS AND RANGERS (`PorKnights`, s252).
 
 `check` tests a character against one game's rules as that game's own program has them. PoR (from the player's
 `START.EXE` / module `program.json`): the races the race menu offers, classes by race, alignments by class, ability

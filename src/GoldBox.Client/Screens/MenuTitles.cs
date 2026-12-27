@@ -73,7 +73,7 @@ public static class MenuTitles
     public static PorArtImage? Pick(IGameContent content, PorArtChoice choice)
     {
         if (content is GameModule pools && pools.Game == GameProfiles.Pod)
-            return Vga(TitlePagesMovie.Load(pools.Origin, PodIntro.Block(PodIntroStep.Title)));
+            return Vga(TitlePagesMovie.Load(pools.Origin, PodIntro.Block(PodIntroStep.Second))); // block 2 has the game's name; 3, the "title page", is the credits
         if (content is GameModule m && m.Game == GameProfiles.Dqk)
             return Vga(DqkTitleMovie.Page(m, 4)); // the title lettering over its background, parts 7 and 5
         if (choice != PorArtChoice.Dos

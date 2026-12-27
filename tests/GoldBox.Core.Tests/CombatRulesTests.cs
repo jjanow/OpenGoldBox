@@ -109,12 +109,27 @@ public class CombatRulesTests
     [InlineData(0, 0, 0, 17, 0, 99)] // cleric, Wisdom
     [InlineData(5, 0, 18, 0, 0, 99)] // magic-user, Intelligence
     [InlineData(6, 0, 0, 0, 16, 99)] // thief, Dexterity
-    [InlineData(3, 18, 18, 18, 18, 90)] // paladin: never a bonus
+    [InlineData(3, 16, 0, 16, 0, 99)] // paladin (ours, as Curse; the program: never a bonus), Strength and Wisdom
+    [InlineData(3, 18, 18, 15, 18, 90)]
+    [InlineData(4, 16, 16, 16, 0, 99)] // ranger, Intelligence too
+    [InlineData(4, 18, 15, 18, 18, 90)]
     [InlineData(13, 18, 18, 18, 18, 45)] // fighter/magic-user
     [InlineData(16, 0, 0, 0, 0, 45)] // magic-user/thief
     [InlineData(9, 0, 0, 0, 0, 30)] // cleric/fighter/magic-user
     [InlineData(15, 0, 0, 0, 0, 30)] // fighter/magic-user/thief
-    public void Experience_by_class(byte cls, byte str, byte intel, byte wis, byte dex, int expected)
+    public void Experience_by_class(byte cls, byte str, byte intel, byte wis, byte dex, int expected) =>
+        Award(cls, str, intel, wis, dex, expected);
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void The_program_gives_paladins_and_rangers_no_bonus(byte cls)
+    {
+        using var asProgram = PorKnights.AsProgram();
+        Award(cls, 18, 18, 18, 18, 90);
+    }
+
+    private static void Award(byte cls, byte str, byte intel, byte wis, byte dex, int expected)
     {
         var c = new EclCharacter();
         c[CombatRules.Class] = cls;

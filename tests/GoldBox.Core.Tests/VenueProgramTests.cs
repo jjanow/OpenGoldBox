@@ -523,6 +523,7 @@ public class VenueProgramTests
     [OracleFact]
     public void Experience_award_matches_0x58D3_under_emulation()
     {
+        using var asProgram = PorKnights.AsProgram();
         using var doc = Doc();
         var fails = new List<string>();
         int n = 0, changed = 0;

@@ -171,7 +171,12 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     public string Hotkeys => Cok is not null ? CokStartMenu.Hotkeys : Cotab is null ? MenuHotkeys : CotabStartMenu.Hotkeys;
 
     /// <summary>The level stats 0x2AA87 the join runs.</summary>
-    private void LevelStatsOf(EclCharacter c) => LevelStats.Apply(c, tables!.Levels);
+    private void LevelStatsOf(EclCharacter c)
+    {
+        LevelStats.Apply(c, tables!.Levels);
+        if (tables.Levels.Knights)
+            PorKnights.GiveEffects(c);
+    }
 
     /// <summary>
     /// The party menu's Save (0x19D9C → 0x1FD3E) before Begin: writes the game with the menu's party to slot A..J,

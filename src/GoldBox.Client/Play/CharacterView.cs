@@ -175,7 +175,9 @@ public static class CharacterView
         var x = t.CombatTexts;
         var target = MemberPick.Run(t, x[CombatMsg.ViewHealWhom], PartyHead(t), t.PickMenu, cotabPrompt: true);
         var fx = t.Effects ?? new EffectHandlers(_ => 0) { Cotab = true }; // the heal draws no random number
-        var r = CotabPaladin.Heal(paladin, target, heal ?? ((who, amount) => fx.CotabRestoreHitPoints(who, amount, false)));
+        var r = CotabPaladin.Heal(paladin, target, heal ?? ((who, amount) => PorKnights.IsPor(who)
+            ? fx.RestoreHitPoints(who, amount, false) // PoR's own heal (PorKnights)
+            : fx.CotabRestoreHitPoints(who, amount, false)));
         if (target is not null)
             RowMessage(t, Cut40(target.NameInText.ToUpperInvariant()
                 + x[r == CotabAbilityResult.Healed ? CombatMsg.ViewHealed : CombatMsg.ViewHealUnaffected]));
@@ -202,7 +204,14 @@ public static class CharacterView
             (who, id) =>
             {
                 if (t.Effects is { } fx)
+                {
+                    bool por = PorKnights.IsPor(who);
+                    if (por)
+                        fx.Cells.Lock = 1; // PoR's own Cure Disease (0x292A2) takes them under the lock
                     fx.RemoveEffect(who, id);
+                    if (por)
+                        fx.Cells.Lock = 0;
+                }
                 else
                     who.Effects.RemoveAll(e => e.Length > 0 && e[0] == id);
             });

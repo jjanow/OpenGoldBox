@@ -590,7 +590,18 @@ public class MainMenuScreenTests : IDisposable
         var entry = new LibraryGame { Folder = folder };
         Assert.Null(MenuTitles.Load(entry, _root, PorArtChoice.Best));
         Assert.NotNull(PodModule.Open(ClientOptions.Parse([]), folder, _root));
-        CheckVgaTitle(MenuTitles.Load(entry, _root, PorArtChoice.Best));
+        var title = MenuTitles.Load(entry, _root, PorArtChoice.Best);
+        CheckVgaTitle(title);
+        // The page with the game's name and the painting (block 2), not the credits (block 3)
+        long Off(int block)
+        {
+            var page = TitlePagesMovie.Load(PodModule.CachePath(folder, _root), block)!.Value;
+            byte[] full = page.Dac.Rgb8(), ours = title!.AllRgb, px = title.Frames[0].Items[0];
+            return Enumerable.Range(0, px.Length).Sum(i => Enumerable.Range(0, 3).Sum(c =>
+                (long)Math.Abs(full[3 * page.Pixels[i] + c] - ours[3 * px[i] + c])));
+        }
+        long name = Off(2), credits = Off(3);
+        Assert.True(name * 4 < credits, $"off by {name} from block 2, by {credits} from block 3");
     }
 
     [Core.Tests.Support.DqkFact]

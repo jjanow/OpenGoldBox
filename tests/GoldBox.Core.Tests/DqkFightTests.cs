@@ -286,6 +286,47 @@ public sealed class DqkFightTests(ITestOutputHelper output)
         }
     }
 
+    [DqkFact]
+    public void Leadership_precedes_the_opening_trigger_and_the_last_turn_blasts_before_cleanup()
+    {
+        var g = Game('D', (1, 1));
+        var members = g.Memory.Party!.Members;
+        var knight = members[0];
+        var npc = members[1];
+        // Guarantee a leader, even on a roll of 100.
+        knight.Record[0x151 + DqkLeadership.KnightClass] = 10;
+        knight.Record[0x19A] = 3;
+        knight.Record[0x83] = 18;
+        npc[CreatureField.Npc] = 0x80;
+        npc.Record[0x7B] = 10;
+        Play(g, f =>
+        {
+            Assert.Equal((knight, npc), f.DkkLeadershipShown);
+            var events = new List<string>();
+            ((EffectHandlers)f.Effects).TriggerObserver = (trigger, _) =>
+            {
+                if (trigger != Fight.PodTriggerFightBegun)
+                    return;
+                Assert.Equal(0, npc[CreatureField.AutoCombat]);
+                if (events.Count == 0)
+                    events.Add("start");
+            };
+            f.PodTurnSeam = _ =>
+            {
+                events.Add("turn");
+                f.List.Single(c => c[FightRules.Hostile] == 1)[FightRules.InPlay] = 0;
+            };
+            f.DqkBurstsSeam = () => events.Add("blasts");
+            f.PodDropSeam = c =>
+            {
+                if (c == f.List[0])
+                    events.Add("clean");
+            };
+            f.Run(1);
+            Assert.Equal(["start", "turn", "blasts", "clean"], events);
+        });
+    }
+
     /// <summary>The order of the end (0x2336C): the ageing (0x2252F) first, then each creature in turn loses 176 and 208 and its dropped
     /// effects (0x22401).</summary>
     [DqkFact]

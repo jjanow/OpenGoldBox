@@ -369,6 +369,9 @@ public sealed partial class EffectHandlers : IFightEffects
             return; // no list for the class: nothing runs (tpov_00e3:0414 returns too)
         foreach (var id in ids)
             TriggerEffect(c, id);
+        if (trigger == FightRules.TriggerDamageAttacker && !Cotab && !Sotsb // ours: a ranger in Pool of Radiance
+            && PorKnights.GiantDamage(c, F.Record(c).Other) is > 0 and var more)
+            F.PendingDamage = F.DamageCell(F.PendingDamage + more);
     }
 
     /// <summary>

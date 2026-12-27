@@ -216,7 +216,7 @@ public sealed partial class FightSpells
             gain = Dice(1, 6);
             rolled = true;
         }
-        if ((sbyte)t[EffectHandlers.FighterLevel] > 0)
+        if (PorKnights.Martial(t)) // the program: a fighter level
         {
             gain = Dice(1, 8);
             rolled = true;
@@ -227,7 +227,7 @@ public sealed partial class FightSpells
         byte exc = 0;
         if (str > 0x12)
         {
-            if ((sbyte)t[EffectHandlers.FighterLevel] > 0)
+            if (PorKnights.Martial(t))
             {
                 exc = (byte)((str - 0x12) * 10 + t[EffectHandlers.StrExc]);
                 if (exc > 0x64)

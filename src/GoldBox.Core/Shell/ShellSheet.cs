@@ -153,7 +153,7 @@ public static class ShellSheetPage
         Put(4, 18, N(s.Hp), field == HpField ? Lit : s.Hp < s.HpMax ? Yellow : Green);
         Put(4 + N(s.Hp).Length, 18, "/" + N(s.HpMax), Green);
         Put(12, 18, "DAMAGE", White);
-        Put(19, 18, s.Damage, Green);
+        Put(19, 18, s.Damage.Replace('+', Explore.TextFont.Plus), Green);
         Put(25, 18, "MOVEMENT", White);
         Put(34, 18, N(s.Movement), Green);
 

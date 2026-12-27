@@ -187,7 +187,10 @@ public static partial class VenueScreens
     /// The temple: the shell's temple HEAL VIEW REPAIR EXIT (<see cref="ShellTemple"/>, backlog step 18b merge step 8) on
     /// the game's rules (<see cref="TempleVenueOf"/>).
     /// </summary>
-    public static void Temple(TradeContext t) => ShellTemple.Run(t.Dialog, TempleVenueOf(t));
+    public static void Temple(TradeContext t) => Temple(t, null);
+
+    /// <summary>The temple with VAULT on its line (<paramref name="vault"/>, null: none).</summary>
+    public static void Temple(TradeContext t, Action? vault) => ShellTemple.Run(t.Dialog, TempleVenueOf(t) with { Vault = vault });
 
     /// <summary>
     /// The temple's rules for PoR, Curse and SotSB: the pool cleared on entry (0x5280); the heal list's names (the game's

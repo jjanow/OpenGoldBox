@@ -42,15 +42,17 @@ The OPTIONS page: player preferences and the Companion's tools, each with its ex
 
 ## Status
 
-**7.0: Pool of Radiance, Curse of the Azure Bonds, Secret of the Silver Blades, Pools of Darkness, Champions of
-Krynn, Death Knights of Krynn and The Dark Queen of Krynn**, all seven playing in one shell, from the introduction to the
-ending, all reached from one main menu that finds your games. The character manager carries a party through the first four,
-one game to the next, and through the three Krynn games. **Gateway to the Savage Frontier** plays in the source and
-comes with the next release; Treasures of the Savage Frontier follows.
+**8.0: Pool of Radiance, Curse of the Azure Bonds, Secret of the Silver Blades, Pools of Darkness, Champions of
+Krynn, Death Knights of Krynn, The Dark Queen of Krynn and Gateway to the Savage Frontier**, all eight playing in one shell,
+from the introduction to the ending, all reached from one main menu that finds your games. The character manager carries a party through the first four,
+one game to the next, and through the three Krynn games. Treasures of the Savage Frontier is next.
+
+**8.0 is not out yet:** the latest download is 7.0. What is marked 8.0 here is in the source.
 
 - **Pool of Radiance (DOS v1.3)** imports and plays: introduction, party creation, training hall, the 3D view and
   area map, the overland map, encounters, the full tactical combat (every spell, monster AI, items), shops, temples,
-  treasure, the camp, saving and the ending. The original program was ported routine by routine
+  treasure, the camp, saving and the ending. Ours on top: a vault in New Phlan's temples, a bestiary in the journal, and
+  paladins and rangers as an option. The original program was ported routine by routine
   ([docs/re/routine-ledger.md](docs/re/routine-ledger.md)), and screens were compared pixel for pixel and frame by
   frame against the original running in DOSBox-X.
 - **Curse of the Azure Bonds (DOS v1.3)** (2.0), **Secret of the Silver Blades (DOS v1.3)** (3.0) and **Pools of
@@ -64,12 +66,12 @@ comes with the next release; Treasures of the Savage Frontier follows.
 - **The Dark Queen of Krynn (DOS v1.1)** (7.0) plays the same way, with its 256-colour art, its music, its large maps and its
   own rules, ported and checked like the others'; it takes your Death Knights characters, one by one or a whole save, from the
   party menu, as the original does. The English v1.0 and the German version import too.
-- **Gateway to the Savage Frontier (DOS v1.2 or v1.00)** (in the source, not released yet) plays the same way, with its 32-colour
+- **Gateway to the Savage Frontier (DOS v1.2 or v1.00)** (8.0) plays the same way, with its 32-colour
   pictures, its song, its overland and boat, and its own characters. It takes no characters from other games. Its rules were
   compared with Curse's program, which it grew from; it has not been played from start to end yet.
 - **The 1992 features are standard in every game**: camp FIX, REST that re-memorises spells, five difficulty levels,
   temple REPAIR, melee and missile weapons both ready (FIRE in the fight menu), save anywhere, the status panel.
-- **Amiga art and sound** for Pool of Radiance, Curse, Silver Blades, Champions and Death Knights (and Gateway in the source) when you also have the game's Amiga v1.0 version (`--art amiga` or
+- **Amiga art and sound** for Pool of Radiance, Curse, Silver Blades, Champions, Death Knights and Gateway when you also have the game's Amiga v1.0 version (`--art amiga` or
   `--art best`; checked against FS-UAE); Amiga sound for Pools of Darkness (its art stays DOS for now).
 - **Original bugs fixed**: crashes, hangs and wrong values in the original (a double free when a revived wild boar
   expires, a text routine that hangs on long strings, wrapping money and item counts, and more) are fixed. Each is
@@ -106,13 +108,13 @@ Downloads are on the [releases page](https://github.com/jjanow/OpenGoldBox/relea
 | macOS (Apple silicon / Intel) | `OpenGoldBox-<version>-osx-arm64.tar.gz` / `-osx-x64.tar.gz` | unpack, open `OpenGoldBox.app` (not notarised: right-click → Open the first time) |
 
 You need your own copy of **Pool of Radiance, Curse of the Azure Bonds or Secret of the Silver Blades for DOS,
-v1.3, Pools of Darkness for DOS, v1.10, Champions of Krynn for DOS, v1.2, Death Knights of Krynn for DOS, v1.10, or The
-Dark Queen of Krynn for DOS, v1.1**; from the next release also **Gateway to the Savage Frontier for DOS, v1.2 or v1.00** (games it cannot play yet are refused with a message). The Client opens on its main menu, one row per game. On the
+v1.3, Pools of Darkness for DOS, v1.10, Champions of Krynn for DOS, v1.2, Death Knights of Krynn for DOS, v1.10, The
+Dark Queen of Krynn for DOS, v1.1, or Gateway to the Savage Frontier for DOS, v1.2 or v1.00** (games it cannot play yet are refused with a message). The Client opens on its main menu, one row per game. On the
 first start ADD A GAME opens by itself: pick a folder, with keyboard, mouse or pad, and that folder and the folders
 under it are searched for the games (the folders holding `START.EXE` and `GAME.OVR`; for The Dark Queen `DQK.EXE` with `DISK1`, `DISK2` and `DISK3`, for Gateway `GAME.EXE` and `GAME.OVR`), so one folder holding all your
 games sets them all up. Pick a game on the menu to play it; it is imported once into the cache. Nothing in your game
 folders is changed. Each game keeps its own saves; CONTINUE, at the top of the menu, loads the newest save of the game
-you played last. Behind the highlighted game the menu shows its title picture once the game has been played (not for Pools of Darkness and The Dark Queen). In a
+you played last. Behind the highlighted game the menu shows its title picture once the game has been played. In a
 game, F1 → MAIN MENU goes back to the menu (choose it twice: progress since your last save is lost). `--game FOLDER`
 starts a game straight away (and adds it to the menu), `--last` the game you played last.
 

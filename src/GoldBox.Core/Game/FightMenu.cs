@@ -397,7 +397,7 @@ public sealed partial class FightMenu
         bool turns = Fight.Dkk ? DkkTurnUndead.Turns(c) : Fight.Gtsf ? TurnUndead.TurnsGtsf(c) : Cotab
             ? (sbyte)c[TurnUndead.ClericLevel] > 0 ||
               (sbyte)c[CreatureField.LevelsOld] > 0 && EclMemory.CotabSecondClassActive(c) != 0
-            : (sbyte)c[TurnUndead.ClericLevel] > 0;
+            : PorKnights.TurnLevel(c) > 0; // a cleric, or ours: a paladin above level 2
         if (turns && (Fight.Cok ? CokTurnOffered(Fight, rec) : rec[CombatRecord.TriedTurning] == 0) && !Sotsb) // CoK tpov_0058:08d5 (Fight.CokMenu.cs)
             e.Add(FightCommand.Turn);
         if (Fight.Cok && CokYellOffered(Fight, c)) // CoK tpov_0058:08d5 (Fight.CokMenu.cs)

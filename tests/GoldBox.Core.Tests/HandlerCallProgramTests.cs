@@ -56,6 +56,7 @@ public class HandlerCallProgramTests
     [OracleFact]
     public void Every_handler_called_through_0x2AEEA_matches_the_program()
     {
+        using var asProgram = PorKnights.AsProgram();
         var program = PorProgram.Open(PorData.Open())!;
         var table = PorSpellData.Spells(program)!;
         var names = PorSpellData.Names(program);

@@ -189,7 +189,7 @@ public sealed class CharacterModify
         var (_, max) = Limits(Field);
         if (c[at] > max)
         {
-            if (Field == 0 && c[at] > 18 && (sbyte)c[FighterLevel] > 0 &&
+            if (Field == 0 && c[at] > 18 && ((sbyte)c[FighterLevel] > 0 || (_t.Levels.Knights && PorKnights.Martial(c))) &&
                 Limit(4 + c[CharacterCreation.Gender]) > c[Exceptional])
                 c[Exceptional]++;
             c[at] = max;

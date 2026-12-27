@@ -240,6 +240,9 @@ public sealed record TempleVenue
     /// <c>SotsbTemple.Repair</c> with <c>RepairRule.Totsf</c>), null = not offered (a module that forbids it).</summary>
     public Action? Repair { get; init; }
 
+    /// <summary>VAULT: the party's vault, where this temple keeps one (ours: New Phlan's temples), null = not offered.</summary>
+    public Action? Vault { get; init; }
+
     public Action? Enter { get; init; }
     public Action? Leave { get; init; }
     public Action? Redraw { get; init; }
@@ -248,18 +251,24 @@ public sealed record TempleVenue
 
 /// <summary>
 /// The shell's temple (merge step 8; survey sections 2.10 and 6 question 6): HEAL VIEW REPAIR EXIT on every game, REPAIR
-/// where the game has its rule. Pooling, sharing and appraising live in the shop and the View menu (s193). HEAL is the list
+/// where the game has its rule, VAULT before EXIT where the temple keeps one. Pooling, sharing and appraising live in the shop and the View menu (s193). HEAL is the list
 /// page of the game's cures, until the player leaves it.
 /// </summary>
 public static class ShellTemple
 {
-    public enum Entry { Heal, View, Repair, Exit }
+    public enum Entry { Heal, View, Repair, Vault, Exit }
 
-    public static readonly IReadOnlyList<string> Words = ["HEAL", "VIEW", "REPAIR", "EXIT"];
+    public static readonly IReadOnlyList<string> Words = ["HEAL", "VIEW", "REPAIR", "VAULT", "EXIT"];
 
     public const string HealWord = "HEAL";
 
-    public static IReadOnlyList<Entry> Offered(bool repair) => [.. Enum.GetValues<Entry>().Where(e => e != Entry.Repair || repair)];
+    public static IReadOnlyList<Entry> Offered(bool repair, bool vault = false) =>
+        [.. Enum.GetValues<Entry>().Where(e => e switch
+        {
+            Entry.Repair => repair,
+            Entry.Vault => vault,
+            _ => true,
+        })];
 
     public static void Run(IShellUi ui, TempleVenue v)
     {
@@ -267,7 +276,7 @@ public static class ShellTemple
         Entry? lit = null;
         while (true)
         {
-            var e = ShellVenue.Pick(ui, Offered(v.Repair is not null), o => Words[(int)o], lit, v.MemberKey);
+            var e = ShellVenue.Pick(ui, Offered(v.Repair is not null, v.Vault is not null), o => Words[(int)o], lit, v.MemberKey);
             if (e is null)
                 continue;
             lit = e;
@@ -276,6 +285,7 @@ public static class ShellTemple
                 case Entry.Heal: Heal(ui, v); v.Redraw?.Invoke(); break;
                 case Entry.View: v.View?.Invoke(); v.Redraw?.Invoke(); break;
                 case Entry.Repair: v.Repair?.Invoke(); break;
+                case Entry.Vault: v.Vault?.Invoke(); v.Redraw?.Invoke(); break;
                 default:
                     v.Leave?.Invoke();
                     return;

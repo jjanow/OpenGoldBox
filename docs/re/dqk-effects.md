@@ -354,3 +354,14 @@ treasures of scripts 1 and 42 give it; no monster carries or wears it, no spell 
 - **41** (0x4E5FE): "Avoids it" takes one off the hits made (DS:BCDF), as in Pools (DS:A7DF).
 - **143**: spares from category 0 (poison) saves, and from the stinking cloud on the ground.
 - Acid ground (terrain 0x46): the check 0x07F9B deals 1d6 (0x08399, BEBD = 0x100) at each step (0x23499) and at the end of the round (0x2336C).
+
+## The round loop's order and effect 133 (s252)
+
+- **Leadership** (0x29B32 / 0x29AB0) is the first call of 0x2299D, before the start 0x2DAC7: ours the same (`Leadership_29B32`,
+  `Leadership_precedes_the_opening_trigger...`). An order byte outside 1 to 3 reads what is left on the stack; ours takes 0.
+- **Death blasts:** the order is the ledger's row 0x5A2EC, put right in s252. Not reproduced: a waiting one already off the map would burst at
+  its last square in the program and does nothing in ours; no way to get there is known `[?]`.
+- **Clean-up** (0x22401), after the ageing 0x2252F: for each creature 0xB0, 0xD0, the fled test (effect 0x0B), then the dropped effects. `EndPod`
+  has the same order (read, s252; `Ageing_comes_before_each_ones_clean_up`).
+- **Effect 133** (0x4FFE2) on a carrier already off the map: the routine has no test for it. The removal 0x2B075 clears only the slot's size, so the
+  burst is at the last square; ours does the same (`Effect_133_still_bursts_at_the_last_square_after_removal`).

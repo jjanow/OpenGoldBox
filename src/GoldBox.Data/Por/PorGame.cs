@@ -397,7 +397,7 @@ public sealed partial class PorGame
         var party = Module.Por.PorEngineSave.Party(save);
         // Converted saves keep the original bytes for export. Apply the original Load's party updates on entering play.
         if (party is not null && (originalFile || save.Source is not null))
-            PorParty.RefreshOnLoad(party, Content.Program()?.LevelTables());
+            PorParty.RefreshOnLoad(party, Content.Program()?.Play.LevelTables());
         party?.Members.ForEach(AfterCombat.EndHold); // saved after a fight that left a member held (original-bugs.md)
         return party;
     }

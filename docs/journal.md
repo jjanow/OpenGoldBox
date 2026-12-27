@@ -122,7 +122,7 @@ How an entry is found (`src/GoldBox.Client/Paper/`):
 
 ## Quests (Pool of Radiance)
 
-POR-Q3, s236. Ours. The View key (V), the pad's View button (Start) or a click on the journal's bottom line opens QUESTS (`QuestScreen`, behind
+POR-Q3, s236. Ours. The View key (V), the pad's View button (Start) or a click on the left half of the journal's bottom line opens QUESTS (`QuestScreen`, behind
 `JournalWithQuests`, so `JournalScreen` itself is unchanged): the commissions, open ones first, then DONE (not yet reported), then PAID, then the
 blocks. Up / down, the wheel or pointing choose a row; the lines below say what is next. Cancel, View, F2 or a right click go back.
 
@@ -138,7 +138,27 @@ A module imported with the Amiga disks keeps the DOS game's scripts (only art is
 - **Counts:** the Slums $4ABB of 25, Kuto's Well $4A22 of 10, Podol Plaza $4A34 of 9 (64 while the auction is on: none shown), the Textile House
   $4AE4 of 9 and its chief $4A75, Kovel Mansion $4A45 of 21 thieves. The Wealthy Area has no count, only cleared ($4AA8).
 
+## Bestiary (Pool of Radiance)
+
+POR-Q2, s252. Ours, an addition. The automap's key or button (M, left stick pressed; the journal reads neither otherwise) or a click on the right half
+of the journal's bottom line opens BESTIARY (`BestiaryScreen`, behind `JournalWithQuests`): the monsters this party has fought, by name. Up / down, the
+wheel or pointing choose, left / right page. Cancel, Automap, F2, F1 or a right click go back.
+
+- **Who is listed:** every kind LOADMON loaded for a fight, from the moment it starts (`BestiaryLog`; `EncounterState.LoadedFrom` keeps the
+  number, disk and picture of each icon slot). Not the mirror image of a duel. A number is the same monster on every disk, so it is listed once;
+  two numbers may share a name (the ORC LEADERs).
+- **Figures:** read from the player's own MONnCHA and MONnITM records each time the page opens; none are in the project. Armour class, THAC0,
+  move and damage count the gear the record has ready (`StatRecalc`, as at a fight's start). Hit points are the record's, before a
+  DIFFICULTY setting changes them. Experience is the record's share, without what its magic items add. The picture is the fight icon in the chosen art.
+- **Not shown:** special attacks and defences (the MONnSPC effects).
+- **Kept** in the save's `qol.bestiary` section, `{"met": [{"id": 4, "disk": 2, "picture": 4}, ...]}`, in the order met; not written while empty.
+  An older save has none and starts empty: fights before it are not known.
+
 ## Checked
+
+- Bestiary (s252), Client on Xvfb: a fight with orcs, an ettin, kobold leaders and a troll (`fight_save.py`), then the page by keyboard, mouse and
+  virtual pad, in DOS and Amiga art; empty before the fight and from a save without the section, filled again after a save and restart. All 116 monsters'
+  lines fit (`BestiaryScreenTests`).
 
 - Quests (s236), Client on Xvfb: the clerk's visit (`--area 8 --at 4,5,E`, Up) told of the first three; the page by keyboard, virtual pad and mouse.
 

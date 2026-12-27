@@ -50,8 +50,11 @@ public sealed record ExportTarget(string Format, string Label, IReadOnlyList<Exp
         }
         if (n.Items.Count > 0)
             files.Add(($"{stem}.{ItemExtension}", [.. n.Items.SelectMany(x => x)]));
-        if (n.Effects.Count > 0)
-            files.Add(($"{stem}.{EffectExtension}", [.. n.Effects.SelectMany(x => x)]));
+        byte[] effects = [.. n.Effects.SelectMany(x => x)];
+        if (Format == PorCharacterCodec.FormatId)
+            effects = GoldBox.Core.Game.PorKnights.ForDos(effects);
+        if (effects.Length > 0)
+            files.Add(($"{stem}.{EffectExtension}", effects));
         return files;
     }
 

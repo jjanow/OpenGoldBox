@@ -1519,6 +1519,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public void Fight(EncounterState state, GoldBox.Core.Game.Fight fight)
     {
         FightStarting?.Invoke(); // QoL AUTOSAVE (off by default): the save taken at the last command prompt
+        Bestiary.Fought(state);
         OtherLayout();
         PartyMenuUnder = false; // the combat screen replaces a party menu page
         _freedPicture = ViewPicture; // 0xE40D: the fight start frees the frame table
@@ -1751,7 +1752,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public void Shop(EncounterState state) => InVenue(state, VenueScreens.Shop);
 
     // SotSB's temple tpov_006c:0c89 is the same menu; its heal list is SotSB's own (free; SotsbTemple, sotsb-town.md section 5).
-    public void Temple(EncounterState state) => InVenue(state, VenueScreens.Temple);
+    public void Temple(EncounterState state) => InVenue(state, t => VenueScreens.Temple(t, PorVaultOf(t)));
 
     /// <summary>Shop and temple: DS:49F3 = 1 while the menu runs.</summary>
     private void InVenue(EncounterState state, Action<TradeContext> screen)
