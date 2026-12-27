@@ -688,6 +688,13 @@ public sealed class CombatScreen
             if (input.NewInput is (InputDevice.Keyboard, "OemPeriod"))
                 _selected = (_selected + 1) % n;
         }
+        // The shell's MANUAL binding also works between Quick turns, while another member has the menu.
+        // Send the same extended 0x20 as clicking MANUAL, before PoD's word reader discards plain space.
+        if (Pod && IsMainMenu(c) && input.Pressed(GameAction.FightManual))
+        {
+            answer = CombatChooser.AnswerPartyManual;
+            return true;
+        }
         // The two-row line (PoD's tpov_0108:1009): Up / Down (the arrows, the pad's D-pad; with the keypad flag also '2' /
         // '8', which then answer as cursor keys and are read again) move the lit word to the other row.
         if (c.SecondRow is int second && (input.Pressed(GameAction.MenuUp) || input.Pressed(GameAction.MenuDown)
@@ -701,13 +708,6 @@ public sealed class CombatScreen
             if (sotsbAnswer == PodNothing)
                 return false;
             answer = sotsbAnswer;
-            return true;
-        }
-        // PoD's turn menu: the pad's right-stick press (FightManual, whose keyboard key is space: plain space is no key of
-        // PoD's menu, so only the pad's press counts) is the extended 0x20, every party member back under the player.
-        if (Pod && IsMainMenu(c) && input.NewInput is (InputDevice.Gamepad, _) && input.Pressed(GameAction.FightManual))
-        {
-            answer = CombatChooser.AnswerPartyManual;
             return true;
         }
         // Curse's Aim menu (tpov_008d:3b25): a cursor key (the arrows, the keypad, the top row's digits) goes to the

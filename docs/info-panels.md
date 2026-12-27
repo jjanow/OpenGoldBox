@@ -88,6 +88,12 @@ AC against a given attacker and its resistances to a given element come from eff
 (handler 28 rolls on every call) and write records; the stat recalculation START 0x1758 rewrites derived bytes; the
 combat map's target routines rewrite the target list. The page shows the raw bytes and the effect list instead.
 
+### Dark Queen combat map
+
+A yellow star marks a stunned or helpless creature, a red shield shows Fire Shield, and a cyan ring shows a Globe
+of Invulnerability or its minor version. The marks fit together on one icon. A large creature shows them once,
+on its first visible square. Each mark goes when the last effect it represents ends. Use COMBAT INFO for the names.
+
 ### Effect labels (ours)
 
 The program has no table of effect names: it prints a spell's message when an effect lands and nothing after. The

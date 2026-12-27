@@ -99,6 +99,25 @@ public sealed partial class CombatArt
                 VgaDraw.PictureIn(f, PodMapX, PodMapY, x1 - PodMapX, y1 - PodMapY, px, py, still.Width, still.Height, pixels, SeeThrough);
             }
         }
+        // Keep the marks above all the figures but below the hit and spell pictures. A large monster can have its
+        // origin outside the window. Give it one set of marks on the first square the player can see.
+        if (fight.Dqk)
+        {
+            foreach (var c in fight.List)
+            {
+                if (c.Effects.Count == 0 || !map.OnMap(c))
+                    continue;
+                var (x, y) = map.Position(c);
+                int size = map.IconSize(c);
+                for (int k = 0; k < map.IconCells; k++)
+                {
+                    if (!map.IconCell(size, k, out int dx, out int dy) || !view.InView(x + dx, y + dy))
+                        continue;
+                    DrawDqkEffects(f, c, PodMapX + (x + dx - view.ViewX) * PodSquare, PodMapY + (y + dy - view.ViewY) * PodSquare);
+                    break;
+                }
+            }
+        }
         // A creature leaving play (the shell's downed picture on every game; PoD tpov_0135:0f14 shows its frames DS:9E74 /
         // DS:9E78, icon slot 0x16's two poses: COMSPR 0x16 − 0x0D = 9 and its block + 0x80) over each cell of its icon
         // in view, see-through 8. Before step 18b merge step 10 a PoD fight drew none (a stoned or turned creature
@@ -129,6 +148,28 @@ public sealed partial class CombatArt
             VgaDraw.PictureIn(f, PodMapX, PodMapY, x1 - PodMapX, y1 - PodMapY, PodMapX + fy.Cx * (PodSquare / 3), PodMapY + fy.Cy * (PodSquare / 3),
                 fs.Width, fs.Height, pixels, SeeThrough);
         }
+    }
+
+    // Read the live effects each frame, so expiry and Dispel need no separate UI updates. The two stuns are
+    // the spell (106) and the bite (130). Fire Shield adds a hot (50) or cold (54) ward and retaliation (112).
+    internal static void DrawDqkEffects(IndexedFrame f, EclCharacter c, int x, int y)
+    {
+        void Mark(byte colour, ReadOnlySpan<byte> rows)
+        {
+            f.FillRect(x + 1, y + 1, 7, 7, 0);
+            for (int r = 0; r < rows.Length; r++)
+                for (int col = 0; col < 5; col++)
+                    if ((rows[r] & (16 >> col)) != 0)
+                        f[x + 2 + col, y + 2 + r] = colour;
+            x += 7;
+        }
+
+        if (c.HasEffect(106) || c.HasEffect(130) || PodCombatRows.IsHelpless(c))
+            Mark(14, [0b00100, 0b10101, 0b01110, 0b10101, 0b00100]); // star
+        if (c.HasEffect(112) || c.HasEffect(50) || c.HasEffect(54))
+            Mark(12, [0b11111, 0b10001, 0b10001, 0b01010, 0b00100]); // Fire Shield
+        if (c.HasEffect(57) || c.HasEffect(63))
+            Mark(11, [0b01110, 0b10001, 0b10001, 0b10001, 0b01110]); // Globe
     }
 
     /// <summary>

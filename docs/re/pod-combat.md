@@ -292,7 +292,9 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
     skeletal animal 4, wight and giant skeleton 5, giant zombie 6, wraith 7, spectre and Brimwulf 9, vampire 10,
     the three vampire classes 11, lich 12, death tyrant 13; the other 107 records 0).
   - The Client (s185): Alt-D, the digit '5' (DS:5364 with the keypad flag, `FightMenu.PodMenuRead`), the pad's
-    right-stick press and MANUAL (mouse) give the extended 0x20; plain space is read again (nothing). The words are
+    right-stick press and MANUAL (mouse) give the extended 0x20. Since s248 the shell also sends this command on
+    the MANUAL binding (default Space) at the turn menu in Pools and Dark Queen. The program ignores plain Space here.
+    During an AI turn the key check also tests status (1 stays on Quick). The words are
     DS:2F8C's (`PodCombat.Menu` in the text catalogue) in the menu routine's two rows (`tpov_0108:025a`): the offered
     words up to Quick (the '@') on row 23, the rest on row 24, whole, from column 0, the lit word ink 0 on 15, capitals
     15, the rest 10; Up / Down ('2' / '8') take the lit word to the other row (`tpov_0108:0d75`). The pad / mouse Alt
