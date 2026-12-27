@@ -714,6 +714,115 @@ public class PartyMenuScreenTests
         Assert.IsNotType<PickRequest>(next.Runner.Pending);
     }
 
+    /// <summary>A rig whose roster has an old HERO, a new HERO made up to the last question answered with <paramref name="yes"/>.</summary>
+    private static (Rig Rig, string File, byte[] Old) SecondHero(Action<Rig> yes)
+    {
+        var r = Start(31);
+        var old = new EclCharacter { Name = "HERO" };
+        old[CreatureField.Class] = 3;
+        new PorRoster(r.Roster.FullName).Save(old);
+        string file = Path.Combine(r.Roster.FullName, "HERO.json");
+        CreateToIcon(r);
+        r.Key(Keys.E);
+        r.Key(Keys.Y);
+        Assert.StartsWith("SAVE HERO", Assert.IsType<SheetRequest>(r.Runner.Pending).Prompt);
+        var before = File.ReadAllBytes(file);
+        yes(r);
+        Assert.Equal("OVERWRITE HERO? ", Assert.IsType<ChoiceRequest>(r.Runner.Pending).MenuPrompt);
+        Assert.Equal(1, r.Flow.Highlight.Index);     // opens on NO
+        Assert.Equal(before, File.ReadAllBytes(file));
+        return (r, file, before);
+    }
+
+    private static void ClickCell(Rig r, int col, int row)
+    {
+        r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
+        if (r.Screen.MapClick(new ScreenClick(col * 8 + 3, row * 8 + 3, false)) is { } a)
+            r.Input.Inject(a);
+        r.Screen.Update(r.Input);
+    }
+
+    /// <summary>Create with a name the roster has, keyboard: Yes replaces the old character.</summary>
+    [PorFact]
+    public void Creation_asks_before_it_overwrites_and_yes_replaces()
+    {
+        var (r, file, before) = SecondHero(r => r.Key(Keys.Y));
+        using var _ = r;
+        r.Key(Keys.Y);
+        Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
+        Assert.NotEqual(before, File.ReadAllBytes(file));
+        Assert.Equal(["HERO"], new PorRoster(r.Roster.FullName).Entries(null));
+    }
+
+    /// <summary>No, keyboard: the old file stays as it was; a name also taken is asked about too, an empty one is asked
+    /// again, and the new character is written under the free one.</summary>
+    [PorFact]
+    public void Creation_no_to_overwrite_keeps_both_characters()
+    {
+        var (r, file, before) = SecondHero(r => r.Key(Keys.Y));
+        using var _ = r;
+        r.Key(Keys.N);
+        Assert.Equal("CHARACTER NAME: ", Assert.IsType<TextRequest>(r.Runner.Pending).Prompt);
+        foreach (var k in new[] { Keys.H, Keys.E, Keys.R, Keys.O, Keys.Enter })
+            r.Key(k);
+        Assert.Equal("OVERWRITE HERO? ", Assert.IsType<ChoiceRequest>(r.Runner.Pending).MenuPrompt);
+        r.Key(Keys.Escape);                          // as No
+        Assert.IsType<TextRequest>(r.Runner.Pending);
+        r.Key(Keys.Escape);                          // nothing typed: asked again, the new character is not lost
+        Assert.IsType<TextRequest>(r.Runner.Pending);
+        foreach (var k in new[] { Keys.Z, Keys.O, Keys.E, Keys.Enter })
+            r.Key(k);
+        Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
+        Assert.Equal(before, File.ReadAllBytes(file));
+        var roster = new PorRoster(r.Roster.FullName);
+        Assert.Equal(["HERO", "ZOE"], roster.Entries(null));
+        Assert.Equal("ZOE", roster.Load("ZOE")!.Name);
+    }
+
+    [PorFact]
+    public void The_pad_answers_the_overwrite_question()
+    {
+        var (r, file, before) = SecondHero(r => r.Act(GameAction.Confirm));
+        using var _ = r;
+        r.Act(GameAction.Confirm);                   // NO, lit
+        Assert.IsType<TextRequest>(r.Runner.Pending);
+        r.Act(GameAction.Confirm);                   // A from the grid
+        for (int k = 0; k < 40; k++)
+            r.Act(GameAction.MenuRight);             // to OK
+        r.Act(GameAction.Confirm);
+        Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
+        Assert.Equal(before, File.ReadAllBytes(file));
+        Assert.Equal(["HERO", "A"], new PorRoster(r.Roster.FullName).Entries(null));
+
+        var (s, other, was) = SecondHero(s => s.Act(GameAction.Confirm));
+        using var __ = s;
+        s.Act(GameAction.MenuLeft);
+        s.Act(GameAction.Confirm);                   // YES
+        Assert.IsType<PartyMenuRequest>(s.Runner.Pending);
+        Assert.NotEqual(was, File.ReadAllBytes(other));
+    }
+
+    [PorFact]
+    public void The_mouse_answers_the_overwrite_question()
+    {
+        int after = "OVERWRITE HERO? ".Length;
+        var (r, file, before) = SecondHero(r => ClickCell(r, "SAVE HERO? ".Length, 24));
+        using var _ = r;
+        ClickCell(r, after + 4, 24);                 // NO, after YES
+        Assert.IsType<TextRequest>(r.Runner.Pending);
+        ClickCell(r, 2, 14);                         // A on the grid
+        ClickCell(r, 8, 17);                         // OK
+        Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
+        Assert.Equal(before, File.ReadAllBytes(file));
+        Assert.Equal(["HERO", "A"], new PorRoster(r.Roster.FullName).Entries(null));
+
+        var (s, other, was) = SecondHero(s => ClickCell(s, "SAVE HERO? ".Length, 24));
+        using var __ = s;
+        ClickCell(s, after, 24);                     // YES
+        Assert.IsType<PartyMenuRequest>(s.Runner.Pending);
+        Assert.NotEqual(was, File.ReadAllBytes(other));
+    }
+
     private static void AddHero(Rig r, int classChoice = 0)
     {
         var cc = new CharacterCreation(r.Tables, new TurboPascalRandom(5).Next);

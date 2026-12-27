@@ -151,6 +151,33 @@ public class PartyMenuTests
         }
     }
 
+    /// <summary>Whom a new character's file would replace: by the file, not the spelling; a DOS file counts too.</summary>
+    [Fact]
+    public void Roster_says_whom_a_new_character_would_replace()
+    {
+        var dir = Directory.CreateTempSubdirectory("goldbox-roster-");
+        try
+        {
+            var roster = new PorRoster(dir.FullName);
+            Assert.Null(roster.Replaced("ALF"));
+            roster.Save(Pc("BO.B"));
+            Assert.Equal("BO.B", roster.Replaced("BO.B"));
+            Assert.Equal("BO.B", roster.Replaced("BO B")); // one file, BO_B.json
+            Assert.Null(roster.Replaced("BOB"));
+            File.WriteAllBytes(Path.Combine(dir.FullName, "ALEXANDE.CHA"), Pc("ALEXANDER").Record);
+            Assert.Equal("ALEXANDER", roster.Replaced("ALEXANDER"));
+            Assert.Null(roster.Replaced("ALEXANDRA")); // shares the DOS file's name only: its own file here
+            File.WriteAllText(Path.Combine(dir.FullName, "CY.json"), "{");
+            Assert.Equal("CY", roster.Replaced("CY")); // unreadable, still a file that would go
+            File.AppendAllText(Path.Combine(dir.FullName, PorRoster.ListFile), "GONE\n");
+            Assert.Null(roster.Replaced("GONE")); // a line without a file
+        }
+        finally
+        {
+            dir.Delete(true);
+        }
+    }
+
     /// <summary>A name an earlier version took off the list is there again, once, and stays after the next write.</summary>
     [Fact]
     public void Roster_finds_the_characters_its_list_has_lost()

@@ -132,6 +132,15 @@ public sealed class PorRoster(string folder)
         Find(Stem(name) + ".json") is not null && Stem(name) != Stem(besides)
         || Find(DosStem(name) + ".cha") is not null && DosStem(name) != DosStem(besides);
 
+    /// <summary>The name of the character that a <see cref="Save"/> under <paramref name="name"/> would replace (their
+    /// names can differ: "BO.B" and "BO B" have one file), or null when the roster has none.</summary>
+    public string? Replaced(string name)
+    {
+        var stem = Stem(name);
+        bool json = Find(stem + ".json") is not null;
+        return Names().Find(n => Stem(n) == stem && (json || Find(DosStem(n) + ".cha") is not null)) ?? (json ? name : null);
+    }
+
     private static IEnumerable<byte[]> Records(string? path, int size)
     {
         if (path is null)

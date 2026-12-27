@@ -375,6 +375,10 @@ written (with the save loop switched off, 86 of the oracle's 190 hall cases fail
 
 Cancelling any list leaves Create at once (0x1B84D), without a character.
 
+**A name already in the roster** (s254): SaveChar writes over the old character's files without a question (from reading). The engine asks
+"OVERWRITE NAME?" after SAVE, opened on NO, as Curse's and Silver Blades' roster writers do; NO asks for another name, which becomes the
+new character's, until one is free or its overwriting is accepted (`PartyMenuFlow.PorWriteNew`, `PorRoster.Replaced`).
+
 **D** (the whole creation against the Client, `--art dos`, one game copy per side, both started with the debug word on
 the party menu): a human female fighter, then a dwarf male fighter / thief. The roll page draws dice, so DOSBox-X's
 RandSeed DS:4428 was set to 1 in a state taken at the party menu (F12+S, `fight_frames.py seed`, F12+L) and the Client

@@ -341,8 +341,27 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             },
             Portrait = Portrait,
             IconDone = _ => PlaySong?.Invoke(3),
-            Save = () => roster.Save(cc.Character),
+            Save = () => PorWriteNew(cc.Character),
         });
+    }
+
+    /// <summary>
+    /// Create's roster write. The program's SaveChar (0x1E684) writes over a character of the same name without a word;
+    /// ours asks first, as the later games' roster writers do (<see cref="CotabWriteRoster"/>, <see cref="WriteWho"/>):
+    /// on No a new name until one is free or accepted. PoR's roster goes by the whole name, so what is typed is the
+    /// character's name (docs/re/original-bugs.md "Create over a character of the same name").
+    /// </summary>
+    private void PorWriteNew(EclCharacter c)
+    {
+        while (roster.Replaced(c.Name) is { } old && !YesNo(texts.Overwrite(old)))
+        {
+            string name;
+            do
+                name = Ui.InputText(ShellModify.NamePrompt, EclCharacter.MaxNameLength);
+            while (name.Trim().Length == 0);
+            c.Name = name.ToUpperInvariant();
+        }
+        roster.Save(c);
     }
 
     /// <summary>The portrait pick (0x1CD66): Head and Body step through 1..14 and 1..12; Keep is the only way out.</summary>
@@ -856,6 +875,8 @@ public sealed class PartyMenuTexts(PorProgramData? program, ClientResources reso
         (program?.Text("CombatMsg.View" + e) ?? e.ToString()).Trim().ToUpperInvariant();
 
     public string DropForever(string name) => (T("Drop") ?? "DROP ") + name + (T("Forever") ?? "? ");
+    /// <summary>Ours: the program does not ask.</summary>
+    public string Overwrite(string name) => "OVERWRITE " + name.ToUpperInvariant() + "? ";
     public string DumpOutBack(string name) => (T("YouDump") ?? "") + name + (T("OutBack") ?? " IS GONE.");
     public string BidsFarewell(string name) => name + (T("BidsFarewell") ?? " IS GONE.");
     public string SighOfRelief(string name) => name + (T("SighOfRelief") ?? " STAYS.");
