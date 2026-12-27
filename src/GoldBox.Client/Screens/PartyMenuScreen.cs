@@ -32,7 +32,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     private TimeSpan _delayEnd, _choiceEnd;
     /// <summary>Train's Learn list (a full-screen list page).</summary>
     private readonly ListPage _list = new() { Shared = flow.Highlight }; // the list routine's global top (MenuHighlight.ListTop)
-    private int _selected, _word;
+    private int _selected, _word, _pickRow;
     private string _typed = "";
     /// <summary>The money input 0x24F1D's line and screen cells (<see cref="TextRequest.Maximum"/> set), else null.</summary>
     private GoldBox.Core.Game.MoneyInput? _money;
@@ -180,6 +180,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         var r = runner.Pending;
         if (ReferenceEquals(r, _shown))
             return;
+        if (_shown is PickRequest && ReferenceEquals(_shown, _background))
+            _pickRow = _selected; // what is asked or said over the page leaves its bar where it was
         _shown = r;
         _selected = 0;
         _word = 0;
@@ -826,7 +828,10 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                     Array.Copy(f.Pixels, _menuPage, _menuPage.Length);
                 break;
             case PickRequest p:
-                DrawPick(f, p, input);
+                if (p.List is { } under)
+                    _list.Draw(f, font, under, input); // Add's list under a message: its page and bar as they stand
+                else
+                    DrawPick(f, p, pending == p ? _selected : _pickRow);
                 break;
             case SheetRequest s:
                 DrawSheet(f, s.Character, s.Page ?? flow.Sheet(s.Character, Items));
@@ -990,7 +995,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             Chrome.Text(f, font, 1, ItemsTop(m) + Math.Clamp(_selected, 0, m.Items.Count - 1), ">", Chrome.Yellow);
     }
 
-    private void DrawPick(IndexedFrame f, PickRequest p, ActionInput input)
+    private void DrawPick(IndexedFrame f, PickRequest p, int selected)
     {
         Chrome.Box(f, 0, 0, 39, 23);
         // Under the Amiga the rows keep the program's case (FS-UAE s43: the race, gender, class and alignment lists) and the lit row
@@ -1000,7 +1005,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         for (int i = 0; i < p.Rows.Count && p.FirstRow + i < 23; i++)
         {
             string row = Fit(p.Rows[i].ToUpperInvariant(), 38 - p.Column);
-            if (i == _selected)
+            if (i == selected)
                 Chrome.Lit(f, font, p.Column, p.FirstRow + i, row, Chrome.White, listRow: true);
             else
                 Chrome.Text(f, font, p.Column, p.FirstRow + i, row, Chrome.Green);

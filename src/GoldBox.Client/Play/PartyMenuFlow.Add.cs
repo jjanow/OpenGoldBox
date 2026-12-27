@@ -65,7 +65,8 @@ public sealed partial class PartyMenuFlow
 
     /// <summary>
     /// PoR's Add (0x1C9EC): the roster's names not in the party; a pick joins when the party rules allow
-    /// (<see cref="PartyMenu.TryAdd"/>). The roster's list file then drops the members' lines, as the program's does.
+    /// (<see cref="PartyMenu.TryAdd"/>). The program's list file then loses the members' lines; ours keeps them (the roster
+    /// keeps every character), so a party left without a save costs nobody.
     /// </summary>
     public void Add() => RunAdd(
         [
@@ -83,8 +84,6 @@ public sealed partial class PartyMenuFlow
                     _ => "THE PALADIN WON'T TRAVEL WITH EVIL",
                 }, false);
             var (joined, pcs) = PartyMenu.TryAdd(Party, c, LevelStatsOf);
-            if (joined)
-                roster.WriteEntries(roster.Entries(Party));
             return new AddOutcome(joined, null, PartyMenu.AddFull(Party, pcs));
         },
         AddNote); // the paladin and ranger refusals are the shell's own, not the program's

@@ -341,7 +341,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             },
             Portrait = Portrait,
             IconDone = _ => PlaySong?.Invoke(3),
-            Save = () => roster.Save(cc.Character, Party),
+            Save = () => roster.Save(cc.Character),
         });
     }
 
@@ -690,11 +690,11 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     {
         if (Party.Current is not { } cur)
             return;
-        roster.Save(cur, Party);
+        roster.Save(cur);
         PartyMenu.RemoveCurrent(Party, Globals);
     }
 
-    /// <summary>Drop (0x1B8B6): asked twice, then the character leaves for good (its file stays, off the list).</summary>
+    /// <summary>Drop (0x1B8B6): asked twice, then the character leaves for good (its roster file stays).</summary>
     public void Drop()
     {
         if (Party.Current is not { } c)

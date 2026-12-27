@@ -17,13 +17,16 @@ public sealed partial class TextFont
     /// </summary>
     public byte[]? AmigaOwnGlyphs { get; set; }
 
+    /// <summary>What the German Dark Queen's font shows for <paramref name="c"/> (its texts write the umlauts with these codes).</summary>
+    private static char GermanCharacter(char c) => c switch { '#' => 'Ä', '*' => 'Ö', '+' => 'Ü', '$' => '+', _ => c };
+
     /// <summary>A row of the game font's glyph <paramref name="g"/> for <paramref name="ch"/>, from the readable font where
     /// it stands for a character that font has, else from <see cref="AmigaOwnGlyphs"/> (never for a raw glyph).</summary>
     private byte OwnRow(char ch, int g, int r)
     {
         if (RawGlyphNumber(ch) is null && ReadableFont.CharacterOfGlyph(g) is { } c)
         {
-            if (Readable?.Row(c, r) is { } row)
+            if (Readable?.Row(IsGerman ? GermanCharacter(c) : c, r) is { } row)
                 return row;
             if (AmigaOwnGlyphs is { Length: >= 768 } own && c is >= ' ' and <= (char)0x7F)
                 return own[(c - 0x20) * 8 + r];
@@ -37,7 +40,8 @@ public sealed partial class TextFont
 /// taken from the games or another font), under the repository's own licence. A sans-serif face with two-pixel
 /// verticals in columns 1–6, column 7 always empty (so the Amiga's second pass one pixel right stays in its cell),
 /// capitals and digits on rows 0–6, the comma's tail on row 7. It has the space, A–Z, 0–9 and
-/// <c>! " # $ &amp; ' ( ) * + , - . / : ; &lt; = &gt; ?</c>; every other character (the game font's box and block glyphs on
+/// <c>! " # $ &amp; ' ( ) * + , - . / : ; &lt; = &gt; ?</c>, and Ä Ö Ü for the
+/// German Dark Queen's texts; every other character (the game font's box and block glyphs on
 /// '@', '[' … '_', '%', and the rest) keeps the game's glyph.
 /// </summary>
 public sealed class ReadableFont
@@ -45,7 +49,7 @@ public sealed class ReadableFont
     /// <summary>The one instance (the glyphs never change).</summary>
     public static readonly ReadableFont Instance = new();
 
-    private readonly byte[]?[] _rows = new byte[]?[128];
+    private readonly byte[]?[] _rows = new byte[]?[256];
 
     private ReadableFont()
     {
@@ -59,10 +63,10 @@ public sealed class ReadableFont
     }
 
     /// <summary>Whether the font has <paramref name="c"/>.</summary>
-    public bool Has(char c) => c < 128 && _rows[c] is not null;
+    public bool Has(char c) => c < 256 && _rows[c] is not null;
 
     /// <summary>Row <paramref name="r"/> (bit 7 = left pixel) of <paramref name="c"/>, or null when the font has none.</summary>
-    public byte? Row(char c, int r) => c < 128 && _rows[c] is { } rows ? rows[r] : null;
+    public byte? Row(char c, int r) => c < 256 && _rows[c] is { } rows ? rows[r] : null;
 
     /// <summary>
     /// The character the game font's glyph <paramref name="g"/> stands for (glyphs 1–31 are 0x41–0x5F, 32–63 are
@@ -136,5 +140,8 @@ public sealed class ReadableFont
         ('X', ".##..##. .##..##. ..####.. ...##... ..####.. .##..##. .##..##. ........"),
         ('Y', ".##..##. .##..##. .##..##. ..####.. ...##... ...##... ...##... ........"),
         ('Z', ".######. .....##. ....##.. ...##... ..##.... .##..... .######. ........"),
+        ('Ä', ".##..##. ........ ..####.. .##..##. .######. .##..##. .##..##. ........"),
+        ('Ö', ".##..##. ........ ..####.. .##..##. .##..##. .##..##. ..####.. ........"),
+        ('Ü', ".##..##. ........ .##..##. .##..##. .##..##. .##..##. ..####.. ........"),
     ];
 }

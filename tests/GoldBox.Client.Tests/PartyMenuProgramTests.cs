@@ -246,7 +246,7 @@ public class PartyMenuProgramTests
                 memory.Write(TrainingHall.HallMaskCell, (ushort)k.GetProperty("mask").GetInt32());
                 flow.GameMemory = memory;
                 // Add's list needs an entry (an empty roster leaves Add before any request)
-                new PorRoster(roster.FullName).Save(new EclCharacter { Name = "ROSTERONE" }, null);
+                new PorRoster(roster.FullName).Save(new EclCharacter { Name = "ROSTERONE" });
                 try
                 {
                     flow.Run();
@@ -619,7 +619,7 @@ public class PartyMenuProgramTests
             {
                 var store = new PorRoster(roster.FullName);
                 foreach (var h in k.GetProperty("roster").EnumerateArray())
-                    store.Save(Member(h), null);
+                    store.Save(Member(h));
                 var flow = new PartyMenuFlow(Ask, kit.Texts, kit.Tables, kit.Items, store, 1) { Party = party };
                 try
                 {

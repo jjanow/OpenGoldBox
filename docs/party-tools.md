@@ -152,6 +152,10 @@ used; what it lacks is Curse's. `PorProgramData.Play` is the program's tables wi
 | Halls | the fighters' and the clerics' | PoR's own class bits (0x0A) |
 | Company | no paladin with an evil member, three rangers at most | Curse's join test |
 
+Seen in the Client (s253): a level 6 paladin and a level 5 ranger in the graveyard's skeleton and zombie fight. Turn (as a cleric of level 4) turns both kinds and they
+flee; a won fight's 35 points a head become 38 for both (prime scores above 15); CURE takes the disease off, asks before curing the healthy (No costs nothing) and is gone after
+two; LAY heals 12, is gone after one. The result lines ("IS CURED", "FEELS BETTER") stand for the game speed's pause, so catch them with `frames`, not `shot`.
+
 Left out: Curse's cleric/ranger. The highest level is 8, PoR's fighter's. Curse's import gives them its own lasting effects and cures (`CotabPorImport.KnightEffects`);
 the DOS Curse's own import does not, so a paladin taken there has no cures and no Protection from Evil. An export to the DOS game leaves the marks of LAY and CURE out
 (`PorKnights.ForDos`). Tests that compare the original program switch all of this off (`PorKnights.AsProgram`).

@@ -208,7 +208,7 @@ public class EffectHandlersHoldsTests(Xunit.Abstractions.ITestOutputHelper outpu
             Assert.Null(EffectHandlers.FindEffect(g.Memory.Party.Members[0], AfterCombat.HeldEffect));
 
             var roster = new PorRoster(tmp.FullName);
-            roster.Save(c, null);
+            roster.Save(c);
             Assert.Equal(effects, roster.Load(c.Name)!.Effects.Count);
         }
         finally

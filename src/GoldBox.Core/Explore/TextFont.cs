@@ -57,8 +57,10 @@ public sealed partial class TextFont
     /// <summary>The German plus sign, the rows a 200-line screen shows (no other font has it at '$').</summary>
     private static readonly byte[] GermanPlus = [0x0C, 0x0C, 0x3F, 0x3F, 0x0C, 0x0C, 0x00, 0x00];
 
-    private char PlusChar => Readable is null && GlyphCount > PlusSignGlyph
-        && _glyphs.AsSpan(PlusSignGlyph * 8, 8).SequenceEqual(GermanPlus) ? RawGlyph(PlusSignGlyph) : '+';
+    /// <summary>The German Dark Queen's GAME.FON: Ä, Ö and Ü at '#', '*' and '+', the plus at '$'.</summary>
+    private bool IsGerman => GlyphCount > PlusSignGlyph && _glyphs.AsSpan(PlusSignGlyph * 8, 8).SequenceEqual(GermanPlus);
+
+    private char PlusChar => IsGerman ? '$' : '+';
 
     /// <summary>Glyph index of a character, or −1 when the font has none.</summary>
     /// <remarks>Every byte 0x00–0xFF maps as the glyph routine maps it: UpCase (a–z only), then mod 64 (s64, run under

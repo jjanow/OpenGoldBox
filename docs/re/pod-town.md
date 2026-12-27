@@ -268,7 +268,7 @@ the class. `:1362` is an empty routine.
 
 ## 16. Use (`tpov_00aa:1e0a`, `PodUse`)
 
-The Items page's Use (`:1067`, entry 1: the item must be readied, else a box; then only a scroll (`tpov_00bb:6c36`)
+The Items page's Use (`:1067`, entry 1: the item must be readied, else "Must be readied" on row 24 for the game-speed delay, `tpov_00ec:1aac`; then only a scroll (`tpov_00bb:6c36`)
 or an item with power +0x3D and kind +0x3E below 0x80 goes on) runs `:1e0a`(item, var done) on DS:9CEE. DS:AE61 := 0.
 A scroll: DS:AB3A := the item, the spell from the list `:30f3`(2, 1) (SotSB chose kind 7 for a bundle; PoD always 2:
 the rows `tpov_00bb:09de`(2) = `:0858`(0, 0) on DS:AB3A alone, every non-zero scroll byte unless unidentified, and the

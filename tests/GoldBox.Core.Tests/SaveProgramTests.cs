@@ -104,10 +104,12 @@ public class SaveProgramTests
                 if (before.TryGetValue("CHARLIST.TXT", out var list))
                     File.WriteAllBytes(Path.Combine(dir.FullName, PorRoster.ListFile), list);
                 var roster = new PorRoster(dir.FullName);
-                roster.Save(c, party);
-                // the list as the engine writes it, line by line, against the program's
+                roster.Save(c);
+                // the list as the engine writes it, line by line, against the program's; ours keeps the other members' lines and
+                // has each name once (the roster keeps every character)
+                var others = party.Members.Select(m => m.Name).Where(x => x != c.Name).ToHashSet();
                 string want = Encoding.Latin1.GetString(after["CHARLIST.TXT"]).Replace("\r\n", "\n");
-                string got = string.Join("\n", File.ReadAllLines(Path.Combine(dir.FullName, PorRoster.ListFile), Encoding.Latin1)) + "\n";
+                string got = string.Join("\n", File.ReadAllLines(Path.Combine(dir.FullName, PorRoster.ListFile), Encoding.Latin1).Where(x => !others.Contains(x))) + "\n";
                 if (want != got)
                     fails.Add($"case {n} list: program {want.Replace("\n", "|")}, engine {got.Replace("\n", "|")}");
                 // the character the program wrote is the one the engine keeps (record, items, effects)

@@ -595,7 +595,9 @@ names marked, appends the name, writes the unmarked lines (so party members drop
 Checked in DOSBox-X: after Create the list holds the name and `NAME.CHA` / `NAME.SPC` exist; after Add the list is empty.
 
 Engine (`PorRoster`, the Client's `por-saves/characters/`): the same list file; each character one JSON file in a
-save's party-entry shape (`SavedCharacter`, module-format section 15). A DOS `NAME.CHA` (+ `.ITM`, `.SPC`) is read when no
+save's party-entry shape (`SavedCharacter`, module-format section 15). **The list keeps party members' names** (s253): Add writes
+nothing back, and Create / Remove put the name at the end once. The program drops them, so whoever joined a party that was never saved was
+gone from Add though the file was there. A character file no line names (lost that way before) is listed after the others. A DOS `NAME.CHA` (+ `.ITM`, `.SPC`) is read when no
 JSON file has the name. The program's file name (START 0x8445 / 0x8376): the ten characters of DS:0D1A
 (`" .*,?/\:;|"`) removed one by one (a match right after a removed one is kept), 8 characters kept, a..z upper case;
 `PorRoster.DosStem` finds DOS files by it. The JSON file names keep letters, digits, '-' and '_'.

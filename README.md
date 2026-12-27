@@ -47,8 +47,6 @@ Krynn, Death Knights of Krynn, The Dark Queen of Krynn and Gateway to the Savage
 from the introduction to the ending, all reached from one main menu that finds your games. The character manager carries a party through the first four,
 one game to the next, and through the three Krynn games. Treasures of the Savage Frontier is next.
 
-**8.0 is not out yet:** the latest download is 7.0. What is marked 8.0 here is in the source.
-
 - **Pool of Radiance (DOS v1.3)** imports and plays: introduction, party creation, training hall, the 3D view and
   area map, the overland map, encounters, the full tactical combat (every spell, monster AI, items), shops, temples,
   treasure, the camp, saving and the ending. Ours on top: a vault in New Phlan's temples, a bestiary in the journal, and

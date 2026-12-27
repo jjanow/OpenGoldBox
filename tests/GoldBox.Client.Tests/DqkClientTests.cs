@@ -39,7 +39,15 @@ public sealed class DqkClientTests
         Assert.Equal(Cell(german, '$'), Cell(german, TextFont.Plus)); // where its item words have their plus
         Assert.NotEqual(Cell(german, '+'), Cell(german, TextFont.Plus));
         german.Readable = ReadableFont.Instance;
-        Assert.Equal(Cell(german, '+'), Cell(german, TextFont.Plus));
+        Assert.Equal(Cell(MainMenuScreen.Font, '+'), Cell(german, TextFont.Plus));
+        Assert.Equal(Cell(MainMenuScreen.Font, '+'), Cell(german, '$'));
+        // The texts' codes for the umlauts: '#' Ä, '*' Ö, '+' Ü (s253: the readable font drew the signs themselves)
+        foreach (var (code, umlaut) in new[] { ('#', 'Ä'), ('*', 'Ö'), ('+', 'Ü') })
+        {
+            Assert.Equal(Enumerable.Range(0, 64).Select(i => (byte)(ReadableFont.Instance.Row(umlaut, i / 8)!.Value >> (7 - i % 8) & 1)),
+                Cell(german, code));
+            Assert.NotEqual(Cell(MainMenuScreen.Font, code), Cell(german, code)); // every other font keeps the sign
+        }
         Assert.Equal(Cell(MainMenuScreen.Font, '+'), Cell(MainMenuScreen.Font, TextFont.Plus));
         var page = ShellSheetPage.Cells(new ShellSheet { Name = "", Damage = "1d8+10" });
         Assert.Contains(page, c => c.Text == "1d8" + TextFont.Plus + "10");

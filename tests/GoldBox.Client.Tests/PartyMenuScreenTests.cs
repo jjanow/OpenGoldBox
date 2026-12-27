@@ -196,7 +196,8 @@ public class PartyMenuScreenTests
         menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
         Assert.Contains(menu.Items, i => i.Item == HallEntry.Begin);
         Assert.Equal("HERO", r.Flow.Party.Current!.Name);
-        Assert.Empty(roster.Entries(null));      // Add's exit writes the list without the members
+        Assert.Equal(["HERO"], roster.Entries(null)); // the roster keeps the one who joined
+        Assert.Equal(["* HERO"], roster.Entries(r.Flow.Party));
 
         r.Key(Keys.B);
         Assert.NotNull(r.Game);
@@ -283,8 +284,8 @@ public class PartyMenuScreenTests
             flow.Party.CurrentIndex = 0;
         });
         var roster = new PorRoster(r.Roster.FullName);
-        roster.Save(new EclCharacter { Name = "AB" }, null);
-        roster.Save(new EclCharacter { Name = "CD" }, null);
+        roster.Save(new EclCharacter { Name = "AB" });
+        roster.Save(new EclCharacter { Name = "CD" });
         var c = r.Flow.Party.Members[0];
         void Type(params Keys[] keys)
         {
@@ -640,7 +641,7 @@ public class PartyMenuScreenTests
             cc.PickAlignment(cc.AlignmentChoices()[0]);
             cc.Roll(r.Items);
             cc.SetName($"ROSTER{i:00}");
-            new PorRoster(r.Roster.FullName).Save(cc.Character, null);
+            new PorRoster(r.Roster.FullName).Save(cc.Character);
         }
         r.Key(Keys.A);
         var pick = Assert.IsType<PickRequest>(r.Runner.Pending);
@@ -657,6 +658,62 @@ public class PartyMenuScreenTests
         Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
     }
 
+    /// <summary>A refusal over Add's list leaves the list as it was: the same page, the bar on the one refused.</summary>
+    [PorFact]
+    public void A_refused_character_keeps_the_bar()
+    {
+        using var r = Start(77);
+        var roster = new PorRoster(r.Roster.FullName);
+        for (int i = 1; i <= 30; i++)
+        {
+            var c = new EclCharacter { Name = $"ROSTER{i:00}" };
+            c[CreatureField.Class] = 3;              // a paladin
+            c[CreatureField.Levels + 3] = 1;
+            roster.Save(c);
+        }
+        var evil = new EclCharacter { Name = "EVIL" };
+        evil[CreatureField.Alignment] = 2;
+        r.Flow.Party.Members.Add(evil);
+        r.Flow.Party.CurrentIndex = 0;
+        r.Key(Keys.A);
+        r.Key(Keys.N);                               // the second page: ROSTER10 at its top
+        r.Key(Keys.Down);
+        r.Key(Keys.Down);                            // ROSTER12, row 4
+        var before = Drawn(r);
+        r.Key(Keys.Enter);
+        Assert.Equal("A PALADIN WON'T JOIN EVIL COMPANY", Assert.IsType<DelayRequest>(r.Runner.Pending).BottomLine!.Value.Text);
+        var during = Drawn(r);
+        for (int y = 0; y < 24 * 8; y++)
+            for (int x = 0; x < 320; x++)
+                Assert.Equal(before[x, y], during[x, y]);
+        Assert.Equal([evil], r.Flow.Party.Members);
+        for (int i = 0; i < 200 && r.Runner.Pending is DelayRequest; i++)
+            WaitPause(r);
+        Assert.Equal(11, Assert.IsType<PickRequest>(r.Runner.Pending).List!.Selected);
+        var after = Drawn(r);
+        for (int y = 0; y < 24 * 8; y++)
+            for (int x = 0; x < 320; x++)
+                Assert.Equal(before[x, y], after[x, y]);
+    }
+
+    /// <summary>A party left without a save costs nobody: the ones who joined are on Add's list of the next one.</summary>
+    [PorFact]
+    public void A_party_left_without_a_save_is_still_in_the_roster()
+    {
+        using var first = Start(77);
+        AddHero(first);
+        using var next = Start(78);
+        foreach (var f in first.Roster.GetFiles())
+            f.CopyTo(Path.Combine(next.Roster.FullName, f.Name));
+        next.Key(Keys.A);
+        Assert.Equal(["HERO"], Assert.IsType<PickRequest>(next.Runner.Pending).Rows);
+        next.Key(Keys.Enter);
+        Assert.Equal("HERO", next.Flow.Party.Current!.Name);
+        next.Key(Keys.Escape);
+        next.Key(Keys.A);                            // in the party: not offered a second time
+        Assert.IsNotType<PickRequest>(next.Runner.Pending);
+    }
+
     private static void AddHero(Rig r, int classChoice = 0)
     {
         var cc = new CharacterCreation(r.Tables, new TurboPascalRandom(5).Next);
@@ -666,7 +723,7 @@ public class PartyMenuScreenTests
         cc.PickAlignment(cc.AlignmentChoices()[0]);
         cc.Roll(r.Items);
         cc.SetName("HERO");
-        new PorRoster(r.Roster.FullName).Save(cc.Character, null);
+        new PorRoster(r.Roster.FullName).Save(cc.Character);
         r.Key(Keys.A);
         r.Key(Keys.Enter);
         r.Key(Keys.Escape);

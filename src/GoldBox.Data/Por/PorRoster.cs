@@ -11,6 +11,8 @@ namespace GoldBox.Data.Por;
 /// "Roster"). The program keeps them on the save disk: <c>charlist.txt</c>, one name per line, and per character
 /// <c>NAME.cha</c> (the record) with <c>.itm</c> / <c>.spc</c> when it has items / effects. Create and Remove write a
 /// character (SaveChar 0x1E684 with no file name); Add lists <c>charlist.txt</c> (0x1DFF6) and loads (0x1EAD2).
+/// The program takes a party member's name off that list; ours keeps it (the roster keeps every character), so one who
+/// joined a party that was never saved can be added again.
 /// <para>
 /// The engine keeps the same list file and writes each character as one JSON file, a save's party entry
 /// (<see cref="SavedCharacter"/>, docs/module-format.md §15). A character copied from the DOS game
@@ -23,44 +25,81 @@ namespace GoldBox.Data.Por;
 public sealed class PorRoster(string folder)
 {
     public const string ListFile = "charlist.txt";
-    /// <summary>Party members' names are marked so in the list (LoadCharlist 0x1DFF6); marked lines are not written back.</summary>
+    /// <summary>Party members' names are marked so in the list (LoadCharlist 0x1DFF6).</summary>
     public const string Mark = "* ";
 
     public string Folder { get; } = folder;
 
     /// <summary>
-    /// LoadCharlist (0x1DFF6): the names in the list file, in order; a name some party member has is marked
-    /// (<see cref="Mark"/>). Empty when there is no list.
+    /// LoadCharlist (0x1DFF6): the names in the list file, in order, each once, then the characters in the folder that no
+    /// line names (<see cref="Unlisted"/>); a name some party member has is marked (<see cref="Mark"/>).
     /// </summary>
     public List<string> Entries(EclParty? party)
     {
-        var path = Find(ListFile);
-        if (path is null)
-            return [];
         var names = party?.Members.Select(m => m.Name).ToHashSet(StringComparer.Ordinal) ?? [];
-        return File.ReadAllLines(path, Encoding.Latin1)
-            .Select(n => names.Contains(n) ? Mark + n : n)
-            .ToList();
+        return [.. Names().Select(n => names.Contains(n) ? Mark + n : n)];
     }
 
-    /// <summary>SaveCharlist (0x1E19E): the entries back to the list file, marked ones left out.</summary>
-    public void WriteEntries(IEnumerable<string> entries)
+    private List<string> Names()
     {
-        Directory.CreateDirectory(Folder);
-        File.WriteAllLines(Find(ListFile) ?? Path.Combine(Folder, ListFile),
-            entries.Where(e => !e.StartsWith('*')), Encoding.Latin1);
+        List<string> listed = Find(ListFile) is { } path
+            ? [.. File.ReadAllLines(path, Encoding.Latin1).Distinct(StringComparer.Ordinal)]
+            : [];
+        return [.. listed, .. Unlisted(listed)];
     }
 
     /// <summary>
-    /// SaveChar (0x1E684) with no file name: the list is re-read (party members marked) and written back with this name
-    /// appended, so party members' lines drop out; then the character's file is written over any old one.
+    /// The characters whose file is in the folder but whose name is on no line: up to v7.0.0 Add took a member's name off
+    /// the list as the program does, so one whose party was never saved was gone from it. By name; a file that cannot be
+    /// read, or that <see cref="Load"/> would not give for its name, is left out.
     /// </summary>
-    public void Save(EclCharacter c, EclParty? party)
+    private List<string> Unlisted(List<string> listed)
     {
-        var entries = Entries(party);
-        entries.Add(c.Name);
-        WriteEntries(entries);
+        var found = new List<string>();
+        if (!Directory.Exists(Folder))
+            return found;
+        var stems = listed.Select(Stem).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var dosStems = listed.Select(DosStem).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in Directory.EnumerateFiles(Folder).Order(StringComparer.Ordinal))
+        {
+            string ext = Path.GetExtension(f), stem = Path.GetFileNameWithoutExtension(f);
+            bool json = ext.Equals(".json", StringComparison.OrdinalIgnoreCase);
+            if (!json && !ext.Equals(".cha", StringComparison.OrdinalIgnoreCase) || (json ? stems : dosStems).Contains(stem))
+                continue;
+            if (NameIn(f, json) is { Length: > 0 } name && !name.StartsWith('*') && !found.Contains(name)
+                && (json ? Find(Stem(name) + ".json") : Find(Stem(name) + ".json") ?? Find(DosStem(name) + ".cha")) == f)
+                found.Add(name);
+        }
+        return found;
+    }
+
+    private static string? NameIn(string file, bool json)
+    {
+        try
+        {
+            if (json)
+                return PorEngineSave.Character(ModuleJson.Read<SavedCharacter>(file)).Name;
+            var record = File.ReadAllBytes(file);
+            return record.Length == EclCharacter.RecordSize ? new EclCharacter(record).Name : null;
+        }
+        catch (Exception e) when (e is FormatException or IOException or UnauthorizedAccessException or ArgumentException
+                                      or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// SaveChar (0x1E684) with no file name: the list is written back with this name at its end, on one line only (and no
+    /// other name that has the same file), then the character's file is written over any old one. The program also drops
+    /// the party members' lines here.
+    /// </summary>
+    public void Save(EclCharacter c)
+    {
         var stem = Stem(c.Name);
+        Directory.CreateDirectory(Folder);
+        File.WriteAllLines(Find(ListFile) ?? Path.Combine(Folder, ListFile),
+            [.. Names().Where(n => Stem(n) != stem), c.Name], Encoding.Latin1);
         ModuleJson.Write(Path.Combine(Folder, stem + ".json"), PorEngineSave.Character(c, stem));
     }
 

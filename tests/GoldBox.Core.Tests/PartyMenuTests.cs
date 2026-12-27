@@ -117,7 +117,7 @@ public class PartyMenuTests
     }
 
     [Fact]
-    public void Roster_keeps_the_programs_list_rules()
+    public void Roster_keeps_every_character_on_its_list()
     {
         var dir = Directory.CreateTempSubdirectory("goldbox-roster-");
         try
@@ -126,19 +126,53 @@ public class PartyMenuTests
             Assert.Empty(roster.Entries(null));
             var a = Pc("ALF");
             a.Effects.Add([0x5A, 0, 0, 0xFF, 0, 0, 0, 0, 0]);
-            roster.Save(a, null);
-            roster.Save(Pc("BO"), null);
+            roster.Save(a);
+            roster.Save(Pc("BO"));
             Assert.Equal(["ALF", "BO"], roster.Entries(null));
             var party = new EclParty();
             PartyMenu.Join(party, roster.Load("ALF")!, null);
             Assert.Equal(["* ALF", "BO"], roster.Entries(party));
-            // A save while ALF is in the party drops ALF's line (SaveChar re-writes the list without party members).
-            roster.Save(Pc("CY"), party);
-            Assert.Equal(["BO", "CY"], roster.Entries(null));
+            // The program's SaveChar would drop ALF's line while ALF is in the party; ours keeps it.
+            roster.Save(Pc("CY"));
+            Assert.Equal(["ALF", "BO", "CY"], roster.Entries(null));
+            // written again (Remove): one line, one file
+            roster.Save(Pc("ALF"));
+            Assert.Equal(["BO", "CY", "ALF"], roster.Entries(null));
+            Assert.Single(Directory.GetFiles(dir.FullName, "ALF*"));
+            roster.Save(a);
             var back = roster.Load("ALF")!;
             Assert.Equal(a.Record, back.Record);
             Assert.Single(back.Effects);
             Assert.Null(roster.Load("NOBODY"));
+        }
+        finally
+        {
+            dir.Delete(true);
+        }
+    }
+
+    /// <summary>A name an earlier version took off the list is there again, once, and stays after the next write.</summary>
+    [Fact]
+    public void Roster_finds_the_characters_its_list_has_lost()
+    {
+        var dir = Directory.CreateTempSubdirectory("goldbox-roster-");
+        try
+        {
+            string At(string name) => Path.Combine(dir.FullName, name);
+            var roster = new PorRoster(dir.FullName);
+            foreach (var n in new[] { "ALF", "BO", "SIR ROLAND" })
+                roster.Save(Pc(n));
+            File.WriteAllBytes(At("THORIN.CHA"), Pc("THORIN").Record);
+            File.WriteAllBytes(At("BO.CHA"), Pc("BO").Record);      // the DOS file of a listed name
+            File.WriteAllBytes(At("ALF.CHA"), Pc("ALF").Record);    // and of one that the JSON file answers for
+            File.WriteAllBytes(At("SHORT.CHA"), new byte[10]);
+            File.WriteAllText(At("BROKEN.json"), "{");
+            File.WriteAllLines(At(PorRoster.ListFile), ["BO", "GONE"]);
+            Assert.Equal(["BO", "GONE", "ALF", "SIR ROLAND", "THORIN"], roster.Entries(null));
+            Assert.Equal("SIR ROLAND", roster.Load("SIR ROLAND")!.Name);
+            roster.Save(Pc("CY"));
+            Assert.Equal(["BO", "GONE", "ALF", "SIR ROLAND", "THORIN", "CY"], File.ReadAllLines(At(PorRoster.ListFile)));
+            Assert.Equal(6, roster.Entries(null).Count);
         }
         finally
         {
