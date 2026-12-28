@@ -377,7 +377,7 @@ Cancelling any list leaves Create at once (0x1B84D), without a character.
 
 **A name already in the roster** (s254): SaveChar writes over the old character's files without a question (from reading). The engine asks
 "OVERWRITE NAME?" after SAVE, opened on NO, as Curse's and Silver Blades' roster writers do; NO asks for another name, which becomes the
-new character's, until one is free or its overwriting is accepted (`PartyMenuFlow.PorWriteNew`, `PorRoster.Replaced`).
+new character's, until one is free or its overwriting is accepted (`PartyMenuFlow.PorWriteRoster`, `PorRoster.Replaced`).
 
 **D** (the whole creation against the Client, `--art dos`, one game copy per side, both started with the debug word on
 the party menu): a human female fighter, then a dwarf male fighter / thief. The roll page draws dice, so DOSBox-X's
@@ -477,7 +477,9 @@ random walks through the menus with Keep, Exit, Escape and No; `IconEditorProgra
   page as it is. No program wait lies between the clear and the redraw (the failed file test and the drawing only):
   machine time under the s40 rule, not copied.
 - **Remove**: SaveChar (0x1E684) of the current character, then 0x1CC10: out of the list; the next member becomes
-  current when it was the first, else the one before it.
+  current when it was the first, else the one before it. **A name already in the roster** (s255): the engine asks "OVERWRITE NAME?" as Create does
+  (section 3). The roster keeps the file of whoever joined, so it asks at every ordinary Remove too, as Curse and Silver Blades do here; NO asks for another
+  name, under which the character is written.
 - **Drop (0x1B8B6)**: yes/no `PartyMsg.Drop` + name + `PartyMsg.Forever`, then `PartyMsg.AreYouSure`; on two yeses the
   message is `PartyMsg.YouDump` / `PartyMsg.OutBack` when in play (0x10D) is 0, else name + `PartyMsg.BidsFarewell`,
   and 0x1CC10 (no file is written); otherwise name + `PartyMsg.SighOfRelief`.

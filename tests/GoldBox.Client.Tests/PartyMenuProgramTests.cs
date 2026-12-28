@@ -201,6 +201,8 @@ public class PartyMenuProgramTests
                             inEntry = false;
                             dropMessage = true; // No: the sigh of relief, START 0x2233 inside the entry (not logged)
                             return 1;
+                        case ChoiceRequest c when c.MenuPrompt is { } op && op.StartsWith("OVERWRITE ", StringComparison.Ordinal):
+                            return 0; // ours, at Remove of a name the roster has: the program writes over it without asking
                         case SheetRequest { IsView: true } s:
                             got.Add("C:view");
                             return s.CancelAction;

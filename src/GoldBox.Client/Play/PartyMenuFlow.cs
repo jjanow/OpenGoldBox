@@ -341,17 +341,17 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             },
             Portrait = Portrait,
             IconDone = _ => PlaySong?.Invoke(3),
-            Save = () => PorWriteNew(cc.Character),
+            Save = () => PorWriteRoster(cc.Character),
         });
     }
 
     /// <summary>
-    /// Create's roster write. The program's SaveChar (0x1E684) writes over a character of the same name without a word;
+    /// Create's and Remove's roster write. The program's SaveChar (0x1E684) writes over a character of the same name without a word;
     /// ours asks first, as the later games' roster writers do (<see cref="CotabWriteRoster"/>, <see cref="WriteWho"/>):
     /// on No a new name until one is free or accepted. PoR's roster goes by the whole name, so what is typed is the
-    /// character's name (docs/re/original-bugs.md "Create over a character of the same name").
+    /// character's name (docs/re/original-bugs.md "Create or Remove over a character of the same name").
     /// </summary>
-    private void PorWriteNew(EclCharacter c)
+    private void PorWriteRoster(EclCharacter c)
     {
         while (roster.Replaced(c.Name) is { } old && !YesNo(texts.Overwrite(old)))
         {
@@ -704,12 +704,13 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             WeaponSetQol.Spare(c, weapon, table), CokSheetNames());
     }
 
-    /// <summary>Remove: SaveChar (0x1E684) of the current character, then 0x1CC10.</summary>
+    /// <summary>Remove: SaveChar (0x1E684) of the current character (<see cref="PorWriteRoster"/>: asked first when the
+    /// roster has the name), then 0x1CC10.</summary>
     public void Remove()
     {
         if (Party.Current is not { } cur)
             return;
-        roster.Save(cur);
+        PorWriteRoster(cur);
         PartyMenu.RemoveCurrent(Party, Globals);
     }
 

@@ -823,6 +823,70 @@ public class PartyMenuScreenTests
         Assert.NotEqual(was, File.ReadAllBytes(other));
     }
 
+    /// <summary>A rig with HERO in the party and another, newer HERO in the roster, after Remove by <paramref name="remove"/>.</summary>
+    private static (Rig Rig, string File, byte[] Newer) RemoveHeroOverAnother(Action<Rig> remove)
+    {
+        var r = Start(31);
+        AddHero(r);
+        var other = new EclCharacter { Name = "HERO" };
+        other[CreatureField.Class] = 3;
+        new PorRoster(r.Roster.FullName).Save(other);
+        string file = Path.Combine(r.Roster.FullName, "HERO.json");
+        var newer = File.ReadAllBytes(file);
+        remove(r);
+        Assert.Equal("OVERWRITE HERO? ", Assert.IsType<ChoiceRequest>(r.Runner.Pending).MenuPrompt);
+        Assert.Equal(1, r.Flow.Highlight.Index);     // opens on NO
+        Assert.Single(r.Flow.Party.Members);         // still in the party while asked
+        Assert.Equal(newer, File.ReadAllBytes(file));
+        return (r, file, newer);
+    }
+
+    [PorFact]
+    public void Remove_asks_before_it_overwrites_and_yes_replaces()
+    {
+        var (r, file, newer) = RemoveHeroOverAnother(r => r.Key(Keys.R));
+        using var _ = r;
+        var hero = r.Flow.Party.Members[0];
+        r.Key(Keys.Y);
+        Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
+        Assert.Empty(r.Flow.Party.Members);
+        Assert.NotEqual(newer, File.ReadAllBytes(file));
+        var roster = new PorRoster(r.Roster.FullName);
+        Assert.Equal(["HERO"], roster.Entries(null));
+        Assert.Equal(hero.Record, roster.Load("HERO")!.Record);
+    }
+
+    /// <summary>No: the roster's HERO stays as it was and the removed one is written under the name typed.</summary>
+    [PorFact]
+    public void Remove_no_to_overwrite_keeps_both_characters()
+    {
+        var (r, file, newer) = RemoveHeroOverAnother(r => r.Key(Keys.R));
+        using var _ = r;
+        r.Key(Keys.N);
+        Assert.Equal("CHARACTER NAME: ", Assert.IsType<TextRequest>(r.Runner.Pending).Prompt);
+        foreach (var k in new[] { Keys.Z, Keys.O, Keys.E, Keys.Enter })
+            r.Key(k);
+        Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
+        Assert.Empty(r.Flow.Party.Members);
+        Assert.Equal(newer, File.ReadAllBytes(file));
+        var roster = new PorRoster(r.Roster.FullName);
+        Assert.Equal(["HERO", "ZOE"], roster.Entries(null));
+        Assert.Equal("ZOE", roster.Load("ZOE")!.Name);
+    }
+
+    /// <summary>A member the roster has no file for is written without a question.</summary>
+    [PorFact]
+    public void Remove_does_not_ask_when_the_name_is_free()
+    {
+        using var r = Start(31);
+        AddHero(r);
+        File.Delete(Path.Combine(r.Roster.FullName, "HERO.json"));
+        r.Key(Keys.R);
+        Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
+        Assert.Empty(r.Flow.Party.Members);
+        Assert.Equal("HERO", new PorRoster(r.Roster.FullName).Load("HERO")!.Name);
+    }
+
     private static void AddHero(Rig r, int classChoice = 0)
     {
         var cc = new CharacterCreation(r.Tables, new TurboPascalRandom(5).Next);
@@ -1474,6 +1538,7 @@ public class PartyMenuScreenTests
 
         // The flag stays while the menu runs: Remove, then Add, and Train is offered again.
         r.Key(Keys.R);
+        r.Key(Keys.Y);                           // over the roster's HERO
         r.Key(Keys.A);
         r.Key(Keys.Enter);
         r.Key(Keys.Escape);
@@ -1496,6 +1561,7 @@ public class PartyMenuScreenTests
         m.SpellGlobals.Ds6DB5 = hero;
         Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
         r.Key(Keys.R);
+        r.Key(Keys.Y);                           // over the roster's HERO
         Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
         Assert.DoesNotContain(hero, r.Flow.Party.Members);
         Assert.Null(m.SpellGlobals.Ds6DB5);

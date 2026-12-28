@@ -700,6 +700,23 @@ public class HallPlayTests
             runner.Answer(view.CancelAction);
             Settle(r);
             Assert.IsType<HallMenuRequest>(runner.Pending);
+            string taken = party.Current!.Name;              // Remove again: the roster has the name now, so it asks
+            var file = File.ReadAllBytes(Path.Combine(folder.FullName, PorRoster.Stem(taken) + ".json"));
+            Key(r, Keys.R);
+            Settle(r);
+            Assert.StartsWith("OVERWRITE ", Assert.IsType<ChoiceRequest>(runner.Pending).MenuPrompt);
+            Frame(r);
+            Key(r, Keys.N);
+            Settle(r);
+            Assert.IsType<TextRequest>(runner.Pending);
+            Frame(r);
+            foreach (var k in new[] { Keys.Z, Keys.O, Keys.E, Keys.Enter })
+                Key(r, k);
+            Settle(r);
+            Assert.IsType<HallMenuRequest>(runner.Pending);
+            Assert.Equal(size - 1, party.Members.Count);
+            Assert.Equal(file, File.ReadAllBytes(Path.Combine(folder.FullName, PorRoster.Stem(taken) + ".json")));
+            Assert.Equal("ZOE", new PorRoster(folder.FullName).Load("ZOE")!.Name);
             Key(r, Keys.B);                                  // Begin: the hall ends
             Settle(r);
             Assert.False(runner.Busy);
