@@ -20,13 +20,21 @@ public static class UpdateInstaller
     /// <summary>The work folder inside the install (same volume, so moves are renames).</summary>
     public const string WorkFolder = ".update";
 
+    /// <summary>Where a <c>.app</c> bundle keeps everything but the program (package_release.py), and where it was up to 8.0.2.</summary>
+    private const string MacFiles = "Contents/Resources/app", MacProgram = "Contents/MacOS";
+
     /// <summary>The running install's root: <see cref="AppContext.BaseDirectory"/>, or the <c>.app</c> bundle around it.</summary>
     public static string InstallRoot(string baseDirectory)
     {
         var dir = new DirectoryInfo(baseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-        if (dir.Name == "MacOS" && dir.Parent is { Name: "Contents" } contents
-            && contents.Parent is { } app && app.Name.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
-            return app.FullName;
+        foreach (var inside in new[] { MacFiles, MacProgram })
+        {
+            var at = dir;
+            foreach (var name in inside.Split('/').Reverse())
+                at = at?.Name == name ? at.Parent : null;
+            if (at is not null && at.Name.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
+                return at.FullName;
+        }
         return dir.FullName;
     }
 
@@ -150,7 +158,8 @@ public static class UpdateInstaller
 
     /// <summary>
     /// At start: delete the <c>.update-old</c> files a finished update left and its work folder. Only those names, only
-    /// inside the install.
+    /// inside the install; in a <c>.app</c> also what an update from 8.0.2 or older left beside the program
+    /// (<see cref="RemoveMovedFiles"/>).
     /// </summary>
     public static void CleanUp(string installRoot)
     {
@@ -160,8 +169,25 @@ public static class UpdateInstaller
                 try { File.Delete(f); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             TryDeleteDirectory(Path.Combine(installRoot, WorkFolder));
+            RemoveMovedFiles(installRoot);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>
+    /// Up to 8.0.2 a <c>.app</c> had all its files beside the program; they moved to <c>Contents/Resources/app</c>, and an
+    /// update leaves files alone that the new build does not have. Deletes from <c>Contents/MacOS</c> only what has its
+    /// new copy at the same path there.
+    /// </summary>
+    private static void RemoveMovedFiles(string installRoot)
+    {
+        string files = Path.Combine(installRoot, MacFiles), beside = Path.Combine(installRoot, MacProgram);
+        if (!installRoot.EndsWith(".app", StringComparison.OrdinalIgnoreCase) || !Directory.Exists(files) || !Directory.Exists(beside))
+            return;
+        foreach (var f in Directory.EnumerateFiles(beside, "*", SearchOption.AllDirectories).ToList())
+            if (File.Exists(Path.Combine(files, Path.GetRelativePath(beside, f))))
+                try { File.Delete(f); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     private static void TryDeleteDirectory(string dir)

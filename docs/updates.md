@@ -31,7 +31,8 @@ it, and it never touches game files, saves or settings. Ported from OpenPhantasi
   `OpenGoldBox-<version>-<platform>.zip` (Windows) or `.tar.gz` (Linux, macOS), the names `package_release.py` makes.
   The download's size is checked against the release's.
 - `Updates/UpdateInstaller.cs`: the install root is the program's folder, or on macOS the `.app` bundle around
-  `Contents/MacOS/`. The archive is unpacked into `<root>/.update/new`; the folder in it that holds the program at the
+  `Contents/MacOS/` (the program alone) and `Contents/Resources/app/` (all its other files; up to 8.0.2 they lay beside the
+  program, and the first start after an update from there deletes the copies left behind). The archive is unpacked into `<root>/.update/new`; the folder in it that holds the program at the
   same relative path is the new build. Each file is moved over the install; a file it replaces is first renamed to
   `<name>.update-old` (a running program's files can be renamed on Windows, not deleted). All or nothing: on a failure
   the moved files are taken back out and the old ones restored. Files the new build does not have are left alone.

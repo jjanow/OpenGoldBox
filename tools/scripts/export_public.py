@@ -10,7 +10,7 @@ TARGET must not exist or must be an empty folder. The tree is built from an **al
 - our docs: `docs/module-format.md`, `docs/character-format.md`, the phase 6 specs (`docs/automap.md`, `docs/info-panels.md`, `docs/party-tools.md`, `docs/debug-tools.md`,
   `docs/saves-qol.md`, `docs/journal.md`), the self-updater's `docs/updates.md`, the multi-game plan `docs/multi-game.md`,
   `docs/schemas/**`, `docs/re/**/*.md` (format specs written by us);
-- the release set-up: `.github/workflows/*.yml`, `docs/release-notes/*.md` (hand-written notes per release);
+- the release set-up: `docs/release-notes/*.md` (hand-written notes per release);
 - the README's screenshots, `docs/images/*.png` (user, s81: the only images allowed; PNG only, no subfolders);
 - the public `README.md`, `LICENSE`, `THIRD-PARTY-NOTICES.md` and `.gitignore` from `tools/public/` (copied to the
   tree root).
@@ -70,7 +70,6 @@ ALLOW = [
     "docs/re/**.md",
     "docs/release-notes/**.md",
     "docs/images/**.png",
-    ".github/workflows/**.yml",
 ]
 DENY = [
     # Both depths: "tests/**/x/**" needs a folder between tests/ and x/, so tests/x/ is listed on its own.

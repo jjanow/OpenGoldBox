@@ -209,6 +209,33 @@ public sealed class UpdateTests : IDisposable
         Assert.Equal(Path.GetFullPath("/games/ogb"), UpdateInstaller.InstallRoot("/games/ogb/"));
         Assert.Equal(Path.GetFullPath("/Applications/OpenGoldBox.app"),
             UpdateInstaller.InstallRoot("/Applications/OpenGoldBox.app/Contents/MacOS/"));
+        Assert.Equal(Path.GetFullPath("/Applications/OpenGoldBox.app"),
+            UpdateInstaller.InstallRoot("/Applications/OpenGoldBox.app/Contents/Resources/app/"));
+        Assert.Equal(Path.GetFullPath("/games/Contents/Resources/app"), UpdateInstaller.InstallRoot("/games/Contents/Resources/app/"));
+    }
+
+    /// <summary>From 8.0.2 (all files beside the program) to a bundle with only the program there.</summary>
+    [Fact]
+    public void AppBundle_FromTheOldLayout_LosesOnlyTheMovedFiles()
+    {
+        var root = Path.Combine(Install(("OpenGoldBox.app/Contents/MacOS/GoldBox.Client", "old"),
+            ("OpenGoldBox.app/Contents/MacOS/GoldBox.Client.dll", "old dll"), ("OpenGoldBox.app/Contents/MacOS/de/x.dll", "old de"),
+            ("OpenGoldBox.app/Contents/MacOS/mine.txt", "keep")), "OpenGoldBox.app");
+        var tgz = TarGz("u.tar.gz", ("OpenGoldBox.app/Contents/MacOS/GoldBox.Client", "new"),
+            ("OpenGoldBox.app/Contents/Resources/app/GoldBox.Client.dll", "new dll"),
+            ("OpenGoldBox.app/Contents/Resources/app/de/x.dll", "new de"));
+        UpdateInstaller.CleanUp(root); // the old layout alone: nothing goes
+        Assert.True(File.Exists(Path.Combine(root, "Contents/MacOS/GoldBox.Client.dll")));
+
+        UpdateInstaller.Install(tgz, root, "Contents/MacOS/GoldBox.Client");
+        UpdateInstaller.CleanUp(root);
+
+        var beside = Path.Combine(root, "Contents/MacOS");
+        Assert.Equal(["GoldBox.Client", "mine.txt"], Directory.EnumerateFiles(beside, "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(beside, f)).Order(StringComparer.Ordinal));
+        Assert.Equal("new", File.ReadAllText(Path.Combine(beside, "GoldBox.Client")));
+        Assert.Equal("new dll", File.ReadAllText(Path.Combine(root, "Contents/Resources/app/GoldBox.Client.dll")));
+        Assert.Equal("new de", File.ReadAllText(Path.Combine(root, "Contents/Resources/app/de/x.dll")));
     }
 
     [Fact]

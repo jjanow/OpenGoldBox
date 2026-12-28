@@ -158,8 +158,8 @@ between the original format and the engine's (`save-import`, `save-export`). The
 Tests: `dotnet test`. Tests that need game data skip unless `GOLDBOX_POR_DIR` (and `GOLDBOX_POR_AMIGA_DIR` for the Amiga
 tests) point at your game folders (see [src/GoldBox.Core/README.md](src/GoldBox.Core/README.md)).
 
-Release downloads are built by `.github/workflows/build.yml` when a `v*` tag is pushed
-(`tools/scripts/package_release.py`), with the notes in `docs/release-notes/`.
+Release downloads are built on the maintainer's PC with `tools/scripts/package_release.py` (the macOS ones are signed ad hoc with
+[rcodesign](https://github.com/indygreg/apple-platform-rs)), with the notes in `docs/release-notes/`.
 
 ## Layout
 
