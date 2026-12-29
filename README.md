@@ -178,7 +178,7 @@ Release downloads are built on the maintainer's PC with `tools/scripts/package_r
 
 ## Credits
 
-Thanks to Jemy Murphy, whose [Gold Box Engine](https://www.jemym.com/) inspired some of OpenGoldBox's features and quality-of-life updates.
+Thanks to Jemy Murphy, whose Gold Box Engine inspired some of OpenGoldBox's features and quality-of-life updates.
 
 ## License
 
