@@ -176,6 +176,10 @@ Release downloads are built on the maintainer's PC with `tools/scripts/package_r
 | `docs/re/` | Our own specs of the original formats and program behaviour, with what is still unconfirmed. |
 | `tools/scripts/` | Python tools for the original formats and for testing against emulators. |
 
+## Credits
+
+Thanks to Jemy Murphy, whose [Gold Box Engine](https://www.jemym.com/) inspired some of OpenGoldBox's features and quality-of-life updates.
+
 ## License
 
 MIT (see [LICENSE](LICENSE); third-party packages in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)). This covers OpenGoldBox's own code and documentation only. The original games, their
