@@ -2,6 +2,9 @@
 
 An open-source engine for SSI's "Gold Box" turn-based party CRPGs (1988–1993), written in C# on .NET 10 and MonoGame.
 
+**Questions, ideas, or just retro RPG talk?** Join the Discord server
+[Disassemble Your Party](https://discord.gg/EWZm3q2znf).
+
 ## Goals
 
 - **Play any module**: modules converted from original games you own, and new modules made by the community.
