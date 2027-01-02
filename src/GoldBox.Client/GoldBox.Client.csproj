@@ -2,7 +2,8 @@
 
   <!--
     The MonoGame front end. It draws from the player's own Pool of Radiance install (no art ships or is built in):
-    no content pipeline, no fonts or pictures in the project; the game's 8×8 font and tiles are read at start-up.
+    no content pipeline, no pictures in the project, one font (the clear letters', Text/, under the SIL Open Font License); the
+    game's 8×8 font and tiles are read at start-up.
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -28,6 +29,8 @@
 
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
+    <!-- Draws the clear letters' glyphs (Text/ClearFont.cs). -->
+    <PackageReference Include="StbTrueTypeSharp" Version="1.26.13" />
   </ItemGroup>
 
   <!--
@@ -47,6 +50,11 @@
     <None Include="$(Pkgbblanchon_PDFium_Linux)/runtimes/$(PdfiumRid)/native/libpdfium.so" Link="libpdfium.so" CopyToOutputDirectory="PreserveNewest" Condition="'$(Pkgbblanchon_PDFium_Linux)' != ''" />
     <None Include="$(Pkgbblanchon_PDFium_macOS)/runtimes/$(PdfiumRid)/native/libpdfium.dylib" Link="libpdfium.dylib" CopyToOutputDirectory="PreserveNewest" Condition="'$(Pkgbblanchon_PDFium_macOS)' != ''" />
     <EmbeddedResource Include="Paper/JournalPages.json" LogicalName="JournalPages.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Text/AtkinsonHyperlegible-Regular.ttf" LogicalName="ClearLetters.ttf" />
+    <EmbeddedResource Include="Text/OFL.txt" LogicalName="ClearLetters-OFL.txt" />
   </ItemGroup>
 
   <ItemGroup>

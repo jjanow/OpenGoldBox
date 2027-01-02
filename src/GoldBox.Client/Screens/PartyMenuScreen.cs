@@ -810,7 +810,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             // Curse's Heal / Cure (DOSBox-X s116, the hall): Cure's panel line (tpov_00ed:1788, rows 17–22, no frame)
             // and the result lines on row 24 during their pause (tpov_00ed:172c).
             if (flow.PickText is { } pt)
-                Chrome.TextRuns(f, font, pt.Runs(TextWindow.Top, TextWindow.Bottom));
+                Chrome.TextRuns(f, font, pt, TextWindow.Top, TextWindow.Bottom);
             if (pending is DelayRequest { BottomLine: { } pbl })
             {
                 Chrome.Clear(f, 0, MenuRow, 40);
@@ -924,11 +924,11 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 Chrome.Box(f, TextWindow.Left - 1, TextWindow.Top - 1, TextWindow.Right + 1, TextWindow.Bottom + 1);
                 for (int row = TextWindow.Top; row <= TextWindow.Bottom; row++)
                     Chrome.Clear(f, TextWindow.Left, row, TextWindow.Right - TextWindow.Left + 1);
-                Chrome.TextRuns(f, font, box.Runs(TextWindow.Top, TextWindow.Bottom));
+                Chrome.TextRuns(f, font, box, TextWindow.Top, TextWindow.Bottom);
             }
             for (int row = 21; row <= 22; row++)
                 Chrome.Clear(f, 1, row, 38);
-            Chrome.TextRuns(f, font, box.Runs(21, 22));
+            Chrome.TextRuns(f, font, box, 21, 22);
             if (pending is DelayRequest { BottomLine: { } bl })
             {
                 Chrome.Clear(f, 0, MenuRow, 40);

@@ -220,7 +220,7 @@ public sealed class JournalPageScreen(TextFont font, IScreenHost host, JournalRe
         if (Message is { } m)
         {
             int row = 9;
-            foreach (var line in TextWrap.Lines(m, 34))
+            foreach (var line in TextWrap.Lines(TextCase.Apply(m), 34))
                 Chrome.Text(f, font, 3, row++, line, _waiting || reader.Opening ? Chrome.Grey : Chrome.Yellow);
         }
         if (input.LastDevice == InputDevice.Mouse)

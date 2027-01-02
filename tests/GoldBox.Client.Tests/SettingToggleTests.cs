@@ -177,7 +177,7 @@ public class SettingToggleTests
         Assert.True(s.Stretch43);
         Assert.True(s.SkipPauses);
         Assert.False(s.ShrinkToFit);
-        Assert.True(s.ReadableFont);
+        Assert.Equal(FontChoice.Readable, s.FontChoice);
         Assert.Equal(5, s.Autosaves);
         Assert.False(s.KeyHints);
         Assert.True(s.DebugTools);
@@ -186,7 +186,7 @@ public class SettingToggleTests
         Assert.Contains("\"normal\"", json);
         Assert.Contains("\"sharp\"", json);
         foreach (var gone in new[] { "AfterDefeatMenu", "EndingPagesWait", "ProgramWord", "\"Journal\"", "SaveList", "MoreSaveSlots",
-                     "SaveBackups", "SaveAnywhere", "\"AnimationSpeed\": \"original\"", "\"Scaling\": \"original\"" })
+                     "SaveBackups", "SaveAnywhere", "ReadableFont", "\"AnimationSpeed\": \"original\"", "\"Scaling\": \"original\"" })
             Assert.DoesNotContain(gone, json);
         // A file without these keys: the s207 defaults.
         var d = ClientSettings.FromJson("{}");

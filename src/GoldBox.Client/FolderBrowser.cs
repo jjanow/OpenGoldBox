@@ -141,15 +141,15 @@ public sealed class FolderBrowser
     }
 
     /// <summary>
-    /// A path as the game font shows it in <paramref name="width"/> cells: upper case, characters the font has no
+    /// A path as the game font shows it in <paramref name="width"/> cells: characters the font has no
     /// glyph for (above 0x7F, and ` { | } ~) as '?', and when too long its end kept after "...", cut at a folder
-    /// separator when one fits (<c>.../POR-SAVES/AUTOMAP</c>).
+    /// separator when one fits (<c>.../por-saves/automap</c>).
     /// </summary>
     public static string Shorten(string path, int width)
     {
         var sb = new StringBuilder(path.Length);
         foreach (char c in path)
-            sb.Append(c is >= ' ' and <= '_' || c is >= 'a' and <= 'z' ? char.ToUpperInvariant(c) : '?');
+            sb.Append(c is >= ' ' and <= '_' || c is >= 'a' and <= 'z' ? c : '?');
         string s = sb.ToString();
         if (s.Length <= width)
             return s;

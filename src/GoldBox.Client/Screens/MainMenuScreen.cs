@@ -397,9 +397,7 @@ public sealed class MainMenuScreen : IScreen
     /// <summary>A line of the menu; over a title picture with a black shadow one pixel down and right, to stay readable.</summary>
     private void Text(IndexedFrame f, int col, int row, string text, byte colour)
     {
-        if (_titleShown is not null)
-            Font.Draw(f, col * 8 + 1, row * 8 + 1, text, 0);
-        Font.Draw(f, col * 8, row * 8, text, colour);
+        Font.Draw(f, col * 8, row * 8, text, colour, shadow: _titleShown is not null);
     }
 
     public void Draw(IndexedFrame f, ActionInput input)
@@ -439,7 +437,7 @@ public static class ScreenText
     {
         var lines = new List<string>();
         var line = "";
-        foreach (var word in text.ToUpperInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => w.Contains('/') ? w : w.ToUpperInvariant()))
         {
             var w = word;
             while (w.Length > width)

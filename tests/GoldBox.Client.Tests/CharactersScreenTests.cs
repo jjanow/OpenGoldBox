@@ -234,7 +234,7 @@ public class CharactersScreenTests
         Press(screen, input, GameAction.Confirm);
         picker = Assert.IsType<FolderPickerScreen>(host.Pushed.Peek());
         Press(picker, input, GameAction.MenuLeft);                  // from characters/ to its parent
-        for (int i = 0; i < 10 && picker.SelectedLabel != "SAVE/"; i++)
+        for (int i = 0; i < 10 && picker.SelectedLabel != "save/"; i++)
             Press(picker, input, GameAction.MenuDown);
         Press(picker, input, GameAction.MenuRight);
         Press(picker, input, GameAction.Confirm);                   // USE THIS FOLDER
@@ -261,7 +261,7 @@ public class CharactersScreenTests
         picker = Assert.IsType<FolderPickerScreen>(host.Pushed.Peek());
         Assert.Equal(save, picker.Browser.Current);                 // the last folder used
         Press(picker, input, GameAction.MenuLeft);                  // the parent
-        for (int i = 0; i < 10 && picker.SelectedLabel != "GAME/"; i++)
+        for (int i = 0; i < 10 && picker.SelectedLabel != "game/"; i++)
             Press(picker, input, GameAction.MenuDown);
         Press(picker, input, GameAction.MenuRight);                 // open it
         Assert.Equal(game, picker.Browser.Current);

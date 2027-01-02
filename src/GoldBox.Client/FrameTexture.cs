@@ -46,9 +46,10 @@ public sealed class FrameTexture : IDisposable
     /// A pixel-art <paramref name="scaling"/> (<see cref="FrameScaling.Scale2x"/>, <see cref="FrameScaling.Scale3x"/>)
     /// scales the indices first, so the texture is 2 or 3 times the frame; any other value copies them as they are.
     /// </summary>
-    public void Upload(IndexedFrame frame, ScreenPalette? palette = null, FrameScaling scaling = FrameScaling.Sharp)
+    /// <param name="pixels">Shown instead of the frame's own pixels (the frame without its text, <see cref="TextLayer.Resolve"/>).</param>
+    public void Upload(IndexedFrame frame, ScreenPalette? palette = null, FrameScaling scaling = FrameScaling.Sharp, byte[]? pixels = null)
     {
-        ReadOnlySpan<byte> px = frame.Pixels;
+        ReadOnlySpan<byte> px = pixels ?? frame.Pixels;
         int k = FrameScalers.Factor(scaling);
         if (k != _factor)
         {

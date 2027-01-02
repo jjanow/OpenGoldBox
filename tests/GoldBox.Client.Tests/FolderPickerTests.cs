@@ -88,13 +88,13 @@ public class FolderPickerTests : IDisposable
     }
 
     [Fact]
-    public void Shortening_keeps_the_end_at_a_separator_in_upper_case_and_replaces_undrawable_characters()
+    public void Shortening_keeps_the_end_at_a_separator_and_replaces_undrawable_characters()
     {
-        Assert.Equal("/HOME/ME/MAPS", FolderBrowser.Shorten("/home/me/maps", 20));
-        Assert.Equal(".../POR-SAVES/AUTOMAP", FolderBrowser.Shorten("/home/me/.local/share/goldbox/por-saves/automap", 21));
-        Assert.Equal(".../AUTOMAP", FolderBrowser.Shorten("/home/me/por-saves/automap", 16)); // cut at a separator
-        Assert.Equal("...LONGFOLDERNAME", FolderBrowser.Shorten("/a/averylongfoldername", 17)); // none fits
-        Assert.Equal("/HOME/?/CAF?", FolderBrowser.Shorten("/home/~/café", 20));
+        Assert.Equal("/home/me/maps", FolderBrowser.Shorten("/home/me/maps", 20));
+        Assert.Equal(".../por-saves/automap", FolderBrowser.Shorten("/home/me/.local/share/goldbox/por-saves/automap", 21));
+        Assert.Equal(".../automap", FolderBrowser.Shorten("/home/me/por-saves/automap", 16)); // cut at a separator
+        Assert.Equal("...longfoldername", FolderBrowser.Shorten("/a/averylongfoldername", 17)); // none fits
+        Assert.Equal("/home/?/caf?", FolderBrowser.Shorten("/home/~/café", 20));
         Assert.Equal(20, FolderBrowser.Shorten(new string('x', 50), 20).Length);
     }
 
@@ -204,7 +204,7 @@ public class FolderPickerTests : IDisposable
         var row = SettingToggle.AutomapExportFolder(settings, () => saves++);
         Assert.Equal("EXPORT FOLDER: DEFAULT", row.Row);
         settings.AutomapExportFolder = "/home/someone/.local/share/goldbox/por-saves/automap-pictures";
-        Assert.Equal("EXPORT FOLDER: .../AUTOMAP-PICTURES", row.Row);
+        Assert.Equal("EXPORT FOLDER: .../automap-pictures", row.Row);
         Assert.True(row.Row.Length <= SettingToggle.RowWidth);
         settings.AutomapExportFolder = _root;
         var host = new Host();

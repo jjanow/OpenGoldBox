@@ -1500,7 +1500,7 @@ public sealed class ExploreScreen : IScreen
     /// </summary>
     private ChoiceRequest? _keptMenu;
     /// <summary>Row 24's pixels in the last combat or area frame drawn (the party-destroyed and NPC share windows keep them).</summary>
-    private byte[]? _combatRow24;
+    private FrameRows? _combatRow24;
     /// <summary><see cref="CombatView.Row24Writes"/> and <see cref="CombatView.Row24Clears"/> when
     /// <see cref="_combatRow24"/> was last taken from a combat frame.</summary>
     private (int Writes, int Clears)? _combatRow24Seen;
@@ -1525,11 +1525,8 @@ public sealed class ExploreScreen : IScreen
             _combat.Draw(f, input);
             // Row 24 as the fight left it: nothing writes the row between the fight's end and the party-destroyed
             // window's key line (0x6AA5 → 0x6B37–0x6BAA; DOSBox-X s39: the vampire's move line under "THE END!").
-            _combatRow24 ??= new byte[f.Width * 8];
-            Array.Copy(f.Pixels, MenuRow * 8 * f.Width, _combatRow24, 0, Math.Min(_combatRow24.Length, f.Pixels.Length - MenuRow * 8 * f.Width));
             // The pixels stay; the palette goes back (the combat screen swaps EGA colours 0 and 8, CombatScreen.SwapGrey).
-            for (int i = 0; i < _combatRow24.Length && !_combat.KeepsPalette; i++)
-                _combatRow24[i] = _combatRow24[i] switch { 0 => 8, 8 => 0, var v => v };
+            _combatRow24 = f.Keep(MenuRow * 8, 8, _combat.KeepsPalette ? null : v => v switch { 0 => 8, 8 => 0, _ => v });
             _combatRow24Seen = (_player.FightView.Row24Writes, _player.FightView.Row24Clears);
             return;
         }
@@ -1612,11 +1609,15 @@ public sealed class ExploreScreen : IScreen
             _player.ReleaseRosterNames();
             // A full-screen window (START 03F1:02E8 with 1, 1, 38, 22) and the bottom line.
             Chrome.Box(f, 0, 0, 39, 23);
+            var prose = _player.WindowProse;
             foreach (var line in window)
-                if (line.Glyphs)
-                    Chrome.Text(f, font, line.Column, line.Row, Fit(line.Text, 39 - line.Column), line.Colour);
-                else
-                    Chrome.Text(f, font, line.Column, line.Row, Fit(line.Text, 39 - line.Column), line.Colour);
+            {
+                if (f.Text is { } layer)
+                    layer.Prose = line.Glyphs ? prose : null;
+                Chrome.Text(f, font, line.Column, line.Row, Fit(line.Text, 39 - line.Column), line.Colour);
+            }
+            if (f.Text is { } done)
+                done.Prose = null;
             // The press-enter menu with $4AFF set draws the loaded frames at cell (3, 3) over the window (KeyRequest.EveryPass).
             if (pending is KeyRequest { EveryPass: true })
                 _window.DrawPicture(f);
@@ -1626,15 +1627,15 @@ public sealed class ExploreScreen : IScreen
                 DrawBottomLine(f, font, windowDelay);
             else if (pending is DelayRequest or null && _player.PagePromptStands)
                 DrawKeyLine(f, font, StalePagePrompt, input); // the wipe's message typed over the page prompt (FS-UAE s45)
-            else if (_player.KeepsCombatRow24 && _combatRow24 is { } row24 && row24.Length == f.Width * 8)
+            else if (_player.KeepsCombatRow24 && _combatRow24 is { } row24)
             {
                 // The fight's last row 24 (DOSBox-X s39). A message whose pause ended the fight's last step (the
                 // teammate-dying line at the round's end, START 0x1693) was cleared after its pause though the last
                 // frame drawn still showed it: the row is blank then (DOSBox-X s68, save D's wipe).
                 if (_combatRow24Seen is var (seenWrites, seenClears) && _player.FightView.Row24Clears != seenClears
                     && _player.FightView.Row24Writes == seenWrites)
-                    Array.Clear(row24);
-                Array.Copy(row24, 0, f.Pixels, MenuRow * 8 * f.Width, row24.Length);
+                    row24.Blank();
+                f.PutBack(row24);
             }
             else if (pending is DelayRequest && !_player.WindowAfterFight)
                 DrawLine(f, font, Commands, _highlight.Start(Commands.Length), 0); // the DAMAGE wipe's pause: row 24 kept (DOSBox-X s22)
@@ -1734,8 +1735,7 @@ public sealed class ExploreScreen : IScreen
         // the Amiga's menu routine blanks row 24 on its ways out (see the kept-menu case above), and its share window
         // after a COMBAT with no monsters was not seen in FS-UAE, so the Amiga keeps the blank row as before.
         _combatRow24Seen = null;
-        _combatRow24 ??= new byte[f.Width * 8];
-        Array.Copy(f.Pixels, MenuRow * 8 * f.Width, _combatRow24, 0, Math.Min(_combatRow24.Length, f.Pixels.Length - MenuRow * 8 * f.Width));
+        _combatRow24 = f.Keep(MenuRow * 8, 8);
     }
 
     /// <summary>The area screen's windows, view, party list and position line (START 0x3379's layouts; Curse's outdoor
@@ -1909,7 +1909,7 @@ public sealed class ExploreScreen : IScreen
         foreach (var (r, c) in t.OutsideCells)
             if (r <= TextWindow.Bottom + 1)
                 Chrome.Clear(f, c, r, 1); // a glyph cell is drawn whole: over the frame its background is black
-        Chrome.TextRuns(f, font, t.Runs(TextWindow.Top, TextWindow.Bottom + 1),
+        Chrome.TextRuns(f, font, t, TextWindow.Top, TextWindow.Bottom + 1,
             (c, r, ch) => _window.DrawGlyph(f, c, r, ch)); // PROTECT's glyphs in the module's rune font
     }
 
@@ -2046,7 +2046,7 @@ public sealed class ExploreScreen : IScreen
             if (k > 0)
             {
                 Chrome.Text(f, font, col, MenuRow, w[..Math.Min(k, w.Length)], green);
-                if (i > 0 && i - 1 == selected && k > 1)
+                if (i > 0 && i - 1 == selected && k > 1 && f.Text is null)
                     Chrome.Text(f, font, col, MenuRow, w[..Math.Min(k - 1, w.Length)], white);
             }
             if (k < w.Length) // a hotkey cut off at the edge is not drawn

@@ -65,6 +65,7 @@ ALLOW = [
     "docs/saves-qol.md",
     "docs/journal.md",
     "docs/updates.md",
+    "docs/clear-letters.md",
     "docs/multi-game.md",
     "docs/schemas/**",
     "docs/re/**.md",
@@ -141,6 +142,11 @@ DISASM = re.compile(
     r"(?:mov|push|pop|call|jmp|j[a-z]{1,3}|cmp|add|sub|xor|and|or|lea|ret[fn]?|int|les|lds|inc|dec|shl|shr|test)\b",
     re.IGNORECASE,
 )
+# Binary files that may go out: each by its exact content. The clear letters' typeface is under the SIL Open Font License.
+BINARY_ALLOWED = {
+    "src/GoldBox.Client/Text/AtkinsonHyperlegible-Regular.ttf":
+        "7fb917c89019896d0b52ee84b7cbb3304c18cb90b19a62f5e32712bd23e97669",
+}
 PRIVATE_MARK = "[" + "private]"
 
 
@@ -206,7 +212,7 @@ def check(target: Path, max_kb: int) -> list[str]:
                 problems.append(f"{rel}: looks like a {what}")
         if size and sha256(p) in bad_hashes:
             problems.append(f"{rel}: identical to a file under reverse-engineering/")
-        if screenshot:
+        if screenshot or BINARY_ALLOWED.get(rel) == sha256(p):
             continue
         try:
             text = p.read_text(encoding="utf-8")

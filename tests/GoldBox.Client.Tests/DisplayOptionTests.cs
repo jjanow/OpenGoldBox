@@ -34,15 +34,16 @@ public class DisplayOptionTests
     }
 
     [Fact]
-    public void Both_are_off_by_default_and_remembered()
+    public void The_clear_letters_are_the_default_and_both_choices_are_remembered()
     {
         var settings = new ClientSettings();
         Assert.Equal(FrameScaling.Sharp, settings.ScalingChoice);
-        Assert.False(settings.ReadableFont);
+        Assert.Equal(FontChoice.Clear, settings.FontChoice);
         settings.ScalingChoice = FrameScaling.Scale3x;
-        settings.ReadableFont = true;
+        settings.FontChoice = FontChoice.Game;
         var back = ClientSettings.FromJson(settings.ToJson());
-        Assert.Equal((FrameScaling.Scale3x, true), (back.ScalingChoice, back.ReadableFont));
+        Assert.Equal((FrameScaling.Scale3x, FontChoice.Game), (back.ScalingChoice, back.FontChoice));
+        Assert.Equal(FontChoice.Clear, ClientSettings.FromJson("""{ "Font": "comic" }""").FontChoice);
         Assert.Equal(FrameScaling.Sharp, ClientSettings.FromJson("""{ "Scaling": "blurry" }""").ScalingChoice);
     }
 
@@ -51,11 +52,11 @@ public class DisplayOptionTests
     {
         var settings = new ClientSettings();
         var scalings = new List<FrameScaling>();
-        var fonts = new List<bool>();
+        var fonts = new List<FontChoice>();
         int saves = 0;
         var scaling = SettingToggle.Scaling(settings, scalings.Add, () => saves++);
         var font = SettingToggle.Font(settings, fonts.Add, () => saves++);
-        Assert.Equal(("SCALING: SHARP", "FONT: GAME"), (scaling.Row, font.Row));
+        Assert.Equal(("SCALING: SHARP", "FONT: CLEAR"), (scaling.Row, font.Row));
         Assert.All(scaling.Help.Concat(font.Help), h => Assert.True(h.Length <= 37, h));
         var screen = new OptionsScreen(new TextFont(new byte[177 * 8]), new Host(), [new OptionGroup("DISPLAY", [scaling, font])]);
         var input = new ActionInput(InputBindings.Defaults());
@@ -65,12 +66,12 @@ public class DisplayOptionTests
         Assert.Equal([FrameScaling.Fill, FrameScaling.Smooth, FrameScaling.Fill], scalings);
         Press(screen, input, GameAction.MenuDown);
         Press(screen, input, GameAction.Confirm);
-        Assert.Equal("FONT: READABLE", font.Row);
+        Assert.Equal("FONT: GAME", font.Row);
         // Rows: DISPLAY 3, SCALING 4, FONT 5.
         Click(screen, input, 5);
         Click(screen, input, 4);
-        Assert.Equal([true, false], fonts);
-        Assert.Equal((FrameScaling.Smooth, false, 6), (settings.ScalingChoice, settings.ReadableFont, saves));
+        Assert.Equal([FontChoice.Game, FontChoice.Readable], fonts);
+        Assert.Equal((FrameScaling.Smooth, FontChoice.Readable, 6), (settings.ScalingChoice, settings.FontChoice, saves));
         Assert.Equal(["SHARP", "FILL", "SMOOTH", "SCALE2X", "SCALE3X"], Enum.GetValues<FrameScaling>().Select(FrameScalers.Label));
     }
 

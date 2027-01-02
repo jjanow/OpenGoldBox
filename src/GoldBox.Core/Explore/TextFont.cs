@@ -82,23 +82,46 @@ public sealed partial class TextFont
     }
 
     /// <summary>Draws text with the glyphs' set bits in <paramref name="colour"/>; with a background, unset bits too.</summary>
-    public void Draw(IndexedFrame f, int x, int y, string text, byte colour, byte? background = null)
+    /// <remarks>With a <see cref="IndexedFrame.Text"/> layer each character is noted there as well; <paramref name="right"/>: the
+    /// text is aligned to its end; <paramref name="shadow"/>: a black
+    /// shadow one pixel down and right (the layer draws its own); <paramref name="asWritten"/>: the layer keeps the text's own capitals (a file's name).</remarks>
+    public void Draw(IndexedFrame f, int x, int y, string text, byte colour, byte? background = null, bool right = false, bool shadow = false, bool asWritten = false)
     {
-        DrawOwn(f, x, y, text, colour, background);
+        if (shadow && f.Text is null)
+            DrawOwn(f, x + 1, y + 1, text, 0, null, false, false, false, null);
+        DrawOwn(f, x, y, text, colour, background, right, shadow, asWritten, f.Text);
     }
 
-    private static void Put(IndexedFrame f, int x, int y, byte v)
+    /// <summary>The character that <paramref name="written"/> shows in this font, or null for a picture glyph (a rune, a box
+    /// piece): what the clear letters may write instead. '_' is the Client's own (the typing mark).</summary>
+    private char? Shown(char written, int g)
     {
-        if (x >= 0 && y >= 0 && x < f.Width && y < f.Height)
-            f[x, y] = v;
+        if (RawGlyphNumber(written) is not null || ReadableFont.CharacterOfGlyph(g) is not { } c || c == ' ')
+            return null;
+        if (IsGerman)
+            c = GermanCharacter(c);
+        if (written == '_' || GlyphCount <= 64 && c is > ' ' and <= '_')
+            return c;
+        return !ReadableFont.Instance.Has(c) ? null : written is >= 'a' and <= 'z' ? written : c;
     }
 
-    private void DrawOwn(IndexedFrame f, int x, int y, string text, byte colour, byte? background)
+    private void DrawOwn(IndexedFrame f, int x, int y, string text, byte colour, byte? background, bool right, bool shadow, bool asWritten, TextLayer? layer)
     {
+        int call = layer?.NextCall() ?? 0, index = -1;
+        Span<byte> ink = stackalloc byte[8];
         foreach (char written in text)
         {
+            index++;
             char ch = written == Plus ? PlusChar : written;
             int g = GlyphOf(ch);
+            if (layer is not null && x >= 0 && y >= 0 && x + 8 <= f.Width && y + 8 <= f.Height && Shown(written, g) is { } shown)
+            {
+                for (int r = 0; r < 8; r++)
+                    ink[r] = OwnRow(ch, g, r);
+                layer.Note(f, x, y, shown, ink, colour, background, call, index, right, IsGerman || asWritten, shadow);
+            }
+            else if (written != ' ')
+                layer?.NoteSign();
             for (int r = 0; r < 8; r++)
             {
                 byte bits = g >= 0 ? OwnRow(ch, g, r) : (byte)0;

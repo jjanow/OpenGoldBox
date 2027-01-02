@@ -13,4 +13,8 @@
     <InternalsVisibleTo Include="GoldBox.Core.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Explore/ProperNames.txt" LogicalName="ProperNames.txt" />
+  </ItemGroup>
+
 </Project>

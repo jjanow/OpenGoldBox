@@ -109,8 +109,8 @@ public class OptionsScreenTests
         var desc = screen.Description(InputDevice.Keyboard);
         Assert.True(desc.Count > 1);
         Assert.All(desc, l => Assert.True(l.Length <= OptionsScreen.DescWidth, l));
-        Assert.StartsWith("ALPHA DOES A THING.", desc[0]);
-        Assert.Equal(["PRESS A TO CHANGE ALPHA."], screen.Description(InputDevice.Gamepad));
+        Assert.StartsWith("ALPHA DOES A THING.", desc[0], StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(["Press A to change alpha."], screen.Description(InputDevice.Gamepad));
         // Hovering highlights a row and shows its text (BETA has none: the box is empty, the prompts stay).
         screen.Hover(40, (OptionsScreen.FirstRow + 2) * 8 + 4);
         Assert.Empty(screen.Description(InputDevice.Keyboard));

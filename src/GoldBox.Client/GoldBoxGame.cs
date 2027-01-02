@@ -22,6 +22,7 @@ public sealed class GoldBoxGame : Game, IScreenHost
     private readonly IndexedFrame _frame = new(FrameWidth, FrameHeight);
     private SpriteBatch? _batch;
     private FrameTexture? _texture;
+    private Text.ClearTextPainter? _letters;
     private Rectangle _dest;
 
     public ActionInput Input { get; }
@@ -38,6 +39,30 @@ public sealed class GoldBoxGame : Game, IScreenHost
     /// <summary>Display option: show the frame at 4:3 (each pixel 1.2 times taller), off = square pixels. Set while
     /// running by the OPTIONS page's STRETCH 4:3 row (the window keeps its size; the frame is laid out again).</summary>
     public bool Stretch43 { get; set; }
+
+    /// <summary>The clear letters (FONT: CLEAR, docs/clear-letters.md): the text of the frame and the side panels is drawn in real type at
+    /// the window's resolution. Changed at once from the OPTIONS page.</summary>
+    public bool ClearLetters { get; set; }
+
+    /// <summary>The party's names, for the clear letters' capitals.</summary>
+    public Func<IReadOnlyCollection<string>>? People { get; set; }
+
+    /// <summary>A picture's pixels without the text drawn on it, and that text, while the clear letters are on.</summary>
+    private (byte[]? Pixels, IReadOnlyList<TextCell> Text) Lettered(IndexedFrame f)
+    {
+        if (ClearLetters && f.Text is { } layer)
+            return (layer.Resolve(f, out var px) is var cells ? px : null, cells);
+        f.Text = ClearLetters ? new TextLayer() : null; // noted from the next draw on
+        return (null, []);
+    }
+
+    private void DrawLetters(IndexedFrame f, IReadOnlyList<TextCell> text, Rectangle dest)
+    {
+        if (text.Count == 0 || dest.Width <= 0 || dest.Height <= 0)
+            return;
+        var layout = new Text.ClearLayout(Text.ClearFont.Instance, dest.Height * (float)f.Width / (f.Height * (float)dest.Width), People?.Invoke(), f.Width);
+        (_letters ??= new Text.ClearTextPainter(GraphicsDevice)).Draw(_batch!, layout.Place(text), layout, dest, f.Width, f.Height, Palette);
+    }
 
     /// <summary>
     /// Docked panels (phase 6 QoL: the party HUD, docs/info-panels.md; the automap, docs/automap.md "Docked panel"):
@@ -314,7 +339,9 @@ public sealed class GoldBoxGame : Game, IScreenHost
         }
         else
             _frame.Clear(0);
-        _texture!.Upload(_frame, Palette, Scaling);
+        var (pixels, text) = Lettered(_frame);
+        _texture!.Upload(_frame, Palette, Scaling, pixels);
+        var texts = new List<(IndexedFrame Frame, IReadOnlyList<TextCell> Text, Rectangle Dest)>();
 
         var vp = GraphicsDevice.Viewport;
         int frameH = Stretch43 ? 240 : FrameHeight;
@@ -325,6 +352,7 @@ public sealed class GoldBoxGame : Game, IScreenHost
         pictures = pictures.Take(layout.Panels.Count).ToList();
         var (left, top, w, h) = layout.Frame;
         _dest = new Rectangle(left, top, w, h);
+        texts.Add((_frame, text, _dest));
 
         GraphicsDevice.Clear(Color.Black);
         _batch!.Begin(samplerState: FrameScalers.Filtered(Scaling) ? SamplerState.LinearClamp : SamplerState.PointClamp);
@@ -339,11 +367,15 @@ public sealed class GoldBoxGame : Game, IScreenHost
                 _panelTextures[i].Dispose();
                 _panelTextures[i] = new FrameTexture(GraphicsDevice, panel.Width, panel.Height);
             }
-            _panelTextures[i].Upload(panel, Palette);
+            var (panelPixels, panelText) = Lettered(panel);
+            _panelTextures[i].Upload(panel, Palette, pixels: panelPixels);
             var (px, py, pw, ph) = layout.Panels[i];
+            texts.Add((panel, panelText, new Rectangle(px, py, pw, ph)));
             _batch.Draw(_panelTextures[i].Texture, new Rectangle(px, py, pw, ph), Color.White);
         }
         _batch.End();
+        foreach (var (on, cells, dest) in texts)
+            DrawLetters(on, cells, dest);
         DrawPages();
         base.Draw(gameTime);
     }
@@ -443,6 +475,7 @@ public sealed class GoldBoxGame : Game, IScreenHost
     protected override void UnloadContent()
     {
         _texture?.Dispose();
+        _letters?.Dispose();
         foreach (var t in _panelTextures)
             t.Dispose();
         foreach (var t in _pages.Values)

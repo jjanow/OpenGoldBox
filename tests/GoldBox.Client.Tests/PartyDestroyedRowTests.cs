@@ -2,6 +2,7 @@ using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
 using GoldBox.Client.Tests.Support;
+using GoldBox.Client.Text;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
@@ -33,13 +34,18 @@ public class PartyDestroyedRowTests
         using var runner = new ScriptRunner();
         PorGame? game = null;
         var player = TestRig.Player(runner, () => game!.Memory, typesText: true);
+        // Two lines in the window, so that the second one goes on with the first one's sentence.
+        player.Resources = new ClientResources
+        {
+            Texts = new GameText(new Dictionary<string, string> { ["Msg.MonstersRejoice"] = "THE WALK WAS LONG AND NOW THE PARTY HAS GONE TO REST." }),
+        };
         game = PorGame.FromSave(content, PorViewArt.Load(content), content.Find("SAVGAMA.DAT")!,
             new PorPlayer(player, player, player, player), 7);
         game.Memory.TypesText = true;
         game.Memory.GameSpeed = 4;
         var screen = new ExploreScreen(game, player, runner, new TestRig.NoHost());
         var input = new ActionInput(InputBindings.Defaults());
-        var frame = new IndexedFrame(320, 200);
+        var frame = new IndexedFrame(320, 200) { Text = new TextLayer() };
 
         // The fight's last frame: an AI creature's move line on row 24 (green).
         var icon = new byte[64];
@@ -64,9 +70,31 @@ public class PartyDestroyedRowTests
         screen.Draw(frame, input);
         Assert.NotNull(player.Window);
         Assert.Equal(fightRow, frame.Pixels.Skip(Row24 * frame.Width).Take(8 * frame.Width).ToArray());
+        // Its text is still text, which the clear letters show as type.
+        Assert.Equal("MOVE/ATTACK,MOVELEFT=11", string.Concat(frame.Text!.Resolve(frame, out _).Where(c => c.Y == Row24).Select(c => c.Char)));
 
+        // While it types, each frame shows the start of the finished text, in the same letters: no half word read as a whole one.
+        var layout = new ClearLayout(ClearFont.Instance);
+        string Type()
+        {
+            screen.Draw(frame, input);
+            return string.Concat(layout.Place(frame.Text!.Resolve(frame, out _)).Where(g => g.Baseline < Row24)
+                .OrderBy(g => g.Baseline).ThenBy(g => g.X).Select(g => g.Char));
+        }
+        var typed = new List<string>();
         for (int guard = 0; runner.Pending is DelayRequest && guard < 2000; guard++)
+        {
+            typed.Add(Type());
+            Assert.Equal(typed[^1], Type()); // the next frame of the same state
             runner.Answer(null);
+        }
+        string whole = Type();
+        var placed = layout.Place(frame.Text!.Resolve(frame, out _));
+        Type();
+        Assert.Equal(placed, layout.Place(frame.Text!.Resolve(frame, out _)));
+        Assert.EndsWith("Thewalkwaslongandnowthepartyhasgonetorest.", whole);
+        Assert.Contains(typed, t => t.Length > "Theend".Length && t.Length < whole.Length);
+        Assert.All(typed, t => Assert.StartsWith(t, whole));
         // The key line (START 0x7C85 through 0709:0BF5) replaces the row.
         Assert.IsType<KeyRequest>(runner.Pending);
         screen.Draw(frame, input);

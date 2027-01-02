@@ -43,21 +43,21 @@ public sealed partial class SettingToggle
         };
 
     /// <summary>
-    /// <see cref="ClientSettings.ReadableFont"/>: GAME (the default, the game's font) or READABLE. Each change is saved
-    /// and handed to <paramref name="apply"/> (the fonts' <see cref="Core.Explore.TextFont.Readable"/>).
+    /// <see cref="ClientSettings.FontChoice"/>: CLEAR (the default), GAME (the game's font) or READABLE. Each change is saved and
+    /// handed to <paramref name="apply"/> (the window's <see cref="GoldBoxGame.ClearLetters"/>, the fonts' <see cref="Core.Explore.TextFont.Readable"/>).
     /// </summary>
-    public static SettingToggle Font(ClientSettings settings, Action<bool>? apply = null, Action? saved = null) =>
-        new("FONT", ["GAME", "READABLE"], () => settings.ReadableFont ? 1 : 0, i =>
+    public static SettingToggle Font(ClientSettings settings, Action<FontChoice>? apply = null, Action? saved = null) =>
+        new("FONT", ["CLEAR", "GAME", "READABLE"], () => (int)settings.FontChoice, i =>
         {
-            settings.ReadableFont = i != 0;
-            apply?.Invoke(settings.ReadableFont);
+            settings.FontChoice = (FontChoice)i;
+            apply?.Invoke(settings.FontChoice);
             (saved ?? settings.Save)();
         },
-            ["READABLE: A CLEARER FONT IN THE SAME", "8X8 CELLS (RUNES KEEP THE GAME'S)"])
+            ["CLEAR: SMOOTH LETTERS, BIG AND SMALL", "READABLE: A CLEARER PIXEL FONT"])
         {
-            Explanation = "GAME: THE GAME'S OWN FONT. READABLE: A CLEARER FONT DRAWN FOR THIS PROJECT, IN THE " +
-                "SAME 8X8 CELLS, SO NOTHING MOVES. IT REPLACES LETTERS, DIGITS AND PUNCTUATION ONLY; RUNES, BOX " +
-                "LINES AND OTHER GRAPHIC SIGNS KEEP THE GAME'S. GAME IS THE DEFAULT. OURS.",
+            Explanation = "CLEAR: SMOOTH LETTERS, CAPITALS AND SMALL, DRAWN AS SHARP AS THE WINDOW ALLOWS. GAME: THE GAME'S OWN " +
+                "FONT. READABLE: A CLEARER PIXEL FONT DRAWN FOR THIS PROJECT. THE WORDS ARE THE SAME AND STAY IN THEIR PLACES; RUNES " +
+                "AND OTHER PICTURE SIGNS KEEP THE GAME'S. CLEAR IS THE DEFAULT. OURS.",
         };
 
     /// <summary>

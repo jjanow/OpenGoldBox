@@ -10,6 +10,9 @@ public sealed class IndexedFrame(int width, int height)
     public int Height { get; } = height;
     public byte[] Pixels { get; } = new byte[width * height];
 
+    /// <summary>Notes the text drawn on the frame, for a window that shows it in real type; null = pixel glyphs only.</summary>
+    public TextLayer? Text { get; set; }
+
     /// <summary>The colour the DOS 8×8 symbol pictures treat as see-through when drawn masked (light magenta).</summary>
     public const byte MaskColour = 13;
 
@@ -17,6 +20,33 @@ public sealed class IndexedFrame(int width, int height)
     {
         get => Pixels[y * Width + x];
         set => Pixels[y * Width + x] = value;
+    }
+
+    /// <summary>Changes every pixel's colour by <paramref name="map"/> (a palette swap), the noted text's with it.</summary>
+    public void Remap(Func<byte, byte> map)
+    {
+        Text?.Remap(this, map);
+        for (int i = 0; i < Pixels.Length; i++)
+            Pixels[i] = map(Pixels[i]);
+    }
+
+    /// <summary>A copy of <paramref name="height"/> pixel rows from <paramref name="y"/> with the text on them, its colours changed by <paramref name="map"/>.</summary>
+    public FrameRows Keep(int y, int height, Func<byte, byte>? map = null)
+    {
+        height = Math.Min(height, Height - y);
+        var rows = new FrameRows(Width, y, Pixels.AsSpan(y * Width, height * Width).ToArray(), Text?.Keep(this, y, height) ?? []);
+        if (map is not null)
+            rows.Remap(map);
+        return rows;
+    }
+
+    /// <summary>Puts kept rows back where they were, their text with them.</summary>
+    public void PutBack(FrameRows rows)
+    {
+        if (rows.Width != Width || rows.Y * Width + rows.Pixels.Length > Pixels.Length)
+            return;
+        rows.Pixels.CopyTo(Pixels, rows.Y * Width);
+        Text?.PutBack(this, rows.Cells);
     }
 
     public void Clear(byte colour = 0) => Array.Fill(Pixels, colour);

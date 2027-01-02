@@ -5,4 +5,8 @@
   <PropertyGroup>
     <RunSettingsFilePath>$(MSBuildThisFileDirectory)test.runsettings</RunSettingsFilePath>
   </PropertyGroup>
+  <!-- One exception before the first test, against a crash of Ubuntu's .NET (docs/rig.md, last section). -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)LibunwindWarmUp.cs" Link="LibunwindWarmUp.cs" />
+  </ItemGroup>
 </Project>

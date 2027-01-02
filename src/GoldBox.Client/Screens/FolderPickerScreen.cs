@@ -232,7 +232,7 @@ public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string s
         f.Clear(0);
         Chrome.Box(f, 0, 0, 39, 24);
         Chrome.Text(f, font, 2, 1, Fit(title, 36), Chrome.White);
-        Chrome.Text(f, font, 2, PathRow, FolderBrowser.Shorten(_browser.Current, 37), Chrome.Cyan);
+        font.Draw(f, 2 * 8, PathRow * 8, FolderBrowser.Shorten(_browser.Current, 37), Chrome.Cyan, asWritten: true);
         if (_browser.Unreadable)
             Chrome.Text(f, font, 2, StatusRow, "CANNOT READ THIS FOLDER", Chrome.LightRed);
         else if (_browser.Folders.Count == 0)
@@ -242,7 +242,7 @@ public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string s
             int i = _top + l;
             var row = _rows[i];
             byte colour = i == _selected ? Chrome.White : row.Kind == Kind.Folder ? Chrome.Cyan : row.Kind == Kind.File ? Chrome.Yellow : Chrome.Green;
-            Chrome.Text(f, font, 3, FirstRow + l, Label(row), colour);
+            font.Draw(f, 3 * 8, (FirstRow + l) * 8, Label(row), colour, asWritten: row.Kind is Kind.Folder or Kind.File);
             if (i == _selected)
                 Chrome.Text(f, font, 1, FirstRow + l, ">", Chrome.Yellow);
         }

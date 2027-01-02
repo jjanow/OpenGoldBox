@@ -1,0 +1,72 @@
+# Names as the clear letters write them (TextCase): the games' texts are all capitals, so a name can't be told from a word.
+# One name per entry, entries separated by commas or line ends; a phrase is matched whole, the longest first.
+# "x = y": written y. Names of people, places, gods and things only; creatures and ranks are ordinary words.
+
+# Shared
+Esc, Enter OK, Forgotten Realms, Faerun, Krynn, Ansalon, Taladas, Gold Box, Amiga, Curse of the Azure Bonds, Pool of Radiance, Secret of the Silver Blades
+Pools of Darkness, Champions of Krynn, Death Knights of Krynn, Dark Queen of Krynn, The Dark Queen of Krynn, Gateway to the Savage Frontier
+Savage Frontier, Hillsfar, Unlimited Adventures, Xbox, Windows, Linux, English, German
+January, February, April, June, July, August, September, October, November, December
+
+# The Moonsea and its neighbours
+Phlan, New Phlan, Old Phlan, Valjevo, Valjevo Castle, Valhingen, Valhingen Graveyard, Sokal, Podol, Podol Plaza, Kuto, Mendor, Stojanow, Stojonow, Yarash, Kovel, Thorn Island
+Zhentil, Zhentil Keep, Zhentarim, Zhentrim, Zhentilar, Zhent, Zhents, Melvaunt, Thentia, Mulmaster, Hulburg, Sulasspryn, Elventree, Elmwood
+Moonsea, Dragonspine, Dragonspine Mountains, Twilight Marsh, Quivering Forest, Thar, Vaasa, Vaasan, Vaasans, Bell Tower of Phlan
+Tilverton, Tilver, Yulash, Voonlar, Teshwave, Shadowdale, Daggerdale, Dagger Falls, Essembra, Ashabenford, Haptooth, Hap, Myth Drannor
+Cormyr, Cormyrean, Standing Stone, Faerie, Thay, Red Wizards, Red Plume, Red Plumes, Fire Knives, Fire Knife, Swanmay, Swanmays, New Verdigris
+Verdigris, Well of Knowledge, Black Circle, Ruins of Phlan, Phlanarian, Phlanerians, Cult of the Dragon, Flaming Fist, Dalelands, Sembia, Waterdeep
+Limbo, Gehenna, Hades, Abyss, Acheron, Nine Hells, River Styx, Storm Giant's Castle
+
+# Gods
+Bane, Bane's, Banite, Banites, Tyr, Tempus, Sune, Ilmater, Gond, Lathander, Moander, Moanderite, Moanderites, Moanderians, Selune, Mystra, Torm, Oghma
+Tymora, Waukeen, Mielikki, Dumathain, Maglubiyet, Lolth, Loviatar, Bhaal, Myrkul, Talos, Umberlee, Helm, Silvanus, Chauntea, Kalistes, Kaliste, Gruumsh
+Paladine, Takhisis, Mishakal, Majere, Kiri-Jolith, Habbakuk, Branchala, Brachala, Solinari, Gilean, Sirrion, Reorx, Shinare, Chislev, Zivilyn, Nuitari, Lunitari
+Sargonnas, Morgion, Chemosh, Hiddukel, Zeboim, Hiteh, Hith, Hithite, Hithites, Mislaxa
+
+# Pool of Radiance and Curse of the Azure Bonds
+Tyranthraxus, Tyranithraxus, Cadorna, Porphyrys Cadorna, Porphyrys, Braccio, Dirten, Fatima, Harash, Ulrich, Ulrich Eberhard, Eberhard, Al-Hyam, Dhazid, Al-Hyam Dazid
+Dazid, Ferran Martinez, Ferran, Ohlo, Norris, Norris the Gray, Drythh, Diogenes, Genheeris, Grishnak, Bivant, Samir, Hassad, Tirantikus, Rhodia, Chantua, Samosud
+Lux, Skullcrusher, Skullcrushers, Torath, Urslingen, Restal, Ahwahl, Ahwal, Tyrmor, Hyrnka, Edranka, Herdrek, Garwin, Fergus, Mace, Cockburn, Bishop Braccio
+Dragonbait, Alias, Dimswart, Fzoul, Fzoul Chembryl, Chembryl, Akabar, Akabar Bel Akash, Akash, Tirsheya, Dracandros, Mogion, Dexam, Crimdrac, Akas, Beyrha
+Ruskettle, Olive Ruskettle, Azoun, King Azoun, Gharri, Gharri of Gond, Filani, Manshoon, Elminster, Nacacia, Princess Nacacia, Giogi, Vangerdahast, Silk, Moader
+Philippe, Mathew, Travis, Shara, Ledera, Oxam, Kybor, Lucern = lucern, Grendel, Ymir, Crys, Worgs = worgs, Azure Bonds, Silver Lady
+
+# Secret of the Silver Blades and Pools of Darkness
+Silver Blades, Dreadlord, Oswulf, Eldamar, Sargatha, Deric, Sir Deric, Derf, Lum, Stiffbeard, Strongarm, Steeleye, Vala, Priam, Marcus, Gothmenes, Tanetal, Arcam
+Shal, Sasha, Kalistes' Parlor, Raizel, Kimarr, Thorne, Valardis, Dennia, Modthryth, Petra, Xoham, Ruoln, Quil, Rolf, Cynthia, Brimwulf, Daris, Taydome, Locaste
+Aeghwaet, Ida, Shest, Daiia, Kardal, Tssari, Liil, Gragnak, Ulfim, Laurellin, Oakroot, Ungleow, Unhar, Otto, Glabrezu, Panajuxid, Tantalus, Bongg, Mahasvad, Bostell
+Worldstone, Dragonhorn, Gray Elves = gray elves, Arta, Hern, Traned, Kristka, Cynehelm, Rukh, Horgathindorn, Gusmarken, Jarlkrand, Wilgarten, Trencher, Larcent, Mathias
+Clarissa, Dominic, Alefraed, Binky, Paine, Vassan, Morgaine, Epona
+Varianna, Swiftfoot, Ringwald, Revante, Harngrim, Lucca, Sieglinda, Averoes, Capet, Balia, Astrid, Efynyrrfeweard, Sabra, Amita, Mabril, Lord Bane, Lordbane, Impilturian
+
+# Champions of Krynn, Death Knights of Krynn, The Dark Queen of Krynn
+Solace, Inn of the Last Home, Solamnia, Solamnic, Knights of Solamnia, Knight of Solamnia, Solamnic Knight, Solamnic Knights, Solomnia, Neraka, Throtl, Gargath, Kernen, Jelek, Sanction, Kalaman, Vingaard
+Vingaard Keep, Dargaard, Dargaard Keep, Cerberus, Palanthas, Caergoth, Ergoth, Hylo, Qualinesti, Silvanesti, Dargonesti, Dargonost, Hawkbluff, Kristophan, Blackwater
+Celanost, Thenol, Thenols, Thenolian, Thenolians, Thenolite, Bai'or, Aurim, Bakali = bakali, Dragonlance, Dragonlances, Lances of Huma, Huma, High Clerist, High Clerist's Tower
+Clerist's Tower, Tower of Flame, Lava Sea, Dark Queen, Queen of Darkness, Dragon Highlord, Order of the Rose, Order of the Sword, Order of the Crown, Knight of the Rose
+Knight of the Sword, Knight of the Crown, Measure = measure, Greygem, Graygem, Mother of Trees, Father of Trees, Flotsam, Port Balifor, Kender = kender
+Myrtani, Karl, Sir Karl, Skyla, Maya, Caramon, Raistlin, Tanis, Tas, Tasselhoff, Tasslehoff, Tasslehoff, Burrfoot, Sturm, Sturm Brightblade, Brightblade, Kitiara, Laurana, Soth, Lord Soth
+Gravnak, Mysellia, Lebaum, Morog, Huerzyd, Strangbourn, Bayless, Duerghast, Gaardsen, Penman, Jadefang, Kildirf, Durfey, Garren, Lenore, Skomp, Zakarie, Sebas, Ariela
+Igorf, Michael, Cekos, Turef, Thom, Lessiter, Sarah, Ayn, Bertil, Rampike, Daine, Rictus, Olin, Vansward, Denissa, Fromm, Quazle, Armind, Sleepstone, Tems, Tanar, Flavius, Hatori
+Daenor, Trandamere, Baldric, Baldranous, Grunschka, Grathanich, Hrumbishnog, Davik, Crysia, Othlorx, Lyzian, Selias, Fastillion, Zarketh, Gebene, Elea, Aldinanachru, Amrocar
+Limene, Bilbara, Crylokon, Shuwara, Holbani, Anthela, Talhook, Naulidis, Erestem, Ezra, Greystone, Minoi = minoi, Eshalla, Dahmia, Perkelanamord, Kothar, Strongbond, Destries
+Luminari, Hizden, Clematra, Oleg, Tengur, Armach, Dragonstrike, Mebe, Wyndlass, Hamhand, Syldar, Lettin, Morre, Thera, Ptar, Pakland, Toktokchakeri, Zantos, Irenia, Disir = disir
+Xamiata, Tamia, Banthonzaqar, Flaemchaldar, Yahmetnacharu, Trakvalhiss, Jareth, Hogar, Franzanth, Ildamar, Mahene, Guaron, Xaugur, Malgi, Hoslin, Belgrag, Trilloman
+Istan, Horbin, Istan Horbin, Garin, Molly, Lyn, Strongsword, Celeste, Neacail, Lillith, Alaric, Alaric the Bold, Joris, Joris the Wise, Lenduira, Maigureigne, Solomnian
+Gildok, Elgynora, Discore, Dawnshine, Amia, Naamil, Saraki, Eshkal, Arishanolis, Sharkmen = sharkmen, River Shining
+
+# Gateway to the Savage Frontier
+Vaalgamon, Krevish, Nesme, Neverwinter, Ascore, Ascorean, Ascorian, Luskan, Yartar, Jagaerda, Tuern, Erek, Brinshaar, Rishpal, Ceptienne, Llorkh, Everlund, Secomber, Sundabar
+Silverymoon, Hosttower, Hosttower of the Arcane, Loudwater, Gundarlun, Port Llast, Llast, Muthtur, Gundbarg, Rauvin, River Rauvin, Adbar, Citadel Adbar, Macdon, Geildarr, Redaxe, Icewind
+Icewind Dale, Nasher, Lord Nasher, Moonbridge, Waterbaron, Wulfgar, Amanitas, Kraken Society, Star of the North = star of the north, Farr Windward, Purple Rocks, Trackless Sea, Lord's Alliance
+Lords' Alliance, High Moor, High Forest, Evermoor, Evermoors, Dessarin, Surbrin, Mirar, Delimbiyr, Khumonne, Hegemma, Enalin, Greysword, Anthemas, Selune Star, Alaraun, Basanicas
+Prolous, Zemaitis, Vilriel, Helmer, Broadhand, Arth, Nebus, Neprazus, Baram, Villig, Lhyssich, Uttersea, Stone of Shaundakul = Stone of Shaundakul, Mintarn, Uthgardt, Savage North, Sword Coast
+
+# The makers, in the credits
+Russ, Susan, James, Jim, Halbleib, Scot, Scot Bayless, George, Mac, Donald, MacDonald, George MacDonald, Steve, Robert, David, Dave, Daly, Kucera, Johnson, Mancuso, Manley, Jeff, Fred, Shelley, Cyrus
+Humphries, Erik, Flom, Provenza, Graeme, Mann, Wilson, Laura, Bowen, Keith, Brors, Greer, Paul, Murray, Darla, Marasco, Joel, Salyer, Breault, Diane, Kate, Novak, Jennings, Larry, Webber
+Nicholson, Maurine, Starkey, Daniel, Kirk, Shotwell, Gilmartin, Cureton, Phil, Rhonda, Gilbert, Eklund, Carolyn, Bickford, Gary, Shockley, Harris, Alan, Marenco, Terrea, Thompson
+Dryden, Eric, Jennifer, Karen, Leonard, Whitman, Ben, Kristopher, Lum and Associates, McClure, Mc Clure = Mc Clure, Strategic Simulations, Wizards of the Coast
+
+# Spells and things named after someone
+Ioun, Bigby, Bigby's, Mordenkainen, Mordenkainen's, Otto's, Otiluke, Otiluke's, Melf, Melf's, Leomund, Leomund's, Tenser, Tenser's, Evard, Evard's, Ray of Enfeeblement = ray of enfeeblement

@@ -53,10 +53,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     private void TypesInto(TextWindow box)
     {
-        Window = box.WindowLines();
+        ShowTyped(box);
         box.Typed = () =>
         {
-            Window = box.WindowLines();
+            ShowTyped(box);
             TypeDelay();
         };
     }
@@ -1647,7 +1647,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         try
         {
             box.PrintIn(2, 5, 37, 22, t[Msg.MonstersRejoice], clear: true, colour: 10);
-            Window = box.WindowLines();
+            ShowTyped(box);
             runner.Ask(new KeyRequest(t[Msg.PressAnyKey]) { Original = t.Raw(Msg.PressAnyKey) });
             if (amigaWord != 0)
                 CotabAmigaCommand?.Invoke(255);
@@ -1728,7 +1728,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             var box = new TextWindow(1, 1, 38, 22);
             TypesInto(box);
             box.PrintIn(1, 1, 38, 22, t[Msg.PartyKilled], clear: true, colour: 10);
-            Window = box.WindowLines();
+            ShowTyped(box);
             // Row 24 keeps what was there: the page prompt, or else the command line (DOSBox-X s22, a one-line wipe).
             (string, byte)? stale = _pagePrompted ? ((Resources.PagePrompt ?? "PRESS A KEY").ToUpperInvariant(), (byte)13) : null;
             runner.Ask(new DelayRequest(ShellTiming.PartyKilled) { BottomLine = stale });
@@ -1783,7 +1783,28 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     }
 
     /// <summary>A full-screen window over the screen (the fight summary, 0x5E94), or null.</summary>
-    public IReadOnlyList<WindowLine>? Window { get; set; }
+    public IReadOnlyList<WindowLine>? Window
+    {
+        get => _shownWindow;
+        set
+        {
+            _typedBox = null;
+            _shownWindow = value;
+        }
+    }
+    private IReadOnlyList<WindowLine>? _shownWindow;
+    private TextWindow? _typedBox;
+
+    /// <summary>The printed lines of <see cref="Window"/> as one running text with what is still to be typed, for the
+    /// clear letters: without it a half-typed word is read as a whole one. A new one for each frame, as it counts the cells drawn for it.</summary>
+    public TextProse? WindowProse => _typedBox is { } box
+        ? new TextProse(box.PrintLeft, box.PrintRight, box.StartsMidSentence, box.Wrapped, box.Rest) : null;
+
+    private void ShowTyped(TextWindow box)
+    {
+        Window = box.WindowLines();
+        _typedBox = box;
+    }
 
     /// <summary>
     /// A list page left on the screen under the text box (<see cref="TradeContext.ShowPageUnder"/>: the camp's spell list

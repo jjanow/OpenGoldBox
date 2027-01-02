@@ -88,7 +88,7 @@ public sealed class PartyHud(Func<TextFont?> font, Func<bool> on, Func<IReadOnly
     private static void DrawMember(IndexedFrame f, TextFont tf, EclCharacter c, int row, Func<EclCharacter, NextLevel>? t, bool isCurrent)
     {
         byte nameColour = c[CreatureFacts.InPlay] == 0 ? Chrome.LightRed : isCurrent ? Chrome.White : Chrome.Cyan;
-        Chrome.Text(f, tf, 0, row, Fit(c.Name, 11), nameColour);
+        Chrome.Text(f, tf, 0, row, TextCase.Name(Fit(c.Name, 11)), nameColour);
         if (CreatureFacts.Drained(c) > 0)
             Chrome.Text(f, tf, 11, row, "D", 13);
         var (good, bad) = EffectLabels.Count(c);
@@ -140,7 +140,7 @@ public sealed class PartyHudScreen(TextFont font, IScreenHost host, IReadOnlyLis
         {
             var c = members[i];
             int row = 1 + i * 3;
-            Chrome.Text(f, font, 1, row, Fit(c.Name, 15), c[CreatureFacts.InPlay] == 0 ? Chrome.LightRed : Chrome.Cyan);
+            Chrome.Text(f, font, 1, row, TextCase.Name(Fit(c.Name, 15)), c[CreatureFacts.InPlay] == 0 ? Chrome.LightRed : Chrome.Cyan);
             Chrome.Text(f, font, 17, row, Fit(CreatureFacts.LevelsText(c), 8), Chrome.White);
             int hp = c.Hp, max = c.HpMax;
             Chrome.Text(f, font, 26, row, $"HP {N(hp)}/{N(max)}", PartyHud.BarColour(hp, max));

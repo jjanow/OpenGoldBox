@@ -51,7 +51,7 @@ public static class PageChrome
         }
         // The box (1, 21)–(38, 22) as 0x21DAA / 0x223A9 drew it (colour 14; the Amiga page's pen 24, s69).
         if (p.Box is { } box)
-            Chrome.TextRuns(f, font, box.Runs(21, 22));
+            Chrome.TextRuns(f, font, box, 21, 22);
     }
 
     private static string Fit(string s, int n) => n <= 0 ? "" : s.Length > n ? s[..n] : s;

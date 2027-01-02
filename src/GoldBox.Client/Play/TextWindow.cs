@@ -63,7 +63,24 @@ public sealed class TextWindow
         _whole = new bool[bottom - top + 1, right - left + 1];
         Column = left;
         Row = top;
+        (PrintLeft, PrintRight) = (left, right);
     }
+
+    /// <summary>The box's first column, and the last one of the window printed into last (<see cref="PrintIn"/>).</summary>
+    public int FirstColumn => _left;
+    public int PrintRight { get; private set; }
+    /// <summary>The first column of the last print, which can be narrower than the window.</summary>
+    public int PrintLeft { get; private set; }
+
+    /// <summary>The box starts inside a sentence: the page before it was full (<see cref="Pause"/>) and did not end one.</summary>
+    public bool StartsMidSentence { get; private set; }
+
+    /// <summary>Row <paramref name="row"/> goes on with the line above it: the print broke the line there, not the writer.</summary>
+    public bool Wrapped(int row) => row >= 0 && row < _wrapped.Length && _wrapped[row];
+    private readonly bool[] _wrapped = new bool[256];
+
+    /// <summary>What is still to come of the text being typed (<see cref="Typed"/>); empty when none is.</summary>
+    public string Rest { get; private set; } = "";
 
     /// <summary>The text cursor (screen cells; DS:5E24 column, DS:5E25 row).</summary>
     public int Column { get; private set; }
@@ -144,6 +161,8 @@ public sealed class TextWindow
 
     public void Clear()
     {
+        StartsMidSentence = false;
+        Array.Clear(_wrapped);
         CountClears(_top, _bottom);
         Array.Clear(_chars);
         Array.Clear(_colours);
@@ -281,6 +300,8 @@ public sealed class TextWindow
             foreach (var k in _outside.Keys.Where(k => k.Row >= top && k.Row <= bottom && k.Col >= left && k.Col <= right).ToList())
                 _outside.Remove(k);
         for (int r = Math.Max(top, _top); r <= Math.Min(bottom, _bottom); r++)
+            _wrapped[r] = false;
+        for (int r = Math.Max(top, _top); r <= Math.Min(bottom, _bottom); r++)
             for (int c = Math.Max(left, _left); c <= Math.Min(right, _right); c++)
             {
                 _chars[r - _top, c - _left] = '\0';
@@ -366,6 +387,7 @@ public sealed class TextWindow
         }
         if (clear)
         {
+            StartsMidSentence = false;
             ClearRect(left, top, right, bottom);
             Column = left;
             Row = top;
@@ -375,6 +397,8 @@ public sealed class TextWindow
         int len = text.Length;
         if (len == 0)
             return;
+        PrintLeft = left;
+        PrintRight = right;
         // 1-based indexes as the Pascal routine; index 0 is the length byte.
         char S(int i) => i == 0 ? (char)len : text[i - 1];
         int p = 1;
@@ -393,6 +417,7 @@ public sealed class TextWindow
                 // (0x79A9–0x79E2 test for a word whose last cell is exactly the right edge; it cannot be reached.)
                 Column = left;
                 Row = (Row + 1) & 0xFF;
+                _wrapped[Row] = true;
                 while (p < len && S(p) == ' ')
                     p++;
                 if (Row > bottom && p < len)
@@ -400,6 +425,7 @@ public sealed class TextWindow
                     Column = left;
                     Row = top;
                     Pause?.Invoke();
+                    StartsMidSentence = Core.Explore.TextCase.EndsInsideSentence(string.Join(' ', Lines.Where(l => l.Length > 0)));
                     ClearRect(left, top, right, bottom);
                     if (!PutDos(S, ref p, i, colour))
                         return;
@@ -420,6 +446,7 @@ public sealed class TextWindow
         {
             Column = left;
             Row = (Row + 1) & 0xFF;
+            _wrapped[Row] = true;
         }
     }
 
@@ -432,7 +459,10 @@ public sealed class TextWindow
     {
         while (p <= i)
         {
+            if (Typed is not null)
+                Rest = Remaining(s, p);
             DrawGlyph(s(p), colour);
+            Rest = "";
             p = OriginalWordEndHang ? (p + 1) & 0xFF : p + 1;
             if (p == 0)
             {
@@ -443,6 +473,15 @@ public sealed class TextWindow
             }
         }
         return true;
+    }
+
+    /// <summary>The text after character p, with the spaces right before it (they show no letter).</summary>
+    private static string Remaining(Func<int, char> s, int p)
+    {
+        int from = p + 1;
+        while (from > 1 && s(from - 1) == ' ')
+            from--;
+        return from <= s(0) ? string.Concat(Enumerable.Range(from, s(0) - from + 1).Select(s)) : "";
     }
 
     /// <summary>The glyph routine START 0x726F at the cursor (nothing past column 39 or row 24; a cell outside the area

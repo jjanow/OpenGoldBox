@@ -475,7 +475,7 @@ public class JournalPageTests : IDisposable
         Press(picker, input, GameAction.MenuUp);           // from the first row round to the last: the PDF
         Press(picker, input, GameAction.Confirm);
         Assert.Equal((1, 1, pdf), (host.Pops, saved, settings.Games["por"].JournalPdf));
-        Assert.Equal("JOURNAL PDF: MINE.PDF", row.Row);
+        Assert.Equal("JOURNAL PDF: mine.pdf", row.Row);
     }
 
     [Fact]

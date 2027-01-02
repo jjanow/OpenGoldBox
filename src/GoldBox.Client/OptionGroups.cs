@@ -13,7 +13,7 @@ public sealed class OptionHooks
     public Func<Core.Explore.TextFont, IScreenHost, IScreen>? UpdateScreen { get; init; }
     public Action<FrameScaling>? Scaling { get; init; }
     public Action<bool>? ShrinkToFit { get; init; }
-    public Action<bool>? Font { get; init; }
+    public Action<FontChoice>? Font { get; init; }
     public Action<bool>? Stretch { get; init; }
     public Action<bool>? SkipPauses { get; init; }
     public Action<bool>? Debug { get; init; }

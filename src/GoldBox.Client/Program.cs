@@ -574,7 +574,13 @@ IReadOnlyList<OptionGroup> optionGroups = OptionGroups.Build(settings, new Optio
     ShrinkToFit = v => { if (windowRef is not null) windowRef.ShrinkToFit = v; },
     Stretch = v => { if (windowRef is not null) windowRef.Stretch43 = v; },
     SkipPauses = v => { if (windowRef is not null) windowRef.Input.SkipPauses = v; },
-    Font = v => { ReadableFontFor(menuContent?.Font, v); ReadableFontFor(podTextFont, v); },
+    Font = v =>
+    {
+        ReadableFontFor(menuContent?.Font, v);
+        ReadableFontFor(podTextFont, v);
+        if (windowRef is not null)
+            windowRef.ClearLetters = v == FontChoice.Clear;
+    },
     Debug = debug.Apply,
     Pads = () => windowRef?.Pads ?? [],
     PadState = i => windowRef?.PadState(i) ?? default,
@@ -812,7 +818,8 @@ IScreen? HallBeginInto(HallBeginLoadedException begin, IScreenHost host)
     }
     return ExploreFor(begin.Game, begin.Slot, host);
 }
-// QoL FONT: the readable glyphs on the game's one text font (every screen draws with it), or the game's own.
+// QoL FONT: the readable glyphs on the game's one text font (every screen draws with it), or the game's own. Under the clear
+// letters they stand where a text is partly covered.
 // Pools of Darkness: the save (--save, the player's saves/pod/ first, then the module's; none: a new game through the
 // introduction, title and start menu) on the shell's player and explore screen.
 IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
@@ -821,7 +828,7 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
     podTextFont ??= p.Content.ArtData(GoldBox.Data.Pod.PodFont.Container, GoldBox.Data.Pod.PodFont.Block) is { Length: > 0 } glyphs
         && (p.Content.Game == GameProfiles.Dqk ? GoldBox.Data.Dqk.DqkFont.Shell(glyphs) : glyphs) is { } rows && rows.Length % 8 == 0
         ? new GoldBox.Core.Explore.TextFont(rows) : null;
-    ReadableFontFor(podTextFont, settings.ReadableFont);
+    ReadableFontFor(podTextFont, settings.FontChoice);
     if (!p.Attached)
     {
         // PoD Amiga's sound on the Amiga device: a game folder's needs its Amiga folder set (the cache keeps the file);
@@ -903,10 +910,10 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
     });
 }
 
-static void ReadableFontFor(GoldBox.Core.Explore.TextFont? font, bool on)
+static void ReadableFontFor(GoldBox.Core.Explore.TextFont? font, FontChoice choice)
 {
     if (font is not null)
-        font.Readable = on ? GoldBox.Core.Explore.ReadableFont.Instance : null;
+        font.Readable = choice != FontChoice.Game ? GoldBox.Core.Explore.ReadableFont.Instance : null;
 }
 // One highlight cell (DS:6B2B) for every screen, the party pages over the explore screen too (View's Exit leaves the
 // shop menu on that entry): with --save it starts at the slot's place among the saves present, as the explore
@@ -1098,9 +1105,11 @@ using var window = new GoldBoxGame(
     ShrinkToFit = settings.ShrinkToFit,
     Palette = palette,
     PadChoice = settings.PadChoice,
+    ClearLetters = settings.FontChoice == FontChoice.Clear,
+    People = () => [.. PartyHud.PartyShown(menuFlow?.Party, Running()?.Memory.Party, player?.FightView.Fight, Running()?.FightMonsters).Select(c => c.Name)],
 };
 window.Input.SkipPauses = settings.SkipPauses;
-ReadableFontFor(menuContent?.Font, settings.ReadableFont);
+ReadableFontFor(menuContent?.Font, settings.FontChoice);
 windowRef = window;
 // The party HUD first (beside the frame), then the automap (docs/info-panels.md, docs/automap.md).
 // At the party menu (start-up or after a wipe) the strip shows that menu's party and the automap panel nothing: the

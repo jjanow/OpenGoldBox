@@ -80,13 +80,13 @@ one game to the next, and through the three Krynn games. Treasures of the Savage
 - **Options** on the controls screen's OPTIONS page, where the highlighted option's full explanation shows under the
   list: an automap with notes and PNG export, combat information, a combat log to scroll back (F4) and a party HUD, a save list with more slots,
   backups and autosave, stored spell sets, item details and sorting, display scaling (Scale2x/3x, smooth, shrink to
-  fit), a readable font, a journal of the entries the game names (shown in the game from your own PDF of the printed
+  fit), the games' texts in clear letters (capitals and small, sharp at any window size) or in the game's own font, a journal of the entries the game names (shown in the game from your own PDF of the printed
   journal), training that keeps extra experience, extra key bindings, a pad selector, and the
   Gold Box Companion's party tools, a cheat that ignores race limits and debug tools (off by default). Characters can be
   given a new name in the training hall. Specs: [docs/automap.md](docs/automap.md),
   [docs/saves-qol.md](docs/saves-qol.md), [docs/info-panels.md](docs/info-panels.md),
   [docs/party-tools.md](docs/party-tools.md), [docs/journal.md](docs/journal.md),
-  [docs/debug-tools.md](docs/debug-tools.md).
+  [docs/debug-tools.md](docs/debug-tools.md), [docs/clear-letters.md](docs/clear-letters.md).
 - **Character manager**: a canonical character file; Pool of Radiance (DOS and Amiga), Curse of the Azure Bonds and
   Secret of the Silver Blades and Pools of Darkness import and export, Curse's own Pool of Radiance and Hillsfar
   imports, Silver Blades' own Curse import and Pools of Darkness's own Silver Blades import, Champions of Krynn import and

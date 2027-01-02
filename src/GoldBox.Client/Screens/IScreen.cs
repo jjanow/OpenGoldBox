@@ -46,18 +46,26 @@ public static class Chrome
         font.Draw(f, col * 8, row * 8, text, colour);
 
     /// <summary>
-    /// A text window's draws (<see cref="Play.TextWindow.Runs"/>) in the order they were made;
-    /// <paramref name="special"/> draws a cell itself (PROTECT's runes) and says so.
+    /// A text window's draws on rows <paramref name="top"/>–<paramref name="bottom"/> (<see cref="Play.TextWindow.Runs"/>) in the
+    /// order they were made, the printed ones as one running text (<see cref="TextProse"/>); <paramref name="special"/> draws a cell itself (PROTECT's runes) and says so.
     /// </summary>
-    public static void TextRuns(IndexedFrame f, TextFont font, IEnumerable<Play.TextRun> runs,
+    public static void TextRuns(IndexedFrame f, TextFont font, Play.TextWindow window, int top, int bottom,
         Func<int, int, char, bool>? special = null)
     {
-        foreach (var run in runs)
+        var prose = f.Text is null ? null : new TextProse(window.FirstColumn, window.PrintRight, window.StartsMidSentence, window.Wrapped, window.Rest);
+        foreach (var run in window.Runs(top, bottom))
         {
+            if (f.Text is { } layer)
+                layer.Prose = run.Whole ? null : prose;
             if (run.Text.Length == 1 && special?.Invoke(run.Column, run.Row, run.Text[0]) == true)
+            {
+                f.Text?.NoteSign();
                 continue;
+            }
             Text(f, font, run.Column, run.Row, run.Text, run.Colour);
         }
+        if (f.Text is { } done)
+            done.Prose = null;
     }
 
     /// <summary>The menu routine's prompt on the bottom row.</summary>
@@ -111,20 +119,22 @@ public static class Chrome
 
     /// <summary>Right-aligned text ending at column <paramref name="endCol"/> (inclusive).</summary>
     public static void TextRight(IndexedFrame f, TextFont font, int endCol, int row, string text, byte colour) =>
-        Text(f, font, endCol - text.Length + 1, row, text, colour);
+        font.Draw(f, (endCol - text.Length + 1) * 8, row * 8, text, colour, right: true);
 
     /// <summary>
     /// Curse's lit entry (<c>tpov_0104:01e9</c>) over a drawn menu line: the cells from entry <paramref name="selected"/>'s
     /// hotkey (<c>Cap</c>) to two cells before the next entry's (the gap and the next word's letters before its hotkey
     /// included), the last entry to its word's end, in colour 0 on <paramref name="lit"/>. A lit colour 0 lights nothing.
     /// With a font whose capitals fill their top row (<see cref="TextFont.CapitalsFillTopRow"/>) the lit cells also get
-    /// one paper row above (shell presentation, s211).
+    /// one paper row above (shell presentation, s211). With a text layer the bar is the entry's whole word, to the cell before the next word.
     /// </summary>
     public static void InverseEntry(IndexedFrame f, TextFont font, int row, IReadOnlyList<(int Col, int Cap, string Word)> placed,
         int selected, byte lit)
     {
         if (selected < 0 || selected >= placed.Count || lit == 0)
             return;
+        if (f.Text is not null) // whole words under the clear letters: no bar that ends inside the next one
+            placed = [.. placed.Select(p => (p.Col, p.Col, p.Word))];
         var line = new char[Columns];
         Array.Fill(line, ' ');
         foreach (var (c, _, w) in placed)
@@ -172,9 +182,9 @@ public static class Chrome
             bool lit = i == (highlighted ?? party.CurrentIndex);
             byte nameColour = lit ? White : m[CreatureField.InPlay] == 0 || heldOutOfPlay?.Invoke(live) == true ? LightRed : m[CreatureField.Hostile] == 1 ? Yellow : Cyan;
             if (lit)
-                Lit(f, font, col, row, name.ToUpperInvariant(), nameColour, listRow: false);
+                Lit(f, font, col, row, TextCase.Name(name), nameColour, listRow: false);
             else
-                Text(f, font, col, row, name.ToUpperInvariant(), nameColour);
+                Text(f, font, col, row, TextCase.Name(name), nameColour);
             TextRight(f, font, 34, row, (60 - m[CreatureField.Ac]).ToString(CultureInfo.InvariantCulture), Green);
             var hp = m.Hp.ToString(CultureInfo.InvariantCulture);
             // Amiga (hunk 13 +0x3DF6–0x3E0A): hit points below the maximum in colour 8, else 10 (pens 24 / 26), not

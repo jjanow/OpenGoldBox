@@ -96,7 +96,7 @@ public sealed class OptionsScreen(TextFont font, IScreenHost host, IReadOnlyList
     /// <summary>The description box's lines for the highlighted row: its explanation for <paramref name="device"/>,
     /// wrapped to <see cref="DescWidth"/> (empty when the row has none).</summary>
     internal IReadOnlyList<string> Description(InputDevice device) =>
-        Selected is { } t && t.ExplanationFor(device) is { Length: > 0 } text ? TextWrap.Lines(text, DescWidth) : [];
+        Selected is { } t && t.ExplanationFor(device) is { Length: > 0 } text ? TextWrap.Lines(Core.Explore.TextCase.Apply(text), DescWidth) : [];
 
     public void Update(ActionInput input)
     {

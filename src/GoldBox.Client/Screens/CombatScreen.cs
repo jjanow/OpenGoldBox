@@ -1354,9 +1354,33 @@ public sealed class CombatScreen
                 SwapGrey(f);
             return;
         }
-        var p = f.Pixels;
-        for (int i = 0; i < p.Length; i++)
-            p[i] = p[i] switch { 0 => g, 8 => 0, var v => v };
+        f.Remap(v => v switch { 0 => g, 8 => 0, _ => v });
+    }
+
+    /// <summary>The panel's weapon line as printed into <paramref name="box"/>, its first <paramref name="left"/> cells: one glyph at a time.</summary>
+    internal static void DrawWeapon(IndexedFrame f, TextFont font, TextWindow box, string name, int left)
+    {
+        var shown = new List<(int Col, int Row, char Char, byte Colour)>();
+        for (int row = 7; row <= 9; row++)
+            for (int col = PanelCol; col <= 38; col++)
+                if (box.Cell(row, col) is ({ } ch and not '\0', var colour) && left-- > 0)
+                    shown.Add((col, row, ch, colour));
+        if (f.Text is { } layer)
+            layer.Prose = new TextProse(PanelCol, 38, false, box.Wrapped, AfterLetters(name, shown.Count(g => g.Char != ' ')));
+        foreach (var g in shown)
+            Chrome.Text(f, font, g.Col, g.Row, g.Char.ToString(), g.Colour);
+        if (f.Text is { } drawn)
+            drawn.Prose = null;
+    }
+
+    /// <summary>What follows the first <paramref name="letters"/> letters of a text (spaces not counted).</summary>
+    private static string AfterLetters(string text, int letters)
+    {
+        int at = 0;
+        for (; at < text.Length && letters > 0; at++)
+            if (text[at] != ' ')
+                letters--;
+        return text[at..];
     }
 
     private void DrawItemEffectText(IndexedFrame f)
@@ -1371,16 +1395,12 @@ public sealed class CombatScreen
         Chrome.Box(f, TextWindow.Left - 1, TextWindow.Top - 1, TextWindow.Right + 1, TextWindow.Bottom + 1);
         for (int row = TextWindow.Top; row <= TextWindow.Bottom; row++)
             Chrome.Clear(f, TextWindow.Left, row, TextWindow.Right - TextWindow.Left + 1);
-        Chrome.TextRuns(f, _font, window.Runs(TextWindow.Top, TextWindow.Bottom));
+        Chrome.TextRuns(f, _font, window, TextWindow.Top, TextWindow.Bottom);
     }
 
     /// <summary>The combat palette: EGA colours 0 and 8 trade places (see the class summary). Exposed for tests.</summary>
     public static void SwapGrey(IndexedFrame f)
-    {
-        var p = f.Pixels;
-        for (int i = 0; i < p.Length; i++)
-            p[i] = p[i] switch { 0 => 8, 8 => 0, var v => v };
-    }
+        => f.Remap(v => v switch { 0 => 8, 8 => 0, _ => v });
 
     /// <summary>Gateway's fights under water ($4CF7 not 0): palette entry 8, the arena's ground, is blue (<c>tpov_012f:0180</c>);
     /// the Amiga's pen 0 (<c>h0:28</c>).</summary>
@@ -1576,7 +1596,7 @@ public sealed class CombatScreen
             Whole(f, PanelCol, 1, Fit(c.Name.ToUpperInvariant(), 16), lines.Item2);   // the Amiga draws the name as stored
             if (_view.PanelNameOnly) // the Amiga's space print after the name (CombatChooser.ShowPanel)
             {
-                Chrome.TextRuns(f, _font, _view.Panel.Runs(1, CombatView.PanelBottom));
+                Chrome.TextRuns(f, _font, _view.Panel, 1, CombatView.PanelBottom);
                 return;
             }
             // The HP number as the party list (START 0x1513): yellow below the maximum 0x32 (DOSBox-X s29: 185 of 200).
@@ -1602,13 +1622,10 @@ public sealed class CombatScreen
             if (gear.Item3 is { } w)
             {
                 var box = new TextWindow(PanelCol, 7, 38, 9);
-                box.PrintIn(PanelCol, 7, 38, 9, ItemNames.Compose(w, _itemWord, cotab: CotabItemNames, sotsb: SotsbItemNames, pod: PodItemNames, cok: CokItemNames), true, Chrome.Green);
+                string name = ItemNames.Compose(w, _itemWord, cotab: CotabItemNames, sotsb: SotsbItemNames, pod: PodItemNames, cok: CokItemNames);
+                box.PrintIn(PanelCol, 7, 38, 9, name, true, Chrome.Green);
                 cursorRow = box.Row;
-                int left = _view.WeaponTyped ?? int.MaxValue; // typed while DS:4A00 is set (CombatChooser.ShowPanel)
-                for (int row = 7; row <= 9; row++)
-                    for (int col = PanelCol; col <= 38; col++)
-                        if (box.Cell(row, col) is ({ } ch and not '\0', var colour) && left-- > 0)
-                            Chrome.Text(f, _font, col, row, ch.ToString(), colour);   // printed: one glyph at a time
+                DrawWeapon(f, _font, box, name, _view.WeaponTyped ?? int.MaxValue); // typed while DS:4A00 is set (CombatChooser.ShowPanel)
             }
             // START 0x16A0–0x170D (Amiga hunk 13 +0x3F46–0x3FB4): two rows under the cursor, a fixed-cell string in
             // colour 15 (Amiga pen 16, the string routine): out of play (0x10D = 0; Amiga 0x10F) the status word of
@@ -1630,7 +1647,7 @@ public sealed class CombatScreen
         }
         // The message area: the panel's draws as START 0x16EC / 0x77F8 made them, in their order (the names and fixed
         // lines whole, the printed text glyph by glyph: Chrome.TextRuns).
-        Chrome.TextRuns(f, _font, _view.Panel.Runs(1, CombatView.PanelBottom));
+        Chrome.TextRuns(f, _font, _view.Panel, 1, CombatView.PanelBottom);
     }
 
     /// <summary>A fixed-cell string as the string routine draws it (Amiga hunk 25 +0xC3C: whole, JAM2 then pass 2); the

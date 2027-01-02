@@ -28,9 +28,30 @@ public sealed partial class ClientSettings
     public bool ShrinkToFit { get; set; } = true;
 
     /// <summary>
-    /// A look preference, off by default (GAME, the game's own font); on (READABLE): text drawn with the Client's readable 8×8 font
-    /// (<see cref="Core.Explore.ReadableFont"/>) in the same cells, under both arts. Runes and other raw glyphs keep the
-    /// game's. Changed on the OPTIONS page's DISPLAY group.
+    /// The font, key <c>"Font"</c> (<see cref="FontChoice"/>): <c>"clear"</c> (default), <c>"game"</c> or <c>"readable"</c>, under both arts.
+    /// Runes and other raw glyphs keep the game's. Changed on the OPTIONS page's DISPLAY group; an unknown word reads as clear.
     /// </summary>
-    public bool ReadableFont { get; set; }
+    public string Font { get; set; } = "clear";
+
+    /// <summary>The font as a choice.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public FontChoice FontChoice
+    {
+        get => Enum.TryParse<FontChoice>(Font, ignoreCase: true, out var v) && Enum.IsDefined(v) ? v : FontChoice.Clear;
+        set => Font = value.ToString().ToLowerInvariant();
+    }
+
+    /// <summary>The setting before v8.1 (on: the readable font), read from an old file and never written.</summary>
+    public bool ReadableFont { set { if (value) FontChoice = FontChoice.Readable; } }
+}
+
+/// <summary>What the game's text is drawn with (FONT).</summary>
+public enum FontChoice
+{
+    /// <summary>Smooth, proportional letters, capitals and small, at the window's resolution (docs/clear-letters.md).</summary>
+    Clear,
+    /// <summary>The game's own 8×8 font.</summary>
+    Game,
+    /// <summary>The Client's clearer 8×8 font in the same cells (<see cref="Core.Explore.ReadableFont"/>).</summary>
+    Readable,
 }
